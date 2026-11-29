@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <vector>
+#include <deque>
 #include <modbus/Modbus.h>
 
 using namespace modbus;
@@ -28,6 +29,31 @@ class FakePort : public Port {
     void push(const Frame& frame) { rx.push_back(frame); }
     std::vector<Frame> rx;
     std::vector<Frame> tx;
+  private:
+    bool transactional_;
+};
+
+
+class LoopbackPort : public Port {
+  public:
+    explicit LoopbackPort(bool transactional = false) : transactional_(transactional) {}
+    bool begin() override { return true; }
+    void task() override {}
+    bool receive(Frame& frame) override {
+        if (queue.empty()) return false;
+        frame = queue.front();
+        queue.pop_front();
+        return true;
+    }
+    bool send(const Frame& frame) override {
+        if (!peer) return false;
+        peer->queue.push_back(frame);
+        return true;
+    }
+    bool usesTransactionIds() const override { return transactional_; }
+    void inject(const Frame& frame) { queue.push_back(frame); }
+    LoopbackPort* peer = nullptr;
+    std::deque<Frame> queue;
   private:
     bool transactional_;
 };
@@ -207,6 +233,69 @@ static void test_client_timeout() {
     TEST_ASSERT_TRUE(g_result == Result::Timeout);
 }
 
+
+static void test_integration_rtu_to_rtu() {
+    LoopbackPort master(false);
+    LoopbackPort slave(false);
+    master.peer = &slave;
+    slave.peer = &master;
+
+    RegisterBank bank;
+    bank.add(holding(0), 0x1234);
+    Server server(slave, bank, 1);
+    Client client(master, &now, 1000);
+
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    server.task();   // RTU slave receives
+    client.task();   // RTU master receives answer
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, value);
+}
+
+static void test_integration_tcp_to_tcp() {
+    LoopbackPort master(true);
+    LoopbackPort slave(true);
+    master.peer = &slave;
+    slave.peer = &master;
+
+    RegisterBank bank;
+    bank.add(holding(7), 0xBEEF);
+    Server server(slave, bank, 1);
+    Client client(master, &now, 1000);
+
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 7, 1, &value, &onResponse, nullptr));
+    server.task();
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_EQUAL_HEX16(0xBEEF, value);
+}
+
+static void test_gateway_forwards_tcp_to_rtu() {
+    FakePort down(true);
+    FakePort up(false);
+    Gateway gateway(down, up, &now, 1000);
+    TEST_ASSERT_TRUE(gateway.addRoute(1, 1));
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    Frame req = request(1, pdu, sizeof(pdu));
+    req.transactionId = 0x77;
+    down.push(req);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, up.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(1, up.tx[0].unit);
+    TEST_ASSERT_EQUAL_UINT16(0, up.tx[0].transactionId);
+    const uint8_t resp[] = {0x03, 0x02, 0x11, 0x22};
+    up.push(response(1, 0, resp, sizeof(resp)));
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, down.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(1, down.tx[0].unit);
+    TEST_ASSERT_EQUAL_UINT16(0x77, down.tx[0].transactionId);
+    TEST_ASSERT_EQUAL_HEX16(0x1122, readU16(down.tx[0].pdu + 2));
+}
+
 static void test_gateway_forwards_rtu_to_tcp() {
     FakePort down(false);
     FakePort up(true);
@@ -287,6 +376,9 @@ int main(int, char**) {
     RUN_TEST(test_client_timeout);
     RUN_TEST(test_gateway_forwards_rtu_to_tcp);
     RUN_TEST(test_gateway_unknown_unit_exception);
+    RUN_TEST(test_integration_rtu_to_rtu);
+    RUN_TEST(test_integration_tcp_to_tcp);
+    RUN_TEST(test_gateway_forwards_tcp_to_rtu);
     RUN_TEST(test_aggregator_multi_slave_into_server_bank);
     return UNITY_END();
 }

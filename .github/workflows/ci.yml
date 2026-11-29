@@ -16,6 +16,8 @@ jobs:
       - run: pip install "platformio==6.2.0"
       - name: Host tests
         run: pio test -e native
+      - name: Transport bytes tests
+        run: pio test -e native-transport
       - name: Strict core compile
         run: |
           for f in src/modbus/core/*.cpp src/modbus/services/*.cpp; do

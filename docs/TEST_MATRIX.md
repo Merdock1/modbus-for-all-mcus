@@ -1,0 +1,35 @@
+# Test matrix
+
+The order follows the combinations that matter for a real installation:
+local transport first, then gateways, then TLS.
+
+| # | Combination | What is tested | Status |
+|---|---|---|---|
+| 1 | **RTU -> RTU** | `RtuPort` bytes + CRC + t3.5, Client + Server | done |
+| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, split header | done |
+| 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response to the RTU master | done at frame level |
+| 4 | **TCP -> RTU** | Reverse gateway: TCP request to RTU client, response with original TCP transaction id | done at frame level |
+| 5 | **RTU bytes** | `RtuPort`: good/bad CRC, t3.5; noise, 256-byte, broadcast still pending | partial |
+| 6 | **TCP bytes** | MBAP + split header done; split PDU, wrong protocol id, disconnect pending | partial |
+| 7 | **TLS -> TLS** | TLS client + TLS server | blocked by TlsPort |
+| 8 | **RTU -> TLS** | Gateway RTU server to TLS client | blocked by TlsPort |
+| 9 | **TLS -> RTU** | Gateway TLS server to RTU client | blocked by TlsPort |
+| 10 | **TCP -> TLS** | Gateway TCP server to TLS client | blocked by TlsPort |
+| 11 | **TLS -> TCP** | Gateway TLS server to TCP client | blocked by TlsPort |
+| 12 | **Mixed concurrent** | Two gateways (RTU<->TCP and RTU<->TLS) and an aggregator sharing a bank | pending |
+
+Rows 1-4 are host tests in `test/test_core/test_core.cpp`; rows 1-2 also have
+byte-level tests in `test/test_rtu` and `test/test_tcp`. Rows 7-11 need the
+generic `TlsPort`.
+
+## Byte-level tests to add next
+
+- RTU: good CRC, bad CRC, 1-byte noise, 4-byte minimum, 256-byte maximum,
+  truncated frame, wrong slave, broadcast (no answer), t3.5 gap.
+- TCP: split MBAP header, split PDU, length 0/1, length > 254, wrong protocol
+  id, two transactions on one connection, disconnect mid-frame.
+- TLS: handshake failure, certificate mismatch, closed connection, partial
+  record.
+
+These are transport tests, not service tests; they belong in
+`test/test_transport` with a fake stream/socket pair.

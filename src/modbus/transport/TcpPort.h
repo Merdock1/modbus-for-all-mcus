@@ -13,10 +13,16 @@ template <class SERVER, class CLIENT>
 class TcpServerPort : public Port {
   public:
     explicit TcpServerPort(uint16_t port) : server_(port) {}
+    ~TcpServerPort() override {
+        for (uint8_t i = 0; i < kMaxTcpClients; ++i) delete clients_[i];
+    }
     bool begin() override {
+        for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+            delete clients_[i];
+            clients_[i] = nullptr;
+        }
         server_.begin();
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-            clients_[i] = nullptr;
             state_[i] = 0;
             need_[i] = 0;
         }

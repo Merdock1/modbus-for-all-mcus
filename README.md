@@ -5,7 +5,7 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **TCP** and
 **aggregator** built from small modules.
 
 > Status: **5.0.0-alpha.1**. Core, services, RTU and TCP transports are
-> implemented; **13 host tests** cover server, client, gateway and aggregator.
+> implemented; **20 host tests** cover RTU/TCP byte-level transports, server, client, gateway and aggregator.
 > A real TLS `Port` is the next phase. The stable 4.x line
 > remains at [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266)
 > (tags `v4.2.0`, `v4.3.0`); the 5.0 API is intentionally not compatible.
@@ -96,6 +96,7 @@ void loop() { agg.task(); }
 
 ```bash
 pio test -e native
+pio test -e native-transport
 pio ci --board=uno --lib=. examples/RtuServer/RtuServer.ino
 pio ci --board=esp32doit-devkit-v1 --lib=. examples/GatewayRtuTcp/GatewayRtuTcp.ino
 pio ci --board=esp32doit-devkit-v1 --lib=. examples/Aggregator/Aggregator.ino
