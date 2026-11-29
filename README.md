@@ -97,14 +97,18 @@ void loop() { agg.task(); }
 ```bash
 pio test -e native
 pio test -e native-transport
-pio ci --board=uno --lib=. examples/RtuServer/RtuServer.ino
-pio ci --board=esp32doit-devkit-v1 --lib=. examples/GatewayRtuTcp/GatewayRtuTcp.ino
-pio ci --board=esp32doit-devkit-v1 --lib=. examples/Aggregator/Aggregator.ino
+./scripts/build_examples.sh
 ```
 
-Host tests use fake ports and cover FC 01/02/03/04/05/06/0F/10, client
-timeouts, unit mapping, gateway forwarding and multi-slave aggregation with
-ASan/UBSan.
+Host tests cover the full function-code set, client/server errors, CRC/framing
+statistics, TCP partial-frame timeouts, RTU/TCP byte-level paths, gateways and
+multi-slave aggregation with ASan/UBSan.
+
+## Examples
+
+The repository includes RTU client/server, TCP client/server and four gateway
+combinations. See [examples/README.md](examples/README.md) for the board matrix,
+wiring and routing rules.
 
 ## Platform notes
 

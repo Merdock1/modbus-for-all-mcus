@@ -1,0 +1,56 @@
+# Examples
+
+Every example has a `USER SETTINGS` block at the top: serial pins, baud rate,
+unit id, Wi-Fi credentials and upstream IP. Change those values only.
+
+## Platform matrix
+
+| Example | AVR | ESP32 | STM32 | Notes |
+|---|---|---|---|---|
+| `RtuServer` | yes | yes | yes | one UART |
+| `RtuClient` | yes | yes | yes | one UART |
+| `TcpServer` | no | yes | no | ESP8266/ESP32 Wi-Fi |
+| `TcpClient` | no | yes | no | ESP8266/ESP32 Wi-Fi |
+| `GatewayRtuToTcp` | no | yes | no | RTU server + TCP client |
+| `GatewayTcpToRtu` | no | yes | no | TCP server + RTU client |
+| `GatewayTcpToTcp` | no | yes | no | two TCP ports |
+| `GatewayRtuToRtu` | no | yes | needs 2 UARTs | ESP32 Serial1/Serial2 |
+| `Aggregator` | no | yes | no | TCP server fed by RTU slaves |
+
+TCP examples need a network stack. On AVR/STM32, use
+`TcpServerPort<EthernetServer, EthernetClient>` with an Ethernet library, or
+keep the RTU examples. TLS is not implemented yet.
+
+## RTU wiring
+
+- AVR: `Serial` on pins 0 (RX) / 1 (TX), or a `SoftwareSerial`/`AltSoftSerial`.
+- ESP32: `Serial1` on 16 (RX) / 17 (TX); change `MB_RX`/`MB_TX`.
+- STM32: `Serial1`; use the board's default UART pins.
+- MAX485: connect DE/RE to a GPIO and set `MB_DE_PIN`; use
+  `RtuPort(stream, pin, true, baud)` for active-high DE.
+
+The examples use one client and one server per bus. Use two instances if you
+need both roles on a device.
+
+## Gateway routing
+
+`Gateway::addRoute(downstreamUnit, upstreamUnit)` maps the unit id seen by the
+master to the unit id sent upstream:
+
+```
+RTU master -> [unit 1] gateway [unit 7] -> TCP server
+gateway.addRoute(1, 7);
+```
+
+`Gateway` preserves the transaction id/peer for TCP and the unit id for RTU.
+A missing route answers exception 02; an upstream timeout answers 0B.
+
+## Build
+
+```bash
+pio ci --board=uno --lib=. examples/RtuServer/RtuServer.ino
+pio ci --board=bluepill_f103c8 --lib=. examples/RtuServer/RtuServer.ino
+pio ci --board=esp32doit-devkit-v1 --lib=. examples/GatewayRtuToTcp/GatewayRtuToTcp.ino
+```
+
+The CI builds the full matrix.

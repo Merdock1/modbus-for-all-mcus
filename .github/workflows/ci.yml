@@ -33,9 +33,5 @@ jobs:
         with:
           python-version: "3.x"
       - run: pip install "platformio==6.2.0"
-      - name: RTU server on AVR
-        run: pio ci --board=uno --lib=. examples/RtuServer/RtuServer.ino
-      - name: Gateway on ESP32
-        run: pio ci --board=esp32doit-devkit-v1 --lib=. examples/GatewayRtuTcp/GatewayRtuTcp.ino
-      - name: Aggregator on ESP32
-        run: pio ci --board=esp32doit-devkit-v1 --lib=. examples/Aggregator/Aggregator.ino
+      - name: Build example matrix
+        run: ./scripts/build_examples.sh

@@ -200,7 +200,7 @@ marks the map with a quality/status register (optional, next phase).
 ### Phase 3 — gateway and aggregator — done
 
 - `services/Gateway.h/.cpp`, `services/Aggregator.h/.cpp`.
-- Examples: `examples/v5/GatewayRtuTcp`, `examples/v5/Aggregator`.
+- Examples: `examples/GatewayRtuToTcp`, `examples/Aggregator`.
 - Tests: two fake ports, route mapping, response path, poll scheduling.
 - Acceptance: RTU<->TCP gateway and 2-slave aggregator demonstrated on ESP.
 
