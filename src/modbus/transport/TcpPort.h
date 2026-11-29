@@ -12,7 +12,8 @@ namespace modbus {
 template <class SERVER, class CLIENT>
 class TcpServerPort : public Port {
   public:
-    explicit TcpServerPort(uint16_t port) : server_(port) {}
+    explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000)
+        : server_(port), frameTimeoutMs_(frameTimeoutMs) {}
     ~TcpServerPort() override {
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) delete clients_[i];
     }
@@ -27,6 +28,8 @@ class TcpServerPort : public Port {
             need_[i] = 0;
         }
         hasPending_ = false;
+        stats_ = PortStats();
+        for (uint8_t i = 0; i < kMaxTcpClients; ++i) lastActivity_[i] = millis();
         return true;
     }
     void task() override {
@@ -35,23 +38,36 @@ class TcpServerPort : public Port {
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
             if (!clients_[i]) continue;
             if (!clients_[i]->connected()) {
-                clients_[i]->stop();
-                delete clients_[i];
-                clients_[i] = nullptr;
+                drop(i, false);
                 continue;
             }
             if (state_[i] == 0) {
                 if (clients_[i]->available() < 7) continue;
-                if (clients_[i]->read(header_[i], 7) != 7) { drop(i); continue; }
+                if (clients_[i]->read(header_[i], 7) != 7) { drop(i, true); continue; }
+                stats_.rxBytes += 7;
                 const uint16_t protocol = readU16(header_[i] + 2);
                 const uint16_t length = readU16(header_[i] + 4);
-                if (protocol != 0 || length < 2 || length > (kMaxPdu + 1)) { drop(i); continue; }
+                if (protocol != 0 || length < 2 || length > (kMaxPdu + 1)) {
+                    ++stats_.protocolErrors;
+                    drop(i, false);
+                    continue;
+                }
                 need_[i] = static_cast<uint16_t>(length - 1);
                 state_[i] = 1;
+                lastActivity_[i] = millis();
             }
             if (state_[i] == 1) {
-                if (clients_[i]->available() < need_[i]) continue;
-                if (clients_[i]->read(pending_.pdu, need_[i]) != need_[i]) { drop(i); continue; }
+                if (clients_[i]->available() < need_[i]) {
+                    if (static_cast<uint32_t>(millis() - lastActivity_[i]) > frameTimeoutMs_) {
+                        ++stats_.timeouts;
+                        drop(i, false);
+                    }
+                    continue;
+                }
+                if (clients_[i]->read(pending_.pdu, need_[i]) != need_[i]) { drop(i, true); continue; }
+                stats_.rxBytes += need_[i];
+                ++stats_.rxFrames;
+                lastActivity_[i] = millis();
                 pending_.unit = header_[i][6];
                 pending_.transactionId = readU16(header_[i]);
                 pending_.peer = static_cast<uint32_t>(clients_[i]->remoteIP());
@@ -81,9 +97,16 @@ class TcpServerPort : public Port {
         header[6] = frame.unit;
         bool ok = client->write(header, 7) == 7;
         if (ok) ok = client->write(frame.pdu, frame.size) == frame.size;
+        if (ok) {
+            ++stats_.txFrames;
+            stats_.txBytes += static_cast<uint32_t>(frame.size) + 7U;
+        }
         return ok;
     }
     bool usesTransactionIds() const override { return true; }
+    bool connected() const override { return true; }
+    const PortStats& stats() const override { return stats_; }
+    void resetStats() override { stats_ = PortStats(); }
   private:
     void accept() {
         for (;;) {
@@ -99,6 +122,7 @@ class TcpServerPort : public Port {
             clients_[slot] = client;
             state_[slot] = 0;
             need_[slot] = 0;
+            lastActivity_[slot] = millis();
         }
     }
     CLIENT* find(uint32_t peer) {
@@ -108,8 +132,9 @@ class TcpServerPort : public Port {
         }
         return nullptr;
     }
-    void drop(uint8_t slot) {
+    void drop(uint8_t slot, bool framingError) {
         if (!clients_[slot]) return;
+        if (framingError) ++stats_.framingErrors;
         clients_[slot]->stop();
         delete clients_[slot];
         clients_[slot] = nullptr;
@@ -121,13 +146,16 @@ class TcpServerPort : public Port {
     uint8_t header_[kMaxTcpClients][7] = {};
     uint8_t state_[kMaxTcpClients] = {};
     uint16_t need_[kMaxTcpClients] = {};
+    uint32_t lastActivity_[kMaxTcpClients] = {};
+    uint32_t frameTimeoutMs_;
     Frame pending_;
     bool hasPending_ = false;
+    PortStats stats_;
 };
 template <class CLIENT>
 class TcpClientPort : public Port {
   public:
-    TcpClientPort() = default;
+    explicit TcpClientPort(uint32_t frameTimeoutMs = 1000) : frameTimeoutMs_(frameTimeoutMs) {}
     bool begin() override { return true; }
     bool connect(IPAddress ip, uint16_t port) {
         if (!client_.connect(ip, port)) return false;
@@ -135,24 +163,45 @@ class TcpClientPort : public Port {
         state_ = 0;
         need_ = 0;
         hasPending_ = false;
+        stats_ = PortStats();
+        lastActivity_ = millis();
         return true;
     }
-    bool connected() const { return client_.connected(); }
+    bool connected() const override { return client_.connected(); }
     void disconnect() { client_.stop(); }
     void task() override {
         if (!client_.connected() || hasPending_) return;
         if (state_ == 0) {
             if (client_.available() < 7) return;
-            if (client_.read(header_, 7) != 7) { client_.stop(); return; }
+            if (client_.read(header_, 7) != 7) { client_.stop(); ++stats_.framingErrors; return; }
+            stats_.rxBytes += 7;
             const uint16_t protocol = readU16(header_ + 2);
             const uint16_t length = readU16(header_ + 4);
-            if (protocol != 0 || length < 2 || length > (kMaxPdu + 1)) { client_.stop(); return; }
+            if (protocol != 0 || length < 2 || length > (kMaxPdu + 1)) {
+                ++stats_.protocolErrors;
+                client_.stop();
+                return;
+            }
             need_ = static_cast<uint16_t>(length - 1);
             state_ = 1;
+            lastActivity_ = millis();
         }
         if (state_ == 1) {
-            if (client_.available() < need_) return;
-            if (client_.read(pending_.pdu, need_) != need_) { client_.stop(); return; }
+            if (client_.available() < need_) {
+                if (static_cast<uint32_t>(millis() - lastActivity_) > frameTimeoutMs_) {
+                    ++stats_.timeouts;
+                    client_.stop();
+                }
+                return;
+            }
+            if (client_.read(pending_.pdu, need_) != need_) {
+                ++stats_.framingErrors;
+                client_.stop();
+                return;
+            }
+            stats_.rxBytes += need_;
+            ++stats_.rxFrames;
+            lastActivity_ = millis();
             pending_.unit = header_[6];
             pending_.transactionId = readU16(header_);
             pending_.peer = peer_;
@@ -178,17 +227,26 @@ class TcpClientPort : public Port {
         header[6] = frame.unit;
         bool ok = client_.write(header, 7) == 7;
         if (ok) ok = client_.write(frame.pdu, frame.size) == frame.size;
+        if (ok) {
+            ++stats_.txFrames;
+            stats_.txBytes += static_cast<uint32_t>(frame.size) + 7U;
+        }
         return ok;
     }
     bool usesTransactionIds() const override { return true; }
+    const PortStats& stats() const override { return stats_; }
+    void resetStats() override { stats_ = PortStats(); }
   private:
     CLIENT client_;
     uint32_t peer_ = 0;
     uint8_t header_[7] = {};
     uint8_t state_ = 0;
     uint16_t need_ = 0;
+    uint32_t lastActivity_ = 0;
+    uint32_t frameTimeoutMs_;
     Frame pending_;
     bool hasPending_ = false;
+    PortStats stats_;
 };
 #if defined(ESP8266) || defined(ESP32)
 #if defined(ESP8266)

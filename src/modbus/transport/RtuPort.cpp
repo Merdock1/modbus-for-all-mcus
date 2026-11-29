@@ -15,6 +15,7 @@ bool RtuPort::begin() {
     }
     rxLen_ = 0;
     hasPending_ = false;
+    resetStats();
     return true;
 }
 uint16_t RtuPort::crc16(uint8_t address, const uint8_t* data, uint16_t length) const {
@@ -38,14 +39,24 @@ bool RtuPort::receive(Frame& frame) {
     return true;
 }
 void RtuPort::parse() {
-    if (rxLen_ < 4) return;
+    if (rxLen_ < 4) {
+        ++stats_.framingErrors;
+        return;
+    }
     const uint8_t address = rx_[0];
     const uint16_t received = static_cast<uint16_t>(rx_[rxLen_ - 2]) |
                               static_cast<uint16_t>(static_cast<uint16_t>(rx_[rxLen_ - 1]) << 8);
     const uint16_t computed = crc16(address, rx_ + 1, static_cast<uint16_t>(rxLen_ - 3));
-    if (received != computed) return;
+    if (received != computed) {
+        ++stats_.crcErrors;
+        return;
+    }
     const uint16_t pduSize = static_cast<uint16_t>(rxLen_ - 3);
-    if (pduSize < 1 || hasPending_) return;
+    if (pduSize < 1) {
+        ++stats_.framingErrors;
+        return;
+    }
+    if (hasPending_) return;
     pending_ = Frame();
     pending_.unit = address;
     pending_.size = pduSize;
@@ -53,6 +64,7 @@ void RtuPort::parse() {
     pending_.response = false;
     memcpy(pending_.pdu, rx_ + 1, pduSize);
     hasPending_ = true;
+    ++stats_.rxFrames;
 }
 void RtuPort::task() {
     if (!stream_.available() && rxLen_ == 0) return;
@@ -61,10 +73,12 @@ void RtuPort::task() {
         if (value < 0) break;
         if (rxLen_ >= kMaxFrame) {
             rxLen_ = 0;
+            ++stats_.framingErrors;
             while (stream_.available() > 0) stream_.read();
             return;
         }
         rx_[rxLen_++] = static_cast<uint8_t>(value);
+        ++stats_.rxBytes;
         lastByteUs_ = micros();
     }
     if (rxLen_ > 0 && (micros() - lastByteUs_) >= interFrameUs_) {
@@ -86,6 +100,10 @@ bool RtuPort::send(const Frame& frame) {
     if (dePin_ >= 0) {
         delayMicroseconds(50);
         digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);
+    }
+    if (ok) {
+        ++stats_.txFrames;
+        stats_.txBytes += static_cast<uint32_t>(frame.size) + 3U;
     }
     return ok;
 }

@@ -1,10 +1,17 @@
 #pragma once
+#include <stdint.h>
 #include "../core/Frame.h"
 namespace modbus {
-/**
- * A transport moves complete Modbus frames. It never parses function codes.
- * `receive` must be non-blocking and return false when no frame is ready.
- */
+struct PortStats {
+    uint32_t rxFrames = 0;
+    uint32_t txFrames = 0;
+    uint32_t rxBytes = 0;
+    uint32_t txBytes = 0;
+    uint32_t crcErrors = 0;
+    uint32_t framingErrors = 0;
+    uint32_t protocolErrors = 0;
+    uint32_t timeouts = 0;
+};
 class Port {
   public:
     virtual ~Port() = default;
@@ -12,7 +19,12 @@ class Port {
     virtual void task() = 0;
     virtual bool receive(Frame& frame) = 0;
     virtual bool send(const Frame& frame) = 0;
-    /** TCP ports assign and match transaction ids; RTU ports do not. */
     virtual bool usesTransactionIds() const { return false; }
+    virtual bool connected() const { return true; }
+    virtual const PortStats& stats() const {
+        static const PortStats empty;
+        return empty;
+    }
+    virtual void resetStats() {}
 };
 }

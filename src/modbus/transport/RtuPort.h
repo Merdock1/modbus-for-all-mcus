@@ -12,6 +12,8 @@ class RtuPort : public Port {
     bool receive(Frame& frame) override;
     bool send(const Frame& frame) override;
     bool usesTransactionIds() const override { return false; }
+    const PortStats& stats() const override { return stats_; }
+    void resetStats() override { stats_ = PortStats(); }
     void setBaudrate(uint32_t baud);
     void setInterFrameTime(uint32_t microseconds) { interFrameUs_ = microseconds; }
   private:
@@ -27,5 +29,6 @@ class RtuPort : public Port {
     uint16_t rxLen_ = 0;
     Frame pending_;
     bool hasPending_ = false;
+    PortStats stats_;
 };
 }

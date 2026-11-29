@@ -5,6 +5,14 @@
 #include "../transport/Port.h"
 namespace modbus {
 typedef unsigned long (*Clock)();
+struct ClientStats {
+    uint32_t requests = 0;
+    uint32_t responses = 0;
+    uint32_t timeouts = 0;
+    uint32_t exceptions = 0;
+    uint32_t badFrames = 0;
+    uint32_t transportErrors = 0;
+};
 class Client {
   public:
     typedef void (*Callback)(void* context, Result result, const Frame& response);
@@ -38,6 +46,9 @@ class Client {
                          const uint16_t* values, Callback callback = nullptr, void* context = nullptr);
     bool sendOnly(const Frame& frame) { return port_.send(frame); }
     void task();
+    const ClientStats& stats() const { return stats_; }
+    Result lastError() const { return lastError_; }
+    void resetStats() { stats_ = ClientStats(); lastError_ = Result::Ok; }
   private:
     enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile };
     struct Pending {
@@ -63,5 +74,7 @@ class Client {
     uint32_t timeoutMs_;
     uint16_t nextTransactionId_ = 1;
     Pending pending_[MODBUS_MAX_PENDING];
+    ClientStats stats_;
+    Result lastError_ = Result::Ok;
 };
 }

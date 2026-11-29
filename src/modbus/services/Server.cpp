@@ -8,12 +8,25 @@ void Server::task() {
     port_.task();
     Frame frame;
     while (port_.receive(frame)) {
-        if (unit_ != 0 && frame.unit != unit_ && !frame.broadcast) continue;
-        if (frame.size == 0) continue;
-        Pdu::process(frame, bank_, hooks_);
+        if (unit_ != 0 && frame.unit != unit_ && !frame.broadcast) {
+            ++stats_.ignored;
+            continue;
+        }
+        if (frame.size == 0) {
+            ++stats_.ignored;
+            continue;
+        }
+        ++stats_.requests;
+        Frame requestCopy;
+        if (errorCallback_) requestCopy = frame;
+        const Result result = Pdu::process(frame, bank_, hooks_);
+        if (result != Result::Ok && result != Result::NoResponse) {
+            ++stats_.exceptions;
+            if (errorCallback_) errorCallback_(errorContext_, result, requestCopy);
+        }
         if (frame.size && !frame.broadcast) {
             frame.response = true;
-            port_.send(frame);
+            if (port_.send(frame)) ++stats_.responses;
         }
     }
 }

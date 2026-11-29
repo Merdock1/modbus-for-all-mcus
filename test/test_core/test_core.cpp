@@ -26,11 +26,14 @@ class FakePort : public Port {
         return true;
     }
     bool usesTransactionIds() const override { return transactional_; }
+    bool connected() const override { return connected_; }
+    void setConnected(bool value) { connected_ = value; }
     void push(const Frame& frame) { rx.push_back(frame); }
     std::vector<Frame> rx;
     std::vector<Frame> tx;
   private:
     bool transactional_;
+    bool connected_ = true;
 };
 
 
@@ -56,6 +59,7 @@ class LoopbackPort : public Port {
     std::deque<Frame> queue;
   private:
     bool transactional_;
+    bool connected_ = true;
 };
 
 static Frame request(uint8_t unit, const uint8_t* pdu, uint16_t size) {
@@ -115,6 +119,7 @@ class TestHooks : public DeviceHooks {
 };
 
 static bool g_called = false;
+static Result g_serverError = Result::Ok;
 static Result g_result = Result::Ok;
 static uint16_t g_read = 0;
 static void onResponse(void*, Result result, const Frame&) {
@@ -122,8 +127,13 @@ static void onResponse(void*, Result result, const Frame&) {
     g_result = result;
 }
 
+static void onServerError(void*, Result result, const Frame&) {
+    g_serverError = result;
+}
+
 void setUp() {
     g_now = 1000;
+    g_serverError = Result::Ok;
     g_called = false;
     g_result = Result::Ok;
     g_read = 0;
@@ -223,11 +233,14 @@ static void test_server_missing_register_is_exception() {
     FakePort port;
     RegisterBank bank;
     Server server(port, bank, 1);
+    server.onError(&onServerError);
     const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[0].pdu[0]);
     TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT32(1, server.stats().exceptions);
+    TEST_ASSERT_TRUE(g_serverError == Result::IllegalAddress);
 }
 
 static void test_client_read_holding_tcp() {
@@ -269,6 +282,8 @@ static void test_client_timeout() {
     client.task();
     TEST_ASSERT_TRUE(g_called);
     TEST_ASSERT_TRUE(g_result == Result::Timeout);
+    TEST_ASSERT_EQUAL_UINT32(1, client.stats().timeouts);
+    TEST_ASSERT_TRUE(client.lastError() == Result::Timeout);
 }
 
 
@@ -480,6 +495,20 @@ static void test_client_file_records() {
     TEST_ASSERT_TRUE(g_result == Result::Ok);
 }
 
+
+static void test_client_reports_disconnect() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    port.setConnected(false);
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::ConnectionLost);
+    TEST_ASSERT_EQUAL_UINT32(1, client.stats().transportErrors);
+}
+
 static void test_integration_rtu_to_rtu() {
     LoopbackPort master(false);
     LoopbackPort slave(false);
@@ -620,6 +649,7 @@ int main(int, char**) {
     RUN_TEST(test_client_read_holding_tcp);
     RUN_TEST(test_client_read_holding_rtu);
     RUN_TEST(test_client_timeout);
+    RUN_TEST(test_client_reports_disconnect);
     RUN_TEST(test_gateway_forwards_rtu_to_tcp);
     RUN_TEST(test_gateway_unknown_unit_exception);
     RUN_TEST(test_server_mask_write);

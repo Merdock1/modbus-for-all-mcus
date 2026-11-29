@@ -38,8 +38,18 @@ uint16_t Client::submit(const Frame& request, Op op, Callback callback, void* co
     slot->count = count;
     if (!port_.send(frame)) {
         slot->used = false;
+        ++stats_.transportErrors;
+        lastError_ = port_.connected() ? Result::Busy : Result::ConnectionLost;
+        if (callback) {
+            Frame empty;
+            empty.unit = frame.unit;
+            empty.transactionId = frame.transactionId;
+            empty.size = 0;
+            callback(context, lastError_, empty);
+        }
         return 0;
     }
+    ++stats_.requests;
     return frame.transactionId ? frame.transactionId : 1;
 }
 uint16_t Client::requestRaw(const Frame& request, Callback callback, void* context) {
@@ -223,6 +233,19 @@ void Client::complete(Pending& pending, Result result, const Frame& response) {
 }
 void Client::task() {
     port_.task();
+    if (!port_.connected()) {
+        for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
+            if (!pending_[i].used) continue;
+            ++stats_.transportErrors;
+            lastError_ = Result::ConnectionLost;
+            Frame empty;
+            empty.unit = pending_[i].unit;
+            empty.transactionId = pending_[i].transactionId;
+            empty.size = 0;
+            complete(pending_[i], Result::ConnectionLost, empty);
+        }
+        return;
+    }
     Frame response;
     while (port_.receive(response)) {
         Pending* pending = match(response);
@@ -232,6 +255,7 @@ void Client::task() {
             result = Result::BadFrame;
         } else if (response.pdu[0] & 0x80) {
             result = (response.size >= 2) ? static_cast<Result>(response.pdu[1]) : Result::BadFrame;
+            if (result != Result::BadFrame) ++stats_.exceptions;
         } else if (pending->op == Op::ReadHolding || pending->op == Op::ReadInputRegs) {
             const uint8_t expectedFc = (pending->op == Op::ReadHolding) ? 0x03 : 0x04;
             if (response.size != static_cast<uint16_t>(2 + pending->count * 2) ||
@@ -283,6 +307,12 @@ void Client::task() {
         } else if (pending->op == Op::WriteFile) {
             if (response.pdu[0] != 0x15) result = Result::BadFrame;
         }
+        if (result == Result::BadFrame) {
+            ++stats_.badFrames;
+        } else if (result == Result::Ok) {
+            ++stats_.responses;
+        }
+        lastError_ = result;
         Frame copy = response;
         complete(*pending, result, copy);
     }
@@ -292,6 +322,8 @@ void Client::task() {
         Pending& pending = pending_[i];
         if (!pending.used) continue;
         if (static_cast<uint32_t>(now - pending.started) <= timeoutMs_) continue;
+        ++stats_.timeouts;
+        lastError_ = Result::Timeout;
         Frame empty;
         empty.unit = pending.unit;
         empty.transactionId = pending.transactionId;

@@ -98,6 +98,7 @@ static void test_rtu_bad_crc_is_ignored() {
     advance(5000);
     server.task();
     TEST_ASSERT_TRUE(masterStream.rx.empty());
+    TEST_ASSERT_EQUAL_UINT32(1, slavePort.stats().crcErrors);
 }
 
 #if defined(ARDUINO)

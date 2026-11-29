@@ -8,6 +8,8 @@
 
 using namespace modbus;
 
+extern unsigned long g_modbusMicros;
+
 struct Link;
 static std::deque<std::shared_ptr<Link>>& pendingLinks();
 
@@ -153,6 +155,28 @@ static void test_tcp_partial_header_waits() {
     TEST_ASSERT_FALSE(link->s2c.empty());
 }
 
+static void test_tcp_partial_pdu_times_out() {
+    TestTcpServer serverPort(502, 100);
+    TestTcpClient clientPort;
+    RegisterBank bank;
+    bank.add(holding(0), 0x1111);
+    Server server(serverPort, bank, 1);
+    serverPort.begin();
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 3), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+
+    // Length announces 6 bytes; only the unit id is sent.
+    const uint8_t partial[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01};
+    link->c2s.insert(link->c2s.end(), partial, partial + sizeof(partial));
+    server.task();
+    TEST_ASSERT_TRUE(link->connected);
+    g_modbusMicros += 200U * 1000UL;
+    server.task();
+    TEST_ASSERT_FALSE(link->connected);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().timeouts);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -161,6 +185,7 @@ int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_tcp_to_tcp_read_holding);
     RUN_TEST(test_tcp_partial_header_waits);
+    RUN_TEST(test_tcp_partial_pdu_times_out);
     return UNITY_END();
 }
 #endif
