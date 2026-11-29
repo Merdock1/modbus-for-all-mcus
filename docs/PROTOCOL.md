@@ -1,0 +1,89 @@
+# Modbus protocol coverage
+
+Reference: MODBUS Application Protocol Specification V1.1b3 and MODBUS over
+Serial Line V1.02.
+
+## Server (slave) function codes
+
+| FC | Name | Implementation |
+|---|---|---|
+| 0x01 | Read Coils | RegisterBank |
+| 0x02 | Read Discrete Inputs | RegisterBank |
+| 0x03 | Read Holding Registers | RegisterBank |
+| 0x04 | Read Input Registers | RegisterBank |
+| 0x05 | Write Single Coil | RegisterBank |
+| 0x06 | Write Single Register | RegisterBank |
+| 0x07 | Read Exception Status | `DeviceHooks::exceptionStatus()` |
+| 0x08 | Diagnostics | 0x00 echo, 0x04 no response, 0x0A/0x0B-0x12 via hooks |
+| 0x0B | Get Comm Event Counter | serial-line only; returns IllegalFunction (optional) |
+| 0x0C | Get Comm Event Log | serial-line only; returns IllegalFunction (optional) |
+| 0x0F | Write Multiple Coils | RegisterBank, limit 1968 |
+| 0x10 | Write Multiple Registers | RegisterBank, limit 123 |
+| 0x11 | Report Server ID | `DeviceHooks::serverId()`, run indicator 0xFF |
+| 0x14 | Read File Record | `DeviceHooks::readFile()` |
+| 0x15 | Write File Record | `DeviceHooks::writeFile()` |
+| 0x16 | Mask Write Register | RegisterBank |
+| 0x17 | Read/Write Multiple Registers | RegisterBank, read <=125 / write <=121 |
+| 0x18 | Read FIFO Queue | `DeviceHooks::readFifo()`, max 31 values |
+| 0x2B/0x0E | Read Device Identification | `DeviceHooks::deviceId()` basic/regular/extended/specific |
+
+A `Server` without `DeviceHooks` returns IllegalFunction for the hook-based
+codes. 0x0B/0x0C are optional serial-line diagnostics; they are documented as
+unsupported instead of being silently accepted.
+
+## Client (master) high-level API
+
+| FC | Client method |
+|---|---|
+| 0x01 | `readCoils` |
+| 0x02 | `readDiscreteInputs` |
+| 0x03 | `readHolding` |
+| 0x04 | `readInputRegisters` |
+| 0x05 | `writeCoil` |
+| 0x06 | `writeSingle` |
+| 0x0F | `writeCoils` |
+| 0x10 | `writeHolding` |
+| 0x14 | `readFileRecord` |
+| 0x15 | `writeFileRecord` |
+| 0x16 | `maskWrite` |
+| 0x17 | `readWriteHolding` |
+
+For 0x07/0x08/0x11/0x18/0x2B the client can send any raw PDU with
+`requestRaw()` and parse the response in the callback. Dedicated client
+helpers for these codes are a follow-up; the server side is complete.
+
+## Exceptions and limits
+
+- 01 IllegalFunction: unknown function code or unsupported optional code.
+- 02 IllegalAddress: missing register, file, object or FIFO.
+- 03 IllegalValue: bad quantity, byte count, PDU length or record structure.
+- 04 ServerFailure: allocation/internal callback failure.
+- PDU <= 253 bytes; RTU ADU <= 256; TCP ADU <= 260; MBAP length 2..254.
+- FC01/02 <= 2000 bits; FC03/04 <= 125 words; FC0F <= 1968 bits;
+  FC10 <= 123 words; FC17 read <= 125 / write <= 121; file record <= 125
+  words; FIFO <= 31; device ID response <= 253.
+
+## Transport notes
+
+- RTU is serial-line only; 0x0B/0x0C are meaningful only there and remain
+  optional.
+- TCP uses MBAP; unit id is preserved for gateways.
+- TLS is the same PDU layer over a TLS `Port`; it is not implemented yet.
+
+## Hooks
+
+```cpp
+class DeviceHooks {
+  virtual Result readFile(uint16_t file, uint16_t record, uint16_t words, uint16_t* out);
+  virtual Result writeFile(uint16_t file, uint16_t record, uint16_t words, const uint16_t* in);
+  virtual Result readFifo(uint16_t address, uint16_t* out, uint16_t& count);
+  virtual uint8_t exceptionStatus();
+  virtual Result diagnostics(uint16_t subfunction, uint16_t data, uint16_t& out);
+  virtual Result serverId(uint8_t* out, uint16_t& length);
+  virtual const char* deviceId(uint8_t objectId);
+};
+```
+
+The hooks keep files, FIFOs, counters and identity out of the core while the
+function-code parser remains complete and auditable in one file
+(`src/modbus/core/Pdu.cpp`).

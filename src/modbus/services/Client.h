@@ -13,14 +13,33 @@ class Client {
     uint16_t requestRaw(const Frame& request, Callback callback, void* context);
     bool readHolding(uint8_t unit, uint16_t address, uint16_t count, uint16_t* values,
                      Callback callback = nullptr, void* context = nullptr);
+    bool readInputRegisters(uint8_t unit, uint16_t address, uint16_t count, uint16_t* values,
+                            Callback callback = nullptr, void* context = nullptr);
+    bool readDiscreteInputs(uint8_t unit, uint16_t address, uint16_t count, bool* values,
+                            Callback callback = nullptr, void* context = nullptr);
     bool readCoils(uint8_t unit, uint16_t address, uint16_t count, bool* values,
                    Callback callback = nullptr, void* context = nullptr);
+    bool writeCoil(uint8_t unit, uint16_t address, bool value,
+                   Callback callback = nullptr, void* context = nullptr);
+    bool writeCoils(uint8_t unit, uint16_t address, const bool* values, uint16_t count,
+                    Callback callback = nullptr, void* context = nullptr);
+    bool writeHolding(uint8_t unit, uint16_t address, const uint16_t* values, uint16_t count,
+                      Callback callback = nullptr, void* context = nullptr);
     bool writeSingle(uint8_t unit, uint16_t address, uint16_t value,
                      Callback callback = nullptr, void* context = nullptr);
+    bool maskWrite(uint8_t unit, uint16_t address, uint16_t andMask, uint16_t orMask,
+                   Callback callback = nullptr, void* context = nullptr);
+    bool readWriteHolding(uint8_t unit, uint16_t readAddress, uint16_t readCount,
+                          uint16_t writeAddress, const uint16_t* writeValues, uint16_t writeCount,
+                          uint16_t* readValues, Callback callback = nullptr, void* context = nullptr);
+    bool readFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
+                        uint16_t* values, Callback callback = nullptr, void* context = nullptr);
+    bool writeFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
+                         const uint16_t* values, Callback callback = nullptr, void* context = nullptr);
     bool sendOnly(const Frame& frame) { return port_.send(frame); }
     void task();
   private:
-    enum class Op : uint8_t { Raw, ReadHolding, ReadCoils, WriteSingle };
+    enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile };
     struct Pending {
         bool used = false;
         bool transactional = false;
