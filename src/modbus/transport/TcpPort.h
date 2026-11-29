@@ -104,7 +104,7 @@ class TcpServerPort : public Port {
         return ok;
     }
     bool usesTransactionIds() const override { return true; }
-    bool connected() const override { return true; }
+    bool connected() override { return true; }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
   private:
@@ -167,7 +167,7 @@ class TcpClientPort : public Port {
         lastActivity_ = millis();
         return true;
     }
-    bool connected() const override { return client_.connected(); }
+    bool connected() override { return client_.connected(); }
     void disconnect() { client_.stop(); }
     void task() override {
         if (!client_.connected() || hasPending_) return;

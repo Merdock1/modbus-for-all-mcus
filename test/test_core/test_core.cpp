@@ -26,7 +26,7 @@ class FakePort : public Port {
         return true;
     }
     bool usesTransactionIds() const override { return transactional_; }
-    bool connected() const override { return connected_; }
+    bool connected() override { return connected_; }
     void setConnected(bool value) { connected_ = value; }
     void push(const Frame& frame) { rx.push_back(frame); }
     std::vector<Frame> rx;

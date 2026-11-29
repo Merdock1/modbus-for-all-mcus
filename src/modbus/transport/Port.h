@@ -20,7 +20,7 @@ class Port {
     virtual bool receive(Frame& frame) = 0;
     virtual bool send(const Frame& frame) = 0;
     virtual bool usesTransactionIds() const { return false; }
-    virtual bool connected() const { return true; }
+    virtual bool connected() { return true; }
     virtual const PortStats& stats() const {
         static const PortStats empty;
         return empty;
