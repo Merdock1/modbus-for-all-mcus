@@ -1,4 +1,4 @@
-# All-ModBus-For-All-MCU
+# All Modbus for All MCU
 
 Modular Modbus library for Arduino-class MCUs: **RTU**, **TCP** and
 **Modbus/TCP Security**, with server, client, gateway and aggregator built by

@@ -1,5 +1,5 @@
 {
-  "name": "All-ModBus-For-All-MCU",
+  "name": "All Modbus for All MCU",
   "version": "5.0.0-alpha.1",
   "description": "Composition-based Modbus RTU/TCP/TLS library: server, client, gateway and aggregator for Arduino-class MCUs.",
   "keywords": ["modbus", "rtu", "tcp", "tls", "gateway", "aggregator", "arduino", "esp8266", "esp32", "stm32", "rp2040"],
@@ -14,6 +14,6 @@
   "headers": ["modbus/Modbus.h"],
   "repository": {
     "type": "git",
-    "url": "https://github.com/Merdock1/All-ModBus-For-All-MCU.git"
+    "url": "https://github.com/Merdock1/All-Modbus-for-All-MCU.git"
   }
 }
