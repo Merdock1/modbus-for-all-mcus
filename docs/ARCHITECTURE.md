@@ -1,4 +1,4 @@
-# All Modbus for All MCU — architecture
+# Modbus for All MCUs — architecture
 
 Status: design proposal, not implemented yet.  Version 4.3.0 remains the stable
 release.  The 5.0 line intentionally drops the 4.x class/template API; it is a
