@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: pip install "platformio==6.2.0"
+      - name: Host tests
+        run: pio test -e native
+      - name: Strict core compile
+        run: |
+          for f in src/modbus/core/*.cpp src/modbus/services/*.cpp; do
+            g++ -std=gnu++11 -Wall -Wextra -Wconversion -Wsign-conversion \
+                -Wshadow -Werror -Isrc -c "$f" -o "/tmp/$(basename "$f").o"
+          done
+
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: pip install "platformio==6.2.0"
+      - name: RTU server on AVR
+        run: pio ci --board=uno --lib=. examples/RtuServer/RtuServer.ino
+      - name: Gateway on ESP32
+        run: pio ci --board=esp32doit-devkit-v1 --lib=. examples/GatewayRtuTcp/GatewayRtuTcp.ino
+      - name: Aggregator on ESP32
+        run: pio ci --board=esp32doit-devkit-v1 --lib=. examples/Aggregator/Aggregator.ino

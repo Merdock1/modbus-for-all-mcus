@@ -11,7 +11,7 @@
   "license": "BSD-3-Clause",
   "frameworks": "arduino",
   "platforms": "*",
-  "headers": ["modbus/Modbus.h"],
+  "headers": ["modbus/Modbus.h", "modbus/RtuPort.h", "modbus/TcpPort.h"],
   "repository": {
     "type": "git",
     "url": "https://github.com/Merdock1/modbus-for-all-mcus.git"

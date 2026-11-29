@@ -1,7 +1,8 @@
 # Modbus for All MCUs — architecture
 
-Status: design proposal, not implemented yet.  Version 4.3.0 remains the stable
-release.  The 5.0 line intentionally drops the 4.x class/template API; it is a
+Status: phases 1-3 implemented (core, services, RTU/TCP ports, gateway and
+aggregator; 13 host tests).  Phase 4 (TLS) is pending.  Version 4.3.0 remains
+the stable 4.x release.  The 5.0 line intentionally drops the 4.x class/template API; it is a
 new library under the `modbus` namespace.
 
 ## Why
@@ -180,7 +181,7 @@ marks the map with a quality/status register (optional, next phase).
 
 ## Planned files and phases
 
-### Phase 1 — core and host tests (no network)
+### Phase 1 — core and host tests (no network) — done
 
 - `core/Types.h`, `core/Frame.h`, `core/RegisterBank.h/.cpp`, `core/Pdu.h/.cpp`
 - `transport/Port.h`
@@ -188,7 +189,7 @@ marks the map with a quality/status register (optional, next phase).
 - fake `Port` tests for FC 01/02/03/04/05/06/0F/10, timeouts, broadcast.
 - Acceptance: `pio test -e native`; no Arduino/WiFi includes in `core`.
 
-### Phase 2 — RTU and TCP transports
+### Phase 2 — RTU and TCP transports — done
 
 - `transport/RtuPort.h/.cpp` (CRC, t3.5, broadcast, one pending request).
 - `transport/TcpPort.h` (generic `Server`/`Client`, ESP WiFi and AVR Ethernet
@@ -196,14 +197,14 @@ marks the map with a quality/status register (optional, next phase).
 - Tests for partial frames, wrong protocol id, timeouts, disconnect.
 - Acceptance: host fake socket tests + compile matrix.
 
-### Phase 3 — gateway and aggregator
+### Phase 3 — gateway and aggregator — done
 
 - `services/Gateway.h/.cpp`, `services/Aggregator.h/.cpp`.
 - Examples: `examples/v5/GatewayRtuTcp`, `examples/v5/Aggregator`.
 - Tests: two fake ports, route mapping, response path, poll scheduling.
 - Acceptance: RTU<->TCP gateway and 2-slave aggregator demonstrated on ESP.
 
-### Phase 4 — TLS and platform adapters
+### Phase 4 — TLS and platform adapters — pending
 
 - `transport/TlsPort.h` generic over TLS Server/Client.
 - ESP8266 BearSSL adapter, ESP32 client adapter (server only with an external

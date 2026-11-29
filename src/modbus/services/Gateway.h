@@ -1,0 +1,36 @@
+#pragma once
+#include <stdint.h>
+#include "../core/Frame.h"
+#include "../transport/Port.h"
+#include "Client.h"
+namespace modbus {
+/**
+ * Forwards raw PDUs between a server-side Port and a client-side Port.
+ * Route mapping is per downstream unit id.  No register table is involved.
+ */
+class Gateway {
+  public:
+    Gateway(Port& downstream, Port& upstream, Clock clock, uint32_t timeoutMs = 1000);
+    bool begin();
+    bool addRoute(uint8_t downstreamUnit, uint8_t upstreamUnit);
+    void task();
+  private:
+    struct Route { bool used; uint8_t downstream; uint8_t upstream; };
+    struct Context {
+        bool used = false;
+        Gateway* owner = nullptr;
+        uint8_t unit = 0;
+        uint8_t function = 0;
+        uint16_t transactionId = 0;
+        uint32_t peer = 0;
+    };
+    static void onUpstream(void* context, Result result, const Frame& response);
+    void sendException(const Frame& request, Result code);
+    int8_t routeFor(uint8_t unit) const;
+    Context* freeContext();
+    Port& downstream_;
+    Client upstreamClient_;
+    Route routes_[MODBUS_MAX_ROUTES] = {};
+    Context contexts_[MODBUS_MAX_ROUTES] = {};
+};
+}
