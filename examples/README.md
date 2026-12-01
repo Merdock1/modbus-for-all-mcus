@@ -13,7 +13,8 @@ unit id, Wi-Fi credentials and upstream IP. Change those values only.
 | `AsciiClient` | yes | yes | yes | one UART |
 | `TcpServer` | no | yes | no | ESP8266/ESP32 Wi-Fi |
 | `TcpClient` | no | yes | no | ESP8266/ESP32 Wi-Fi |
-| `TlsClient` | no | yes | no | ESP32/ESP8266 TLS client; server pending |
+| `TlsClient` | no | yes | no | ESP32/ESP8266 TLS client |
+| `TlsServer` | no | ESP8266 only | no | BearSSL mTLS server |
 | `GatewayRtuToTcp` | no | yes | no | RTU server + TCP client |
 | `GatewayTcpToRtu` | no | yes | no | TCP server + RTU client |
 | `GatewayTcpToTcp` | no | yes | no | two TCP ports |
