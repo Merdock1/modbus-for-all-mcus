@@ -391,6 +391,49 @@ static void test_client_broadcast_serial() {
 }
 
 
+
+static void test_conf_section9_tcp_unit_255() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(holding(0), 0, 128);
+    Server server(port, bank, 1);
+
+    const uint8_t readMax[] = {0x03, 0x00, 0x00, 0x00, 0x7D};  // 125 at 0
+    Frame read = request(255, readMax, sizeof(readMax));
+    port.push(read);
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(255, port.tx[0].unit);
+    TEST_ASSERT_EQUAL_UINT16(252, port.tx[0].size);
+
+    const uint8_t readLast[] = {0x03, 0x00, 0x7F, 0x00, 0x01};  // 127
+    port.push(request(255, readLast, sizeof(readLast)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[1].pdu[0]);
+
+    const uint8_t overflow[] = {0x03, 0x00, 0x7F, 0x00, 0x02};  // 127 + 2
+    port.push(request(255, overflow, sizeof(overflow)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[2].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[2].pdu[1]);
+
+    const uint8_t tooMany[] = {0x03, 0x00, 0x00, 0x00, 0x7E};  // 126
+    port.push(request(255, tooMany, sizeof(tooMany)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[3].pdu[1]);
+
+    const uint8_t invalidSub[] = {0x08, 0x00, 0x13, 0x00, 0x00};
+    port.push(request(255, invalidSub, sizeof(invalidSub)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x88, port.tx[4].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[4].pdu[1]);
+
+    const uint8_t asciiDelimiter[] = {0x08, 0x00, 0x03, 0x00, 0x3B};
+    port.push(request(255, asciiDelimiter, sizeof(asciiDelimiter)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x88, port.tx[5].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[5].pdu[1]);
+}
+
 static void test_server_conformance_boundaries() {
     FakePort port;
     RegisterBank bank;
@@ -1076,6 +1119,7 @@ int main(int, char**) {
     RUN_TEST(test_fc17_atomic_on_invalid_read_range);
     RUN_TEST(test_client_exception_and_echo_validation);
     RUN_TEST(test_client_broadcast_serial);
+    RUN_TEST(test_conf_section9_tcp_unit_255);
     RUN_TEST(test_server_conformance_boundaries);
     RUN_TEST(test_server_fc05_invalid_value);
     RUN_TEST(test_server_authorization_hook);

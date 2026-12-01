@@ -17,6 +17,7 @@ class AsciiPort : public Port {
     bool send(const Frame& frame) override;
     bool usesTransactionIds() const override { return false; }
     bool isSerialLine() const override { return true; }
+    bool isAsciiLine() const override { return true; }
     void setAsciiDelimiter(uint8_t delimiter) override { delimiter_ = delimiter; }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
