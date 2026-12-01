@@ -69,6 +69,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
   example that provisions CA/client certificate/key.
 - `TlsServer` on ESP8266 BearSSL with server certificate/key and client CA
   configuration; ESP32 server is not available in the Arduino core.
+- `Server::onAuthorize` policy hook (TLS role/IP policy); denial returns
+  exception 01 before any PDU is processed.
 
 - Client helpers for FC07, FC08, FC0B, FC0C, FC11, FC18 and FC2B/0E.
 - Multi-subrequest `readFileRecords`/`writeFileRecords` (FC14/15).

@@ -29,6 +29,19 @@ void Server::task() {
         info.unit = frame_.unit;
         info.function = function;
         if (frame_.size >= 3) info.address = readU16(frame_.pdu + 1);
+        if (authorizeCallback_ &&
+            !authorizeCallback_(authorizeContext_, frame_.peer, function, info.address)) {
+            frame_.pdu[0] = static_cast<uint8_t>(function | 0x80U);
+            frame_.pdu[1] = 0x01;
+            frame_.size = 2;
+            frame_.response = true;
+            if (port_.send(frame_)) ++stats_.responses;
+            ++stats_.exceptions;
+            ++state_.counters[2];
+            ++state_.eventCount;
+            state_.addEvent(0x01);
+            continue;
+        }
         const Result result = Pdu::process(frame_, bank_, hooks_, &state_);
         if (result != Result::Ok && result != Result::NoResponse) {
             ++stats_.exceptions;

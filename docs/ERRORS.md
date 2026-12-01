@@ -94,6 +94,7 @@ TCP (`TcpServerPort`/`TcpClientPort`):
   complete with `ConnectionLost`.
 
 Gateway:
+- `Server::onAuthorize` denial -> exception 01 before the PDU is processed;
 - serial downstream and unknown unit -> silence, so real slaves on the bus are
   not disturbed; TCP downstream -> exception 0A (gateway path unavailable);
 - broadcast is forwarded but never answered;
