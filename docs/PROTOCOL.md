@@ -16,7 +16,7 @@ Serial Line V1.02.
 | 0x07 | Read Exception Status | `DeviceHooks::exceptionStatus()` |
 | 0x08 | Diagnostics | 0x00 echo, 0x01 restart, 0x02 register, 0x04 listen-only, 0x0A clear, 0x0B-0x12 counters, 0x14 overrun |
 | 0x0B | Get Comm Event Counter | status word + event count from `ServerState` |
-| 0x0C | Get Comm Event Log | status, event count and message count; event bytes pending |
+| 0x0C | Get Comm Event Log | status, event count, message count and up to 64 event bytes |
 | 0x0F | Write Multiple Coils | RegisterBank, limit 1968 |
 | 0x10 | Write Multiple Registers | RegisterBank, limit 123 |
 | 0x11 | Report Server ID | `DeviceHooks::serverId()`, run indicator 0xFF |
@@ -47,11 +47,17 @@ full event-log byte arrays are still pending.
 | 0x15 | `writeFileRecord` |
 | 0x16 | `maskWrite` |
 | 0x17 | `readWriteHolding` |
+| 0x07 | `readExceptionStatus` |
+| 0x08 | `diagnostics` |
+| 0x0B | `readCommEventCounter` |
+| 0x0C | `readCommEventLog` |
+| 0x11 | `reportServerId` |
+| 0x18 | `readFifo` |
+| 0x2B/0x0E | `readDeviceId` (object payload; pagination parsing by caller) |
 
-For 0x07/0x08/0x11/0x18/0x2B the client can send any raw PDU with
-`requestRaw()` and parse the response in the callback. Dedicated client
-helpers for these codes are a follow-up; FC2B event-log bytes and client
-pagination are still incomplete.
+The client now has helpers for 0x07/0x08/0x0B/0x0C/0x11/0x18/0x2B as well as
+`requestRaw()` for any custom or future function.  FC2B returns the object
+payload; automatic multi-page accumulation is still the caller's job.
 
 ## Exceptions and limits
 

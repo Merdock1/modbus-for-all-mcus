@@ -107,8 +107,8 @@ Diagnostics:
 - `0x08` 0x00 echo and 0x04 no-response are built in;
 - counters 0x0A/0x0B-0x12 come from `ServerState`; `DeviceHooks::diagnostics()`
   is only a fallback when `Pdu` is called without a server state.
-- `0x0B`/`0x0C` return status/event/message counters from `ServerState`;
-  the event-log byte array is still pending.
+- `0x0B`/`0x0C` return status/event/message counters from `ServerState` and
+  up to 64 event-log bytes.
 
 ## What is intentionally not implemented
 
