@@ -75,6 +75,9 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - Client helpers for FC07, FC08, FC0B, FC0C, FC11, FC18 and FC2B/0E.
 - Multi-subrequest `readFileRecords`/`writeFileRecords` (FC14/15).
 - `readDeviceIdAll` automatically follows FC2B/0E pages.
+- `Exception` enum and `Client::lastExceptionCode()`; TCP response matching
+  now checks the unit id (audit N2).
+- Spanish documentation under `docs/es/`.
 - ASCII transport (`AsciiPort`) with LRC, `:`/CRLF framing and `AsciiServer`/
   `AsciiClient` examples for AVR and STM32.
 - `FileRecord` descriptor; caller-owned record array must stay alive until the

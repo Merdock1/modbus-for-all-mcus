@@ -28,7 +28,7 @@ dos puertos. `Aggregator` consulta esclavos y los publica en un servidor local.
 - `GatewayRtuToTcp`, `GatewayTcpToRtu`, `GatewayTcpToTcp`, `GatewayRtuToRtu`.
 - `Aggregator`.
 
-Ver [examples/README.md](examples/README.md) y [docs/PROTOCOL.md](docs/PROTOCOL.md).
+Ver [examples/README.md](examples/README.md) y la [documentación en español](docs/es/README.md).
 
 ## Estado y límites
 
