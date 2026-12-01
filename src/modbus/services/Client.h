@@ -70,6 +70,8 @@ class Client {
     bool readDeviceId(uint8_t unit, uint8_t readCode, uint8_t objectId,
                       uint8_t* buffer, uint16_t capacity, uint16_t* length,
                       Callback callback = nullptr, void* context = nullptr);
+    bool readDeviceIdAll(uint8_t unit, uint8_t readCode, uint8_t* buffer, uint16_t capacity,
+                         uint16_t* length, Callback callback = nullptr, void* context = nullptr);
     bool sendOnly(const Frame& frame) { return port_.send(frame); }
     void task();
     const ClientStats& stats() const { return stats_; }
@@ -77,7 +79,7 @@ class Client {
     uint8_t lastException() const { return lastException_; }
     void resetStats() { stats_ = ClientStats(); lastError_ = Result::Ok; }
   private:
-    enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile, ReadFileMulti, WriteFileMulti, ReadExceptionStatus, Diagnostics, CommEventCounter, CommEventLog, ReportServerId, ReadFifo, ReadDeviceId };
+    enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile, ReadFileMulti, WriteFileMulti, ReadExceptionStatus, Diagnostics, CommEventCounter, CommEventLog, ReportServerId, ReadFifo, ReadDeviceId, ReadDeviceIdAll };
     struct Pending {
         bool used = false;
         bool transactional = false;
@@ -99,6 +101,9 @@ class Client {
         uint16_t* countOut = nullptr;
         const FileRecord* records = nullptr;
         uint8_t recordCount = 0;
+        uint16_t deviceLength = 0;
+        uint8_t deviceNext = 0;
+        uint8_t deviceReadCode = 0;
         uint16_t count = 0;
     };
     uint16_t submit(Op op, Callback callback, void* context,
@@ -108,6 +113,7 @@ class Client {
                     const FileRecord* records = nullptr, uint8_t recordCount = 0);
     Pending* match(const Frame& response);
     void complete(Pending& pending, Result result, const Frame& response);
+    bool restartDevicePage(Pending& pending);
     Port& port_;
     Clock clock_;
     uint32_t timeoutMs_;
