@@ -2,9 +2,18 @@
 #include <string.h>
 namespace modbus {
 namespace {
+uint8_t wireException(Result code) {
+    switch (code) {
+        case Result::IllegalFunction: return 0x01;
+        case Result::IllegalAddress: return 0x02;
+        case Result::IllegalValue: return 0x03;
+        case Result::ServerFailure: return 0x04;
+        default: return 0x04;
+    }
+}
 Result exception(Frame& frame, uint8_t fc, Result code) {
     frame.pdu[0] = static_cast<uint8_t>(fc | 0x80U);
-    frame.pdu[1] = static_cast<uint8_t>(code);
+    frame.pdu[1] = wireException(code);
     frame.size = 2;
     return code;
 }
