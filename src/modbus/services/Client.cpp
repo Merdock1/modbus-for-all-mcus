@@ -12,7 +12,8 @@ Client::Client(Port& port, Clock clock, uint32_t timeoutMs)
 uint16_t Client::submit(Op op, Callback callback, void* context,
                         uint16_t* words, bool* bits, uint16_t count,
                         uint8_t* bytes, uint16_t bytesCapacity,
-                        uint16_t* aux, uint16_t* countOut) {
+                        uint16_t* aux, uint16_t* countOut,
+                        const FileRecord* records, uint8_t recordCount) {
     Frame& request = request_;
     if (request.size < 1 || request.size > kMaxPdu) {
         lastError_ = Result::InvalidArgument;
@@ -82,6 +83,8 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
     slot->bytesCapacity = bytesCapacity;
     slot->aux = aux;
     slot->countOut = countOut;
+    slot->records = records;
+    slot->recordCount = recordCount;
     slot->count = count;
     if (!port_.send(request)) {
         slot->used = false;
@@ -329,6 +332,65 @@ bool Client::readDeviceId(uint8_t unit, uint8_t readCode, uint8_t objectId,
                   buffer, capacity, nullptr, length) != 0;
 }
 
+
+bool Client::readFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
+                             uint16_t* values, uint16_t totalWords,
+                             Callback callback, void* context) {
+    if (!records || recordCount == 0 || !values || totalWords == 0) return false;
+    const uint16_t requestSize = static_cast<uint16_t>(2 + 7 * recordCount);
+    if (requestSize > kMaxPdu) return false;
+    request_.unit = unit;
+    request_.size = requestSize;
+    request_.pdu[0] = 0x14;
+    request_.pdu[1] = static_cast<uint8_t>(7 * recordCount);
+    uint16_t offset = 2;
+    uint16_t words = 0;
+    for (uint8_t i = 0; i < recordCount; ++i) {
+        const FileRecord& rec = records[i];
+        if (rec.count < 1 || rec.count > kMaxFileRecordReadWords || words + rec.count > totalWords) return false;
+        request_.pdu[offset++] = 0x06;
+        writeU16(request_.pdu + offset, rec.file); offset += 2;
+        writeU16(request_.pdu + offset, rec.record); offset += 2;
+        writeU16(request_.pdu + offset, rec.count); offset += 2;
+        words = static_cast<uint16_t>(words + rec.count);
+    }
+    return submit(Op::ReadFileMulti, callback, context, values, nullptr, totalWords,
+                  nullptr, 0, nullptr, nullptr, records, recordCount) != 0;
+}
+bool Client::writeFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
+                              const uint16_t* values, uint16_t totalWords,
+                              Callback callback, void* context) {
+    if (!records || recordCount == 0 || !values || totalWords == 0) return false;
+    uint32_t requestSize = 2;
+    uint16_t words = 0;
+    for (uint8_t i = 0; i < recordCount; ++i) {
+        const FileRecord& rec = records[i];
+        if (rec.count < 1 || rec.count > kMaxFileRecordWriteWords || words + rec.count > totalWords) return false;
+        requestSize += 7U + 2U * rec.count;
+        words = static_cast<uint16_t>(words + rec.count);
+    }
+    if (requestSize > kMaxPdu) return false;
+    request_.unit = unit;
+    request_.size = static_cast<uint16_t>(requestSize);
+    request_.pdu[0] = 0x15;
+    request_.pdu[1] = static_cast<uint8_t>(requestSize - 2);
+    uint16_t offset = 2;
+    uint16_t valueIndex = 0;
+    for (uint8_t i = 0; i < recordCount; ++i) {
+        const FileRecord& rec = records[i];
+        request_.pdu[offset++] = 0x06;
+        writeU16(request_.pdu + offset, rec.file); offset += 2;
+        writeU16(request_.pdu + offset, rec.record); offset += 2;
+        writeU16(request_.pdu + offset, rec.count); offset += 2;
+        for (uint16_t j = 0; j < rec.count; ++j) {
+            writeU16(request_.pdu + offset, values[valueIndex++]);
+            offset += 2;
+        }
+    }
+    return submit(Op::WriteFileMulti, callback, context, nullptr, nullptr, totalWords,
+                  nullptr, 0, nullptr, nullptr, records, recordCount) != 0;
+}
+
 Client::Pending* Client::match(const Frame& response) {
     for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
         Pending& p = pending_[i];
@@ -435,6 +497,30 @@ void Client::task() {
             }
         } else if (pending->op == Op::WriteFile) {
             if (response_.pdu[0] != 0x15) result = Result::BadFrame;
+        } else if (pending->op == Op::ReadFileMulti) {
+            if (response_.size < 4 || response_.pdu[0] != 0x14 || !pending->records || !pending->words) {
+                result = Result::BadFrame;
+            } else {
+                uint16_t offset = 2;
+                uint16_t valueIndex = 0;
+                for (uint8_t r = 0; r < pending->recordCount; ++r) {
+                    const uint16_t words = pending->records[r].count;
+                    const uint16_t expectedLength = static_cast<uint16_t>(2 * words + 1);
+                    if (offset + 2 + 2 * words > response_.size ||
+                        response_.pdu[offset] != expectedLength || response_.pdu[offset + 1] != 0x06) {
+                        result = Result::BadFrame;
+                        break;
+                    }
+                    offset = static_cast<uint16_t>(offset + 2);
+                    for (uint16_t i = 0; i < words; ++i) {
+                        pending->words[valueIndex++] = readU16(response_.pdu + offset);
+                        offset = static_cast<uint16_t>(offset + 2);
+                    }
+                }
+                if (result == Result::Ok && offset != response_.size) result = Result::BadFrame;
+            }
+        } else if (pending->op == Op::WriteFileMulti) {
+            if (response_.pdu[0] != 0x15 || !pending->records) result = Result::BadFrame;
         } else if (pending->op == Op::ReadExceptionStatus) {
             if (response_.size != 2 || !pending->bytes) result = Result::BadFrame;
             else pending->bytes[0] = response_.pdu[1];

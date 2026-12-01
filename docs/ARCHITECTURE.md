@@ -1,7 +1,7 @@
 # Modbus for All MCUs — architecture
 
 Status: phases 1-3 implemented (core, services, RTU/TCP ports, gateway and
-aggregator; 46 host tests).  Phase 4 (TLS) is pending.  Version 4.3.0 remains
+aggregator; 47 host tests).  Phase 4 (TLS) is pending.  Version 4.3.0 remains
 the stable 4.x release.  The 5.0 line intentionally drops the 4.x class/template API; it is a
 new library under the `modbus` namespace.
 
