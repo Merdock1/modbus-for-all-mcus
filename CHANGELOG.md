@@ -111,10 +111,11 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 ### Re-audit 2026-12-01
 
 - Fixed R1 (ASCII PDU limit), R2 (ASCII AVR memory), R3 (FC08/03 end
-  delimiter), R4 (listen-only), R5 (event counter/log), R6 (counter sync),
+  delimiter), R4 (listen-only), R5 (event counter/log), R6 (0B-0x12 counters),
   R7 (broadcast authorization), R8 (broadcast pending/turnaround), R9 (hook
   exception codes), R10 (strict transport compile), R11 (no-slot Busy).
 - FC2B regular range/extended 0x80, M1 invalid FCs and M5 serial unit filter.
+- `Result::ServerNak` (wire 07) and NAK/busy/overrun counters.
 - Examples now carry educational headers and `USER SETTINGS`; ASCII uses 7E1.
 - Nano path: RTU server 1289 B, client 1466 B, ASCII 1053/1230 B; advanced
   groups off by default with `#warning` if re-enabled.
