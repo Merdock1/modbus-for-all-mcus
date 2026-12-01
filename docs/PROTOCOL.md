@@ -14,9 +14,9 @@ Serial Line V1.02.
 | 0x05 | Write Single Coil | RegisterBank |
 | 0x06 | Write Single Register | RegisterBank |
 | 0x07 | Read Exception Status | `DeviceHooks::exceptionStatus()` |
-| 0x08 | Diagnostics | 0x00 echo, 0x04 no response, 0x0A/0x0B-0x12 via hooks |
-| 0x0B | Get Comm Event Counter | serial-line only; returns IllegalFunction (optional) |
-| 0x0C | Get Comm Event Log | serial-line only; returns IllegalFunction (optional) |
+| 0x08 | Diagnostics | 0x00 echo, 0x01 restart, 0x02 register, 0x04 listen-only, 0x0A clear, 0x0B-0x12 counters, 0x14 overrun |
+| 0x0B | Get Comm Event Counter | status word + event count from `ServerState` |
+| 0x0C | Get Comm Event Log | status, event count and message count; event bytes pending |
 | 0x0F | Write Multiple Coils | RegisterBank, limit 1968 |
 | 0x10 | Write Multiple Registers | RegisterBank, limit 123 |
 | 0x11 | Report Server ID | `DeviceHooks::serverId()`, run indicator 0xFF |
@@ -24,7 +24,7 @@ Serial Line V1.02.
 | 0x15 | Write File Record | `DeviceHooks::writeFile()` |
 | 0x16 | Mask Write Register | RegisterBank |
 | 0x17 | Read/Write Multiple Registers | RegisterBank, read <=125 / write <=121 |
-| 0x18 | Read FIFO Queue | `DeviceHooks::readFifo()`, max 31 values |
+| 0x18 | Read FIFO Queue | `DeviceHooks::readFifo()`, max 31 values; two-byte byte count (APP §6.18) |
 | 0x2B/0x0E | Read Device Identification | `DeviceHooks::deviceId()` basic/regular/extended/specific |
 
 A `Server` without `DeviceHooks` returns IllegalFunction for the hook-based
@@ -50,7 +50,8 @@ unsupported instead of being silently accepted.
 
 For 0x07/0x08/0x11/0x18/0x2B the client can send any raw PDU with
 `requestRaw()` and parse the response in the callback. Dedicated client
-helpers for these codes are a follow-up; the server side is complete.
+helpers for these codes are a follow-up; FC2B event-log bytes and client
+pagination are still incomplete.
 
 ## Exceptions and limits
 
@@ -60,8 +61,9 @@ helpers for these codes are a follow-up; the server side is complete.
 - 04 ServerFailure: allocation/internal callback failure.
 - PDU <= 253 bytes; RTU ADU <= 256; TCP ADU <= 260; MBAP length 2..254.
 - FC01/02 <= 2000 bits; FC03/04 <= 125 words; FC0F <= 1968 bits;
-  FC10 <= 123 words; FC17 read <= 125 / write <= 121; file record <= 125
-  words; FIFO <= 31; device ID response <= 253.
+  FC10 <= 123 words; FC17 read <= 125 / write <= 121; FC14 read <= 124
+  words; FC15 write <= 122 words and data length <= 251; FIFO <= 31;
+  device ID response <= 253.  File records are compiled out on ATmega328P.
 
 ## Transport notes
 
@@ -69,6 +71,10 @@ helpers for these codes are a follow-up; the server side is complete.
   optional.
 - TCP uses MBAP; unit id is preserved for gateways.
 - TLS is the same PDU layer over a TLS `Port`; it is not implemented yet.
+- On serial lines a broadcast write (unit 0) is sent once, never answered, and
+  blocks new requests for 100 ms; broadcast reads are rejected.
+- Client exception responses are reported as `Result::ExceptionReceived`; the
+  wire code is available from `Client::lastException()`.
 
 ## Hooks
 

@@ -81,6 +81,28 @@ static void test_rtu_to_rtu_read_holding() {
     TEST_ASSERT_EQUAL_HEX16(0x1234, value);
 }
 
+
+static void test_rtu_oversize_frame_is_rejected() {
+    FakeStream masterStream;
+    FakeStream slaveStream;
+    masterStream.peer = &slaveStream;
+    slaveStream.peer = &masterStream;
+    RtuPort slavePort(slaveStream, -1, true, 9600);
+    RegisterBank bank;
+    bank.add(holding(0), 0x1234);
+    Server server(slavePort, bank, 1);
+    slavePort.begin();
+
+    // 257-byte ADU: one address + 254 PDU bytes + two CRC bytes.
+    for (uint16_t i = 0; i < 257; ++i) slaveStream.rx.push_back(0x01);
+    slavePort.task();
+    advance(5000);
+    server.task();
+    Frame frame;
+    TEST_ASSERT_FALSE(slavePort.receive(frame));
+    TEST_ASSERT_TRUE(slavePort.stats().framingErrors > 0);
+}
+
 static void test_rtu_bad_crc_is_ignored() {
     FakeStream masterStream;
     FakeStream slaveStream;
@@ -108,6 +130,7 @@ void loop() {}
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_rtu_to_rtu_read_holding);
+    RUN_TEST(test_rtu_oversize_frame_is_rejected);
     RUN_TEST(test_rtu_bad_crc_is_ignored);
     return UNITY_END();
 }

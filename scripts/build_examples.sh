@@ -20,6 +20,8 @@ compile() {
 echo "Building examples"
 compile RtuServer uno
 compile RtuClient uno
+compile RtuServer nanoatmega328
+compile RtuClient nanoatmega328
 compile RtuServer bluepill_f103c8
 compile RtuClient bluepill_f103c8
 for ex in TcpServer TcpClient Aggregator GatewayRtuToTcp GatewayTcpToRtu GatewayTcpToTcp GatewayRtuToRtu; do

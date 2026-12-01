@@ -9,8 +9,8 @@ local transport first, then gateways, then TLS.
 | 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, split header | done |
 | 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response to the RTU master | done at frame level |
 | 4 | **TCP -> RTU** | Reverse gateway: TCP request to RTU client, response with original TCP transaction id | done at frame level |
-| 5 | **RTU bytes** | `RtuPort`: good/bad CRC, t3.5; noise, 256-byte, broadcast still pending | partial |
-| 6 | **TCP bytes** | MBAP + split header done; split PDU, wrong protocol id, disconnect pending | partial |
+| 5 | **RTU bytes** | good/bad CRC, t3.5, 256/257-byte limit; noise and broadcast still pending | partial |
+| 6 | **TCP bytes** | MBAP, split header, partial-PDU timeout; split PDU and disconnect pending | partial |
 | 7 | **TLS -> TLS** | TLS client + TLS server | blocked by TlsPort |
 | 8 | **RTU -> TLS** | Gateway RTU server to TLS client | blocked by TlsPort |
 | 9 | **TLS -> RTU** | Gateway TLS server to RTU client | blocked by TlsPort |

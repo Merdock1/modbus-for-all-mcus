@@ -6,27 +6,39 @@ Server::Server(Port& port, RegisterBank& bank, uint8_t unit, DeviceHooks* hooks)
 bool Server::begin() { return port_.begin(); }
 void Server::task() {
     port_.task();
-    Frame frame;
-    while (port_.receive(frame)) {
-        if (unit_ != 0 && frame.unit != unit_ && !frame.broadcast) {
+    while (port_.receive(frame_)) {
+        if (unit_ != 0 && frame_.unit != unit_ && !frame_.broadcast) {
             ++stats_.ignored;
             continue;
         }
-        if (frame.size == 0) {
+        if (frame_.size == 0) {
             ++stats_.ignored;
             continue;
         }
         ++stats_.requests;
-        Frame requestCopy;
-        if (errorCallback_) requestCopy = frame;
-        const Result result = Pdu::process(frame, bank_, hooks_);
+        ++state_.counters[0];  // bus message count
+        ++state_.messageCount;
+        if (unit_ != 0) ++state_.counters[3];  // server message count
+        const uint8_t function = frame_.pdu[0];
+        if (state_.listenOnly && function != 0x08) {
+            ++stats_.ignored;
+            continue;
+        }
+        RequestInfo info;
+        info.unit = frame_.unit;
+        info.function = function;
+        if (frame_.size >= 3) info.address = readU16(frame_.pdu + 1);
+        const Result result = Pdu::process(frame_, bank_, hooks_, &state_);
         if (result != Result::Ok && result != Result::NoResponse) {
             ++stats_.exceptions;
-            if (errorCallback_) errorCallback_(errorContext_, result, requestCopy);
+            ++state_.counters[2];  // bus exception error count
+            ++state_.eventCount;
+            if (errorCallback_) errorCallback_(errorContext_, result, info);
         }
-        if (frame.size && !frame.broadcast) {
-            frame.response = true;
-            if (port_.send(frame)) ++stats_.responses;
+        if (result == Result::NoResponse) ++state_.counters[4];  // server no response
+        if (frame_.size && !frame_.broadcast) {
+            frame_.response = true;
+            if (port_.send(frame_)) ++stats_.responses;
         }
     }
 }

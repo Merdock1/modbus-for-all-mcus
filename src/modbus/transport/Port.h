@@ -21,6 +21,7 @@ class Port {
     virtual bool send(const Frame& frame) = 0;
     virtual bool usesTransactionIds() const { return false; }
     virtual bool connected() { return true; }
+    virtual bool isSerialLine() const { return false; }
     virtual const PortStats& stats() const {
         static const PortStats empty;
         return empty;

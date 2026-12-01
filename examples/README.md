@@ -7,7 +7,7 @@ unit id, Wi-Fi credentials and upstream IP. Change those values only.
 
 | Example | AVR | ESP32 | STM32 | Notes |
 |---|---|---|---|---|
-| `RtuServer` | yes | yes | yes | one UART |
+| `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
 | `RtuClient` | yes | yes | yes | one UART |
 | `TcpServer` | no | yes | no | ESP8266/ESP32 Wi-Fi |
 | `TcpClient` | no | yes | no | ESP8266/ESP32 Wi-Fi |

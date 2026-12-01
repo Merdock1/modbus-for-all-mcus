@@ -26,6 +26,7 @@ class TcpServerPort : public Port {
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
             state_[i] = 0;
             need_[i] = 0;
+            generation_[i] = 0;
         }
         hasPending_ = false;
         stats_ = PortStats();
@@ -70,7 +71,7 @@ class TcpServerPort : public Port {
                 lastActivity_[i] = millis();
                 pending_.unit = header_[i][6];
                 pending_.transactionId = readU16(header_[i]);
-                pending_.peer = static_cast<uint32_t>(clients_[i]->remoteIP());
+                pending_.peer = (static_cast<uint32_t>(generation_[i]) << 8) | i;
                 pending_.size = need_[i];
                 pending_.broadcast = false;
                 pending_.response = false;
@@ -122,13 +123,23 @@ class TcpServerPort : public Port {
             clients_[slot] = client;
             state_[slot] = 0;
             need_[slot] = 0;
+            ++generation_[slot];
+            if (generation_[slot] == 0) generation_[slot] = 1;
             lastActivity_[slot] = millis();
         }
     }
     CLIENT* find(uint32_t peer) {
+        if (peer != 0) {
+            const uint8_t slot = static_cast<uint8_t>(peer & 0xFFU);
+            const uint16_t generation = static_cast<uint16_t>(peer >> 8);
+            if (slot < kMaxTcpClients && clients_[slot] && clients_[slot]->connected() &&
+                generation_[slot] == generation) {
+                return clients_[slot];
+            }
+            return nullptr;
+        }
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-            if (!clients_[i] || !clients_[i]->connected()) continue;
-            if (peer == 0 || static_cast<uint32_t>(clients_[i]->remoteIP()) == peer) return clients_[i];
+            if (clients_[i] && clients_[i]->connected()) return clients_[i];
         }
         return nullptr;
     }
@@ -147,6 +158,7 @@ class TcpServerPort : public Port {
     uint8_t state_[kMaxTcpClients] = {};
     uint16_t need_[kMaxTcpClients] = {};
     uint32_t lastActivity_[kMaxTcpClients] = {};
+    uint16_t generation_[kMaxTcpClients] = {};
     uint32_t frameTimeoutMs_;
     Frame pending_;
     bool hasPending_ = false;

@@ -24,13 +24,23 @@ class Gateway {
         uint16_t transactionId = 0;
         uint32_t peer = 0;
     };
+    struct QueueItem {
+        Frame frame;
+        uint8_t upstreamUnit = 0;
+        bool used = false;
+    };
     static void onUpstream(void* context, Result result, const Frame& response);
-    void sendException(const Frame& request, Result code);
+    void sendException(const Frame& request, uint8_t code);
     int8_t routeFor(uint8_t unit) const;
     Context* freeContext();
+    bool enqueue(const Frame& request, uint8_t upstreamUnit);
+    void pump();
     Port& downstream_;
     Client upstreamClient_;
     Route routes_[MODBUS_MAX_ROUTES] = {};
     Context contexts_[MODBUS_MAX_ROUTES] = {};
+    QueueItem queue_[kGatewayQueue];
+    uint8_t queueHead_ = 0;
+    uint8_t queueCount_ = 0;
 };
 }

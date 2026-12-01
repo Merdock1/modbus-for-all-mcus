@@ -14,7 +14,9 @@ enum class Result : uint8_t {
     CrcError = 0xE6,
     FrameError = 0xE7,
     ConnectionLost = 0xE8,
-    ProtocolError = 0xE9
+    ProtocolError = 0xE9,
+    InvalidArgument = 0xEA,
+    ExceptionReceived = 0xEB
 };
 inline const char* toString(Result r) {
     switch (r) {
@@ -31,6 +33,8 @@ inline const char* toString(Result r) {
         case Result::FrameError: return "framing error";
         case Result::ConnectionLost: return "connection lost";
         case Result::ProtocolError: return "protocol error";
+        case Result::InvalidArgument: return "invalid argument";
+        case Result::ExceptionReceived: return "modbus exception";
         default: return "unknown";
     }
 }

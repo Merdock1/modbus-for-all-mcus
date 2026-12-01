@@ -39,7 +39,7 @@ bool RtuPort::receive(Frame& frame) {
     return true;
 }
 void RtuPort::parse() {
-    if (rxLen_ < 4) {
+    if (rxLen_ < 4 || rxLen_ > kMaxRtuAdu) {
         ++stats_.framingErrors;
         return;
     }
@@ -52,12 +52,14 @@ void RtuPort::parse() {
         return;
     }
     const uint16_t pduSize = static_cast<uint16_t>(rxLen_ - 3);
-    if (pduSize < 1) {
+    if (pduSize < 1 || pduSize > kMaxPdu) {
         ++stats_.framingErrors;
         return;
     }
-    if (hasPending_) return;
-    pending_ = Frame();
+    if (hasPending_) {
+        ++stats_.framingErrors;
+        return;
+    }
     pending_.unit = address;
     pending_.size = pduSize;
     pending_.broadcast = (address == 0);
@@ -71,7 +73,7 @@ void RtuPort::task() {
     while (stream_.available() > 0) {
         const int value = stream_.read();
         if (value < 0) break;
-        if (rxLen_ >= kMaxFrame) {
+        if (rxLen_ >= kMaxRtuAdu) {
             rxLen_ = 0;
             ++stats_.framingErrors;
             while (stream_.available() > 0) stream_.read();
