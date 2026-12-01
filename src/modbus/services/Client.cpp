@@ -442,6 +442,7 @@ Client::Pending* Client::match(const Frame& response) {
         if (!p.used) continue;
         if (p.transactional) {
             if (response.transactionId != p.transactionId) continue;
+            if (response.unit != p.unit) continue;
             if (p.peer != 0 && response.peer != 0 && p.peer != response.peer) continue;
             return &p;
         }
