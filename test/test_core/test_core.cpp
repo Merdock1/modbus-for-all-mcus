@@ -434,6 +434,28 @@ static void test_conf_section9_tcp_unit_255() {
     TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[5].pdu[1]);
 }
 
+
+static void test_pdu_fuzz_deterministic() {
+    RegisterBank bank;
+    bank.add(holding(0), 0x1111, 8);
+    bank.add(coil(0), 0, 16);
+    ServerState state;
+    DeviceHooks* hooks = nullptr;
+    uint32_t seed = 0x12345678;
+    for (uint16_t i = 0; i < 20000; ++i) {
+        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+        Frame frame;
+        frame.unit = static_cast<uint8_t>(seed);
+        frame.size = static_cast<uint16_t>(seed % 254U);
+        for (uint16_t j = 0; j < frame.size; ++j) {
+            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+            frame.pdu[j] = static_cast<uint8_t>(seed);
+        }
+        Pdu::process(frame, bank, hooks, &state);
+        TEST_ASSERT_TRUE(frame.size <= kMaxPdu);
+    }
+}
+
 static void test_server_conformance_boundaries() {
     FakePort port;
     RegisterBank bank;
@@ -1120,6 +1142,7 @@ int main(int, char**) {
     RUN_TEST(test_client_exception_and_echo_validation);
     RUN_TEST(test_client_broadcast_serial);
     RUN_TEST(test_conf_section9_tcp_unit_255);
+    RUN_TEST(test_pdu_fuzz_deterministic);
     RUN_TEST(test_server_conformance_boundaries);
     RUN_TEST(test_server_fc05_invalid_value);
     RUN_TEST(test_server_authorization_hook);

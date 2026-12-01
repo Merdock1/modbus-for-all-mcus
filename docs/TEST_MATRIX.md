@@ -19,8 +19,9 @@ local transport first, then gateways, then TLS.
 | 11 | **TLS -> TCP** | Gateway TLS server to TCP client | blocked by TlsPort |
 | 12 | **Mixed concurrent** | Two gateways (RTU<->TCP and RTU<->TLS) and an aggregator sharing a bank | pending |
 
-CONF §9 checks (Unit ID 255, first/last address, max block, overflow) and
-FC03/FC10/FC17 boundaries are in `test/test_core`.
+CONF §9 checks (Unit ID 255, first/last address, max block, overflow),
+FC03/FC10/FC17 boundaries and a 20k-frame PDU fuzz test are in `test/test_core`.
+RTU framing has a 5k random-stream fuzz test in `test/test_rtu`.
 
 Rows 1-4 are host tests in `test/test_core/test_core.cpp`; rows 1-2 also have
 byte-level tests in `test/test_rtu` and `test/test_tcp`. Rows 7-11 need the

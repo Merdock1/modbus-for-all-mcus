@@ -63,6 +63,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 
 - Boundary conformance tests for FC03/FC10/FC17 and FC05 validation.
 - CONF §9 suite: Unit ID 255, first/last address, overflow and max blocks.
+- Deterministic fuzz smoke tests for PDU parsing (20k frames) and RTU
+  framing (5k random byte streams) under ASan/UBSan.
 
 - `docs/TLS.md`: SEC requirement matrix, platform limits, role authorization
   and OpenSSL test plan.

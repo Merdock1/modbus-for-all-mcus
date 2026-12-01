@@ -36,5 +36,6 @@ El cliente reporta `ExceptionReceived` y expone `lastException()` /
 
 ## Límites
 
-No hay reintentos automáticos ni logs persistentes. Los contadores viven en RAM.
+No hay reintentos automáticos ni logs persistentes. Los contadores viven en RAM.  Hay fuzzing determinista de PDU y framing RTU
+en ASan/UBSan.
 TLS no está probado aún contra OpenSSL; no se debe declarar producción.
