@@ -43,8 +43,8 @@ full event-log byte arrays are still pending.
 | 0x06 | `writeSingle` |
 | 0x0F | `writeCoils` |
 | 0x10 | `writeHolding` |
-| 0x14 | `readFileRecord` |
-| 0x15 | `writeFileRecord` |
+| 0x14 | `readFileRecord`, `readFileRecords` |
+| 0x15 | `writeFileRecord`, `writeFileRecords` |
 | 0x16 | `maskWrite` |
 | 0x17 | `readWriteHolding` |
 | 0x07 | `readExceptionStatus` |

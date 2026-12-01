@@ -445,6 +445,35 @@ static void test_server_file_records() {
 
 
 
+
+static void test_client_multi_file_records() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    const FileRecord records[2] = {{1, 0, 2}, {2, 0, 1}};
+    uint16_t values[3] = {0};
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readFileRecords(1, records, 2, values, 3, &onResponse, nullptr));
+    TEST_ASSERT_EQUAL_UINT8(0x14, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(14, port.tx[0].pdu[1]);
+    const uint8_t readPdu[] = {0x14, 0x0A, 0x05, 0x06, 0x10, 0x00, 0x10, 0x01,
+                               0x03, 0x06, 0x10, 0x00};
+    port.push(response(1, port.tx[0].transactionId, readPdu, sizeof(readPdu)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_EQUAL_HEX16(0x1000, values[0]);
+    TEST_ASSERT_EQUAL_HEX16(0x1001, values[1]);
+    TEST_ASSERT_EQUAL_HEX16(0x1000, values[2]);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.writeFileRecords(1, records, 2, values, 3, &onResponse, nullptr));
+    TEST_ASSERT_EQUAL_UINT8(0x15, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(20, port.tx[1].pdu[1]);
+    port.push(response(1, port.tx[1].transactionId, port.tx[1].pdu, port.tx[1].size));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Ok);
+}
+
 static void test_client_diagnostic_and_device_helpers() {
     FakePort port(true);
     Client client(port, &now, 1000);
@@ -950,6 +979,7 @@ int main(int, char**) {
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);
+    RUN_TEST(test_client_multi_file_records);
     RUN_TEST(test_client_diagnostic_and_device_helpers);
     RUN_TEST(test_server_comm_event_counter_and_log);
     RUN_TEST(test_server_device_id_start_object);
