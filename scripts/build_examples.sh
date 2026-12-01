@@ -28,7 +28,7 @@ compile AsciiServer uno
 compile AsciiClient uno
 compile AsciiServer bluepill_f103c8
 compile AsciiClient bluepill_f103c8
-for ex in TcpServer TcpClient Aggregator GatewayRtuToTcp GatewayTcpToRtu GatewayTcpToTcp GatewayRtuToRtu; do
+for ex in TcpServer TcpClient TlsClient Aggregator GatewayRtuToTcp GatewayTcpToRtu GatewayTcpToTcp GatewayRtuToRtu; do
     compile "$ex" esp32doit-devkit-v1
 done
 echo "OK: $ok | FAIL: $bad"

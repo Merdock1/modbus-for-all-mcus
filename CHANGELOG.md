@@ -64,7 +64,9 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - Boundary conformance tests for FC03/FC10/FC17 and FC05 validation.
 
 - `docs/TLS.md`: SEC requirement matrix, platform limits, role authorization
-  and OpenSSL test plan. TLS code remains gated on approval.
+  and OpenSSL test plan.
+- Experimental `TlsClientPort` (MBAP over TLS) for ESP32/ESP8266, with an ESP32
+  example that provisions CA/client certificate/key. TLS server remains pending.
 
 - Client helpers for FC07, FC08, FC0B, FC0C, FC11, FC18 and FC2B/0E.
 - Multi-subrequest `readFileRecords`/`writeFileRecords` (FC14/15).
