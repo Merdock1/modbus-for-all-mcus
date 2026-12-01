@@ -9,10 +9,10 @@ retry, raise an alarm or expose a SCADA quality flag.
 | Result | Meaning |
 |---|---|
 | `Ok` | response/operation completed |
-| `IllegalFunction` | FC not supported (Modbus exception 01) |
-| `IllegalAddress` | register/file/FIFO/object missing (02) |
-| `IllegalValue` | quantity, byte count or PDU structure invalid (03) |
-| `ServerFailure` | internal failure while processing (04) |
+| `IllegalFunction` | FC not supported (server-generated exception 01; local status 0x20) |
+| `IllegalAddress` | register/file/FIFO/object missing (server exception 02; local status 0x21) |
+| `IllegalValue` | quantity, byte count or PDU structure invalid (server exception 03; local status 0x22) |
+| `ServerFailure` | internal failure while processing (server exception 04; local status 0x23) |
 | `BadFrame` | response does not match the request (length/FC/byte count) |
 | `Timeout` | no response within the client timeout |
 | `Busy` | port/transaction table is busy |

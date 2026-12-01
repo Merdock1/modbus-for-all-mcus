@@ -1,12 +1,18 @@
 #pragma once
 #include <stdint.h>
 namespace modbus {
+/**
+ * Local status/error space.  It deliberately does not share numeric values
+ * with the Modbus wire exceptions (Exception enum).  A server-generated
+ * exception is a local status; a client receives ExceptionReceived plus
+ * Client::lastExceptionCode().
+ */
 enum class Result : uint8_t {
     Ok = 0,
-    IllegalFunction = 1,
-    IllegalAddress = 2,
-    IllegalValue = 3,
-    ServerFailure = 4,
+    IllegalFunction = 0x20,
+    IllegalAddress = 0x21,
+    IllegalValue = 0x22,
+    ServerFailure = 0x23,
     NoResponse = 0x10,
     BadFrame = 0x11,
     Timeout = 0xE4,
