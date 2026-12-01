@@ -2,7 +2,8 @@
 
 Target: ATmega328P (Arduino Nano/Uno), 2048 bytes RAM, 32 KB flash.
 Measurements are from `avr-g++ -fstack-usage -fno-lto -Os` with the default
-`Config.h` for `__AVR_ATmega328P__`.
+`Config.h` for `__AVR_ATmega328P__`.  `scripts/avr_budget.sh` rebuilds both
+variants in CI and fails above 1600 B static / 400 B worst frame.
 
 ## Server (RTU, one UART)
 
