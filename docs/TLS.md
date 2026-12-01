@@ -1,8 +1,8 @@
 # TLS / MODBUS/TCP Security — design
 
-Status: **design only, not implemented**.  This document is the mandatory
-gate before writing `TlsPort` code; it maps every MUST of the MODBUS/TCP
-Security specification (SEC) to a platform and a test.
+Status: **client implemented on ESP32/ESP8266; server pending**.  The
+document remains the design gate for the server and maps every MUST of the
+MODBUS/TCP Security specification (SEC) to a platform and a test.
 
 ## Scope
 
@@ -27,17 +27,19 @@ over a TLS 1.2+ record stream.  The default port is **802**; plain TCP keeps
 ## API
 
 ```cpp
+template <class CLIENT>
 class TlsClientPort : public Port {
+    bool connect(const char* host, uint16_t port = 802);
     bool connect(IPAddress ip, uint16_t port = 802);
+    CLIENT& client();              // CA/certificate/key provisioning
     bool usesTransactionIds() const override { return true; }
 };
-
-class TlsServerPort : public Port {
-    // accepts TLS peers, exposes peer identity/role per connection
-    uint32_t peerId() const;
-    const char* peerRole() const;
-};
 ```
+
+The client exists as `modbus::TlsClient` on ESP32 (`WiFiClientSecure`) and
+ESP8266 (`BearSSL::WiFiClientSecure`).  The server wrapper is still pending
+because ESP32's Arduino core has no secure server; ESP8266 BearSSL is the first
+candidate and needs its own adapter.
 
 `Server` gets an authorization hook:
 
@@ -89,5 +91,6 @@ TLS is therefore a **level-X** feature; RTU/ASCII remain the 8-bit path.
 - Which Level-X boards are officially tested in CI (D-6).
 - Certificate storage format per platform.
 
-No `TlsPort` implementation should be merged until this document is approved and
-the OpenSSL peer test exists.
+The client implementation may be merged when it compiles on both ESP targets
+and an OpenSSL peer test exists.  The server implementation requires a separate
+adapter and approval of the role policy.
