@@ -77,6 +77,7 @@ class Client {
     const ClientStats& stats() const { return stats_; }
     Result lastError() const { return lastError_; }
     uint8_t lastException() const { return lastException_; }
+    Exception lastExceptionCode() const { return toException(lastException_); }
     void resetStats() { stats_ = ClientStats(); lastError_ = Result::Ok; }
   private:
     enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile, ReadFileMulti, WriteFileMulti, ReadExceptionStatus, Diagnostics, CommEventCounter, CommEventLog, ReportServerId, ReadFifo, ReadDeviceId, ReadDeviceIdAll };

@@ -360,6 +360,7 @@ static void test_client_exception_and_echo_validation() {
     TEST_ASSERT_TRUE(g_called);
     TEST_ASSERT_TRUE(g_result == Result::ExceptionReceived);
     TEST_ASSERT_EQUAL_UINT8(0x0B, client.lastException());
+    TEST_ASSERT_TRUE(client.lastExceptionCode() == Exception::GatewayTargetFailed);
 
     g_called = false;
     TEST_ASSERT_TRUE(client.writeHolding(1, 0, &value, 1, &onResponse, nullptr));
