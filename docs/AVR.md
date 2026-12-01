@@ -8,8 +8,8 @@ Measurements are from `avr-g++ -fstack-usage -fno-lto -Os` with the default
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuServer` equivalent) | 1221 / 2048 |
-| Free RAM for stack | 827 |
+| Static RAM (`RtuServer` equivalent) | 1286 / 2048 |
+| Free RAM for stack | 762 |
 | `Pdu::process` frame | 273 |
 | `Server::task` frame | 34 |
 | `RtuPort::parse` frame | 11 |

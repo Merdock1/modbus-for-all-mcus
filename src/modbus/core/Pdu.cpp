@@ -139,12 +139,14 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
         }
         case 0x0C: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
+            const uint8_t eventLength = state ? state->eventLogLength : 0;
             frame.pdu[0] = 0x0C;
-            frame.pdu[1] = 6;  // status, event count, message count
+            frame.pdu[1] = static_cast<uint8_t>(6 + eventLength);
             writeU16(frame.pdu + 2, 0x0000);
             writeU16(frame.pdu + 4, state ? state->eventCount : 0);
             writeU16(frame.pdu + 6, state ? state->messageCount : 0);
-            frame.size = 8;
+            if (eventLength) memcpy(frame.pdu + 8, state->eventLog, eventLength);
+            frame.size = static_cast<uint16_t>(8 + eventLength);
             return Result::Ok;
         }
         case 0x0F: {

@@ -19,7 +19,7 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **C5** Server no longer copies a full `Frame` per request and `Pdu` no longer
   uses large temporary arrays for the base functions.  AVR defaults use 32
   registers, 4 pending transactions and file records disabled.  Measured on an
-  Uno: RTU server 1221 B static, worst stack chain 318 B; RTU client 1450 B
+  Uno: RTU server 1286 B static, worst stack chain 318 B; RTU client 1450 B
   static, worst task stack 30 B.  See `docs/AVR.md`.
 - **A1** FC18 response uses the two-byte byte count required by APP §6.18:
   `18 00 <byte-count> <fifo-count> ...`; more than 31 values returns exception 03.
@@ -44,7 +44,7 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **A8** TCP server responses use an opaque slot/generation token instead of
   the remote IP, so two clients behind one NAT cannot receive each other's answers.
 - **A9** FC08 now owns listen-only state and the 0x0B-0x12 counters; FC0B/0C
-  return the server event/message counters.
+  return the server event/message counters and up to 64 event bytes.
 
 ### Changed
 
@@ -59,6 +59,9 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 
 ### Added
 
+- Client helpers for FC07, FC08, FC0B, FC0C, FC11, FC18 and FC2B/0E.
+- `ServerState` event log for FC0C.
+
 - `MODBUS_ENABLE_FILE_RECORDS`, `MODBUS_ENABLE_DEVICE_ID`,
   `MODBUS_ENABLE_DIAGNOSTICS`, and memory caps in `Config.h`.
 - Root `ModbusForAllMCUs.h` header for Arduino IDE discovery.
@@ -67,6 +70,6 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 
 ### Known gaps
 
-- FC08 event-log bytes and FC0C event log are partial, FC2B/0E client pagination
-  and client helpers for 07/08/0B/0C/11/18/2B remain, TCP connection identity is
-  now an opaque token (A8 fixed), and TLS/ASCII are not implemented yet.
+- FC2B/0E automatic multi-page accumulation, ASCII and TLS are not implemented
+  yet; FC08 sub 03 (ASCII delimiter) is intentionally unsupported without ASCII.
+  TCP connection identity is now an opaque token (A8 fixed).

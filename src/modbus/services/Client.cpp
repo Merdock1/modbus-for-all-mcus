@@ -10,7 +10,9 @@ bool isBroadcastWrite(uint8_t fc) {
 Client::Client(Port& port, Clock clock, uint32_t timeoutMs)
     : port_(port), clock_(clock), timeoutMs_(timeoutMs) {}
 uint16_t Client::submit(Op op, Callback callback, void* context,
-                        uint16_t* words, bool* bits, uint16_t count) {
+                        uint16_t* words, bool* bits, uint16_t count,
+                        uint8_t* bytes, uint16_t bytesCapacity,
+                        uint16_t* aux, uint16_t* countOut) {
     Frame& request = request_;
     if (request.size < 1 || request.size > kMaxPdu) {
         lastError_ = Result::InvalidArgument;
@@ -76,6 +78,10 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
     memcpy(slot->echo, request.pdu, slot->echoLength);
     slot->words = words;
     slot->bits = bits;
+    slot->bytes = bytes;
+    slot->bytesCapacity = bytesCapacity;
+    slot->aux = aux;
+    slot->countOut = countOut;
     slot->count = count;
     if (!port_.send(request)) {
         slot->used = false;
@@ -253,6 +259,76 @@ bool Client::writeFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint1
     return submit(Op::WriteFile, callback, context) != 0;
 }
 
+
+bool Client::readExceptionStatus(uint8_t unit, uint8_t* status,
+                                 Callback callback, void* context) {
+    if (!status) return false;
+    request_.unit = unit;
+    request_.size = 1;
+    request_.pdu[0] = 0x07;
+    return submit(Op::ReadExceptionStatus, callback, context, nullptr, nullptr, 0, status, 1) != 0;
+}
+bool Client::diagnostics(uint8_t unit, uint16_t subfunction, uint16_t data, uint16_t* result,
+                         Callback callback, void* context) {
+    if (!result) return false;
+    request_.unit = unit;
+    request_.size = 5;
+    request_.pdu[0] = 0x08;
+    writeU16(request_.pdu + 1, subfunction);
+    writeU16(request_.pdu + 3, data);
+    return submit(Op::Diagnostics, callback, context, nullptr, nullptr, 0, nullptr, 0, result) != 0;
+}
+bool Client::readCommEventCounter(uint8_t unit, uint16_t* status, uint16_t* eventCount,
+                                  Callback callback, void* context) {
+    if (!status || !eventCount) return false;
+    request_.unit = unit;
+    request_.size = 1;
+    request_.pdu[0] = 0x0B;
+    return submit(Op::CommEventCounter, callback, context, nullptr, nullptr, 0,
+                  nullptr, 0, eventCount, status) != 0;
+}
+bool Client::readCommEventLog(uint8_t unit, uint8_t* buffer, uint16_t capacity, uint16_t* length,
+                              Callback callback, void* context) {
+    if (!buffer || capacity == 0 || !length) return false;
+    request_.unit = unit;
+    request_.size = 1;
+    request_.pdu[0] = 0x0C;
+    return submit(Op::CommEventLog, callback, context, nullptr, nullptr, 0,
+                  buffer, capacity, nullptr, length) != 0;
+}
+bool Client::reportServerId(uint8_t unit, uint8_t* buffer, uint16_t capacity, uint16_t* length,
+                            Callback callback, void* context) {
+    if (!buffer || capacity == 0 || !length) return false;
+    request_.unit = unit;
+    request_.size = 1;
+    request_.pdu[0] = 0x11;
+    return submit(Op::ReportServerId, callback, context, nullptr, nullptr, 0,
+                  buffer, capacity, nullptr, length) != 0;
+}
+bool Client::readFifo(uint8_t unit, uint16_t address, uint16_t* values, uint16_t capacity,
+                      uint16_t* count, Callback callback, void* context) {
+    if (!values || capacity == 0 || !count) return false;
+    request_.unit = unit;
+    request_.size = 3;
+    request_.pdu[0] = 0x18;
+    writeU16(request_.pdu + 1, address);
+    return submit(Op::ReadFifo, callback, context, values, nullptr, capacity,
+                  nullptr, 0, nullptr, count) != 0;
+}
+bool Client::readDeviceId(uint8_t unit, uint8_t readCode, uint8_t objectId,
+                          uint8_t* buffer, uint16_t capacity, uint16_t* length,
+                          Callback callback, void* context) {
+    if (!buffer || capacity == 0 || !length) return false;
+    request_.unit = unit;
+    request_.size = 4;
+    request_.pdu[0] = 0x2B;
+    request_.pdu[1] = 0x0E;
+    request_.pdu[2] = readCode;
+    request_.pdu[3] = objectId;
+    return submit(Op::ReadDeviceId, callback, context, nullptr, nullptr, 0,
+                  buffer, capacity, nullptr, length) != 0;
+}
+
 Client::Pending* Client::match(const Frame& response) {
     for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
         Pending& p = pending_[i];
@@ -359,6 +435,66 @@ void Client::task() {
             }
         } else if (pending->op == Op::WriteFile) {
             if (response_.pdu[0] != 0x15) result = Result::BadFrame;
+        } else if (pending->op == Op::ReadExceptionStatus) {
+            if (response_.size != 2 || !pending->bytes) result = Result::BadFrame;
+            else pending->bytes[0] = response_.pdu[1];
+        } else if (pending->op == Op::Diagnostics) {
+            if (response_.size != 5 || !pending->aux) result = Result::BadFrame;
+            else *pending->aux = readU16(response_.pdu + 3);
+        } else if (pending->op == Op::CommEventCounter) {
+            if (response_.size != 5 || !pending->aux || !pending->countOut) result = Result::BadFrame;
+            else {
+                *pending->aux = readU16(response_.pdu + 3);
+                *pending->countOut = readU16(response_.pdu + 1);
+            }
+        } else if (pending->op == Op::CommEventLog) {
+            if (response_.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
+            else {
+                const uint16_t length = response_.pdu[1];
+                if (static_cast<uint32_t>(length) + 2U > response_.size ||
+                    length > pending->bytesCapacity) {
+                    result = Result::BadFrame;
+                } else {
+                    memcpy(pending->bytes, response_.pdu + 2, length);
+                    *pending->countOut = length;
+                }
+            }
+        } else if (pending->op == Op::ReportServerId) {
+            if (response_.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
+            else {
+                const uint16_t length = response_.pdu[1];
+                if (static_cast<uint32_t>(length) + 2U > response_.size ||
+                    length > pending->bytesCapacity) {
+                    result = Result::BadFrame;
+                } else {
+                    memcpy(pending->bytes, response_.pdu + 2, length);
+                    *pending->countOut = length;
+                }
+            }
+        } else if (pending->op == Op::ReadFifo) {
+            if (response_.size < 5 || !pending->words || !pending->countOut) result = Result::BadFrame;
+            else {
+                const uint16_t count = readU16(response_.pdu + 3);
+                if (count > 31 || count > pending->count ||
+                    static_cast<uint32_t>(5) + 2U * count > response_.size) {
+                    result = Result::BadFrame;
+                } else {
+                    for (uint16_t i = 0; i < count; ++i) pending->words[i] = readU16(response_.pdu + 5 + i * 2);
+                    *pending->countOut = count;
+                }
+            }
+        } else if (pending->op == Op::ReadDeviceId) {
+            if (response_.size < 7 || !pending->bytes || !pending->countOut ||
+                response_.pdu[1] != 0x0E) {
+                result = Result::BadFrame;
+            } else {
+                const uint16_t length = static_cast<uint16_t>(response_.size - 7);
+                if (length > pending->bytesCapacity) result = Result::BadFrame;
+                else {
+                    memcpy(pending->bytes, response_.pdu + 7, length);
+                    *pending->countOut = length;
+                }
+            }
         }
         if (result == Result::BadFrame) {
             ++stats_.badFrames;
