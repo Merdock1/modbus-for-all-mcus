@@ -1,8 +1,9 @@
 # TLS / MODBUS/TCP Security — design
 
-Status: **client implemented on ESP32/ESP8266; server pending**.  The
-document remains the design gate for the server and maps every MUST of the
-MODBUS/TCP Security specification (SEC) to a platform and a test.
+Status: **client on ESP32/ESP8266 and server on ESP8266 implemented; ESP32
+server pending; role authorization and OpenSSL peer tests pending**.  The
+document remains the design gate for the remaining server work and maps every
+MUST of the MODBUS/TCP Security specification (SEC) to a platform and a test.
 
 ## Scope
 
@@ -37,9 +38,11 @@ class TlsClientPort : public Port {
 ```
 
 The client exists as `modbus::TlsClient` on ESP32 (`WiFiClientSecure`) and
-ESP8266 (`BearSSL::WiFiClientSecure`).  The server wrapper is still pending
-because ESP32's Arduino core has no secure server; ESP8266 BearSSL is the first
-candidate and needs its own adapter.
+ESP8266 (`BearSSL::WiFiClientSecure`).  `modbus::TlsServer` exists on ESP8266
+as `TcpServerPort<BearSSL::WiFiServerSecure, BearSSL::WiFiClientSecure>`; the
+application configures the server certificate, private key and client CA
+through `server()`.  ESP32 has no secure server in its Arduino core, so it is
+not exposed there.
 
 `Server` gets an authorization hook:
 
@@ -91,6 +94,6 @@ TLS is therefore a **level-X** feature; RTU/ASCII remain the 8-bit path.
 - Which Level-X boards are officially tested in CI (D-6).
 - Certificate storage format per platform.
 
-The client implementation may be merged when it compiles on both ESP targets
-and an OpenSSL peer test exists.  The server implementation requires a separate
-adapter and approval of the role policy.
+The client is merged experimentally after compiling on ESP32/ESP8266.  The
+server is merged after compiling on ESP8266; the OpenSSL peer test and the
+role-authorization policy are still required before calling it production-ready.
