@@ -53,11 +53,12 @@ full event-log byte arrays are still pending.
 | 0x0C | `readCommEventLog` |
 | 0x11 | `reportServerId` |
 | 0x18 | `readFifo` |
-| 0x2B/0x0E | `readDeviceId` (object payload; pagination parsing by caller) |
+| 0x2B/0x0E | `readDeviceId`, `readDeviceIdAll` (automatic page accumulation) |
 
 The client now has helpers for 0x07/0x08/0x0B/0x0C/0x11/0x18/0x2B as well as
-`requestRaw()` for any custom or future function.  FC2B returns the object
-payload; automatic multi-page accumulation is still the caller's job.
+`requestRaw()` for any custom or future function.  `readDeviceIdAll` follows
+the more-follows/next-object fields and accumulates all pages into the caller
+buffer; `readDeviceId` returns a single page.
 
 ## Exceptions and limits
 
