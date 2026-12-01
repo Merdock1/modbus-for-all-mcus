@@ -155,6 +155,24 @@ static void test_tcp_partial_header_waits() {
     TEST_ASSERT_FALSE(link->s2c.empty());
 }
 
+
+static void test_tcp_idle_timeout_closes_connection() {
+    TestTcpServer serverPort(502, 1000, 100);
+    TestTcpClient clientPort;
+    RegisterBank bank;
+    Server server(serverPort, bank, 1);
+    serverPort.begin();
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 4), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    server.task();  // accept
+    TEST_ASSERT_TRUE(link->connected);
+    g_modbusMicros += 200U * 1000UL;
+    server.task();  // idle timeout
+    TEST_ASSERT_FALSE(link->connected);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().timeouts);
+}
+
 static void test_tcp_partial_pdu_times_out() {
     TestTcpServer serverPort(502, 100);
     TestTcpClient clientPort;
@@ -186,6 +204,7 @@ int main(int, char**) {
     RUN_TEST(test_tcp_to_tcp_read_holding);
     RUN_TEST(test_tcp_partial_header_waits);
     RUN_TEST(test_tcp_partial_pdu_times_out);
+    RUN_TEST(test_tcp_idle_timeout_closes_connection);
     return UNITY_END();
 }
 #endif
