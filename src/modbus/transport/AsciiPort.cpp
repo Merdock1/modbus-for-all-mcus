@@ -79,7 +79,7 @@ void AsciiPort::task() {
         const char c = static_cast<char>(value);
         ++stats_.rxBytes;
         lastCharMs_ = millis();
-        if (c == ':') {
+        if (static_cast<uint8_t>(c) == delimiter_) {
             rxLength_ = 0;
         } else if (c == '\n') {
             parse();
@@ -105,7 +105,7 @@ bool AsciiPort::send(const Frame& frame) {
     const uint8_t check = static_cast<uint8_t>(-sum);
     if (dePin_ >= 0) digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? HIGH : LOW);
     if (dePin_ >= 0) delayMicroseconds(50);
-    bool ok = stream_.write(static_cast<uint8_t>(':')) == 1;
+    bool ok = stream_.write(delimiter_) == 1;
     if (ok) { writeHex(stream_, frame.unit); }
     if (ok) {
         for (uint16_t i = 0; i < frame.size; ++i) writeHex(stream_, frame.pdu[i]);

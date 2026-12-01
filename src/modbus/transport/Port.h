@@ -22,6 +22,7 @@ class Port {
     virtual bool usesTransactionIds() const { return false; }
     virtual bool connected() { return true; }
     virtual bool isSerialLine() const { return false; }
+    virtual void setAsciiDelimiter(uint8_t) {}
     virtual const PortStats& stats() const {
         static const PortStats empty;
         return empty;
