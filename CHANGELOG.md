@@ -64,6 +64,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - Client helpers for FC07, FC08, FC0B, FC0C, FC11, FC18 and FC2B/0E.
 - Multi-subrequest `readFileRecords`/`writeFileRecords` (FC14/15).
 - `readDeviceIdAll` automatically follows FC2B/0E pages.
+- ASCII transport (`AsciiPort`) with LRC, `:`/CRLF framing and `AsciiServer`/
+  `AsciiClient` examples for AVR and STM32.
 - `FileRecord` descriptor; caller-owned record array must stay alive until the
   callback.
 - `ServerState` event log for FC0C.
@@ -76,6 +78,5 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 
 ### Known gaps
 
-- ASCII and TLS are not implemented yet; FC08 sub 03 (ASCII delimiter) is
-  intentionally unsupported without ASCII.  TCP connection identity is an
-  opaque token (A8 fixed).
+- TLS is not implemented yet; FC08 sub 03 (ASCII delimiter change) is still
+  unsupported.  TCP connection identity is an opaque token (A8 fixed).
