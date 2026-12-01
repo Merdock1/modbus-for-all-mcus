@@ -17,6 +17,7 @@ class AsciiPort : public Port {
     bool send(const Frame& frame) override;
     bool usesTransactionIds() const override { return false; }
     bool isSerialLine() const override { return true; }
+    void setAsciiDelimiter(uint8_t delimiter) override { delimiter_ = delimiter; }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
     void setInterCharacterTimeout(uint32_t milliseconds) { timeoutMs_ = milliseconds; }
@@ -30,6 +31,7 @@ class AsciiPort : public Port {
     bool deDirect_;
     uint32_t timeoutMs_;
     uint32_t lastCharMs_;
+    uint8_t delimiter_ = ':';
     char rx_[512];
     uint16_t rxLength_ = 0;
     uint8_t decoded_[256];

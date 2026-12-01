@@ -59,6 +59,39 @@ static void test_ascii_to_ascii_read_holding() {
     TEST_ASSERT_EQUAL_HEX16(0x1234, value);
 }
 
+
+static void test_ascii_delimiter_change() {
+    FakeStream masterStream;
+    FakeStream slaveStream;
+    masterStream.peer = &slaveStream;
+    slaveStream.peer = &masterStream;
+    AsciiPort masterPort(masterStream);
+    AsciiPort slavePort(slaveStream);
+    RegisterBank bank;
+    bank.add(holding(0), 0x4321);
+    Server server(slavePort, bank, 1);
+    Client client(masterPort, &clockNow, 1000);
+    masterPort.begin();
+    slavePort.begin();
+
+    uint16_t result = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.diagnostics(1, 3, ';', &result, &onResponse, nullptr));
+    server.task();
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(server.state().asciiDelimiter == ';');
+
+    masterPort.setAsciiDelimiter(';');
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    server.task();
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_EQUAL_HEX16(0x4321, value);
+}
+
 static void test_ascii_bad_lrc_is_ignored() {
     FakeStream stream;
     AsciiPort port(stream);
@@ -78,6 +111,7 @@ void loop() {}
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_ascii_to_ascii_read_holding);
+    RUN_TEST(test_ascii_delimiter_change);
     RUN_TEST(test_ascii_bad_lrc_is_ignored);
     return UNITY_END();
 }
