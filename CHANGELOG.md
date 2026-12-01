@@ -77,6 +77,7 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - `readDeviceIdAll` automatically follows FC2B/0E pages.
 - `Exception` enum and `Client::lastExceptionCode()`; TCP response matching
   now checks the unit id (audit N2).
+- FC08/03 ASCII delimiter change, applied to `AsciiPort` after the response.
 - `Result` no longer shares numeric values with Modbus wire exceptions
   (A5): local status values are 0x20-0x23, wire codes live in `Exception`.
 - Host TLS-port MBAP/transaction test (handshake still requires OpenSSL/hardware).

@@ -128,6 +128,14 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                     Result r = hooks->diagnostics(sub, 0, out);
                     if (r != Result::Ok) return exception(frame, fc, r);
                 }
+            } else if (sub == 0x0003) {
+                if (!state) return exception(frame, fc, Result::IllegalFunction);
+                state->asciiDelimiter = frame.pdu[4];
+                writeU16(frame.pdu + 1, sub);
+                frame.pdu[3] = 0x00;
+                frame.pdu[4] = state->asciiDelimiter;
+                frame.size = 5;
+                return Result::Ok;
             } else if (sub == 0x0014) {
                 if (state) state->counters[7] = 0;
             } else {

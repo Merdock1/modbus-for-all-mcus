@@ -42,6 +42,7 @@ void Server::task() {
             state_.addEvent(0x01);
             continue;
         }
+        const uint8_t previousDelimiter = state_.asciiDelimiter;
         const Result result = Pdu::process(frame_, bank_, hooks_, &state_);
         if (result != Result::Ok && result != Result::NoResponse) {
             ++stats_.exceptions;
@@ -54,6 +55,9 @@ void Server::task() {
         if (frame_.size && !frame_.broadcast) {
             frame_.response = true;
             if (port_.send(frame_)) ++stats_.responses;
+        }
+        if (state_.asciiDelimiter != previousDelimiter) {
+            port_.setAsciiDelimiter(state_.asciiDelimiter);
         }
     }
 }
