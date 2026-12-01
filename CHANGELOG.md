@@ -62,6 +62,7 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 ### Added
 
 - Boundary conformance tests for FC03/FC10/FC17 and FC05 validation.
+- CONF §9 suite: Unit ID 255, first/last address, overflow and max blocks.
 
 - `docs/TLS.md`: SEC requirement matrix, platform limits, role authorization
   and OpenSSL test plan.
@@ -77,7 +78,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - `readDeviceIdAll` automatically follows FC2B/0E pages.
 - `Exception` enum and `Client::lastExceptionCode()`; TCP response matching
   now checks the unit id (audit N2).
-- FC08/03 ASCII delimiter change, applied to `AsciiPort` after the response.
+- FC08/03 ASCII delimiter change, applied to `AsciiPort` after the response;
+  rejected with exception 01 on TCP/RTU.
 - `scripts/avr_budget.sh`: CI guard for AVR static RAM and worst stack frame
   (C5 regression protection).
 - `Result` no longer shares numeric values with Modbus wire exceptions

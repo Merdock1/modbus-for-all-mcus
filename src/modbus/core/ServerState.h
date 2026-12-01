@@ -8,6 +8,7 @@ namespace modbus {
  */
 struct ServerState {
     bool listenOnly = false;
+    bool isAscii = false;
     uint8_t exceptionStatus = 0;
     uint8_t asciiDelimiter = ':';
     uint16_t counters[8] = {0};  // 0B..12
