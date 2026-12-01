@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <string.h>
 namespace modbus {
 /**
  * Runtime state owned by Server: listen-only mode and the eight serial-line
@@ -12,5 +13,16 @@ struct ServerState {
     uint16_t diagnosticRegister = 0;
     uint16_t eventCount = 0;
     uint16_t messageCount = 0;
+    uint8_t eventLog[64] = {0};
+    uint8_t eventLogLength = 0;
+
+    void addEvent(uint8_t value) {
+        if (eventLogLength < sizeof(eventLog)) {
+            eventLog[eventLogLength++] = value;
+        } else {
+            memmove(eventLog, eventLog + 1, sizeof(eventLog) - 1);
+            eventLog[sizeof(eventLog) - 1] = value;
+        }
+    }
 };
 }

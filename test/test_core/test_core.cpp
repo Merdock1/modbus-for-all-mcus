@@ -444,6 +444,75 @@ static void test_server_file_records() {
 }
 
 
+
+static void test_client_diagnostic_and_device_helpers() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+
+    uint8_t status = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readExceptionStatus(1, &status, &onResponse, nullptr));
+    const uint8_t statusPdu[] = {0x07, 0x42};
+    port.push(response(1, port.tx[0].transactionId, statusPdu, sizeof(statusPdu)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_EQUAL_UINT8(0x42, status);
+
+    uint16_t result = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.diagnostics(1, 0x0B, 0, &result, &onResponse, nullptr));
+    const uint8_t diagPdu[] = {0x08, 0x00, 0x0B, 0x00, 0x07};
+    port.push(response(1, port.tx[1].transactionId, diagPdu, sizeof(diagPdu)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT16(7, result);
+
+    uint16_t eventStatus = 0;
+    uint16_t eventCount = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readCommEventCounter(1, &eventStatus, &eventCount, &onResponse, nullptr));
+    const uint8_t counterPdu[] = {0x0B, 0x00, 0x01, 0x00, 0x05};
+    port.push(response(1, port.tx[2].transactionId, counterPdu, sizeof(counterPdu)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT16(1, eventStatus);
+    TEST_ASSERT_EQUAL_UINT16(5, eventCount);
+
+    uint8_t log[16] = {0};
+    uint16_t length = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readCommEventLog(1, log, sizeof(log), &length, &onResponse, nullptr));
+    const uint8_t logPdu[] = {0x0C, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02};
+    port.push(response(1, port.tx[3].transactionId, logPdu, sizeof(logPdu)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT16(6, length);
+
+    uint8_t id[16] = {0};
+    g_called = false;
+    TEST_ASSERT_TRUE(client.reportServerId(1, id, sizeof(id), &length, &onResponse, nullptr));
+    const uint8_t idPdu[] = {0x11, 0x04, 'D', 'E', 'V', 0xFF};
+    port.push(response(1, port.tx[4].transactionId, idPdu, sizeof(idPdu)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT16(4, length);
+
+    uint16_t fifo[4] = {0};
+    uint16_t fifoCount = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readFifo(1, 0, fifo, 4, &fifoCount, &onResponse, nullptr));
+    const uint8_t fifoPdu[] = {0x18, 0x00, 0x06, 0x00, 0x02, 0x12, 0x34, 0x56, 0x78};
+    port.push(response(1, port.tx[5].transactionId, fifoPdu, sizeof(fifoPdu)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT16(2, fifoCount);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, fifo[0]);
+
+    uint8_t device[16] = {0};
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readDeviceId(1, 1, 0, device, sizeof(device), &length, &onResponse, nullptr));
+    const uint8_t devicePdu[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x04, 'A', 'C', 'M', 'E'};
+    port.push(response(1, port.tx[6].transactionId, devicePdu, sizeof(devicePdu)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT16(6, length);
+    TEST_ASSERT_EQUAL_UINT8('A', device[2]);
+}
+
 static void test_server_comm_event_counter_and_log() {
     FakePort port;
     RegisterBank bank;
@@ -881,6 +950,7 @@ int main(int, char**) {
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);
+    RUN_TEST(test_client_diagnostic_and_device_helpers);
     RUN_TEST(test_server_comm_event_counter_and_log);
     RUN_TEST(test_server_device_id_start_object);
     RUN_TEST(test_server_fifo_and_device_id);

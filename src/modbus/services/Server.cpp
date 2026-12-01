@@ -7,7 +7,8 @@ bool Server::begin() { return port_.begin(); }
 void Server::task() {
     port_.task();
     while (port_.receive(frame_)) {
-        if (unit_ != 0 && frame_.unit != unit_ && !frame_.broadcast) {
+        const bool directTcpAnyUnit = !port_.isSerialLine() && frame_.unit == 0xFF;
+        if (unit_ != 0 && frame_.unit != unit_ && !frame_.broadcast && !directTcpAnyUnit) {
             ++stats_.ignored;
             continue;
         }
@@ -33,6 +34,7 @@ void Server::task() {
             ++stats_.exceptions;
             ++state_.counters[2];  // bus exception error count
             ++state_.eventCount;
+            state_.addEvent(0x01);
             if (errorCallback_) errorCallback_(errorContext_, result, info);
         }
         if (result == Result::NoResponse) ++state_.counters[4];  // server no response
