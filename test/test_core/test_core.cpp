@@ -820,8 +820,9 @@ static void test_server_comm_event_counter_and_log() {
     port.push(request(1, log, sizeof(log)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x0C, port.tx[1].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(7, port.tx[1].pdu[1]);
-    TEST_ASSERT_EQUAL_UINT8(0x40, port.tx[1].pdu[8]);
+    TEST_ASSERT_EQUAL_UINT8(9, port.tx[1].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x80, port.tx[1].pdu[8]);  // receive event for this FC0C
+    TEST_ASSERT_EQUAL_UINT8(0x40, port.tx[1].pdu[9]);  // previous send event
 }
 
 static void test_server_device_id_start_object() {

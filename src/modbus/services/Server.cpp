@@ -1,6 +1,20 @@
 #include "Server.h"
 #include "../core/Pdu.h"
 namespace modbus {
+namespace {
+#if MODBUS_ENABLE_DIAGNOSTICS
+uint8_t sendEventFor(Result result) {
+    uint8_t event = 0x40;  // send event
+    if (result == Result::IllegalFunction || result == Result::IllegalAddress ||
+        result == Result::IllegalValue) event |= 0x01;
+    else if (result == Result::ServerFailure) event |= 0x02;
+    else if (result == Result::Acknowledge || result == Result::ServerBusy) event |= 0x04;
+    else if (result == Result::MemoryParity) event |= 0x08;
+    return event;
+}
+#endif
+}
+
 Server::Server(Port& port, RegisterBank& bank, uint8_t unit, DeviceHooks* hooks)
     : port_(port), bank_(bank), unit_(unit), hooks_(hooks) {
     state_.isAscii = port_.isAsciiLine();
@@ -16,6 +30,9 @@ void Server::task() {
     const uint32_t portErrors = portStats.crcErrors + portStats.framingErrors + portStats.protocolErrors;
     if (portErrors > lastPortErrors_) {
         state_.counters[1] = static_cast<uint16_t>(state_.counters[1] + (portErrors - lastPortErrors_));
+#if MODBUS_ENABLE_DIAGNOSTICS
+        state_.addEvent(0x82);  // receive event + communication error
+#endif
         lastPortErrors_ = portErrors;
     }
     while (port_.receive(frame_)) {
@@ -29,6 +46,12 @@ void Server::task() {
             continue;
         }
         ++stats_.requests;
+#if MODBUS_ENABLE_DIAGNOSTICS
+        uint8_t receiveEvent = 0x80;
+        if (frame_.broadcast) receiveEvent |= 0x40;
+        if (state_.listenOnly) receiveEvent |= 0x20;
+        state_.addEvent(receiveEvent);
+#endif
         if (!portStats.rxFrames) ++state_.counters[0];  // fallback for fake ports
         ++state_.messageCount;
         ++state_.counters[3];  // messages addressed to this server
@@ -59,6 +82,9 @@ void Server::task() {
             frame_.size = 0;
             ++stats_.exceptions;
             ++state_.counters[2];
+#if MODBUS_ENABLE_DIAGNOSTICS
+            state_.addEvent(0x41);  // send event, exception 01
+#endif
             continue;
         }
         const uint8_t previousDelimiter = state_.asciiDelimiter;
@@ -66,10 +92,19 @@ void Server::task() {
         if (result != Result::Ok && result != Result::NoResponse) {
             ++stats_.exceptions;
             ++state_.counters[2];  // bus exception error count
+#if MODBUS_ENABLE_DIAGNOSTICS
+            state_.addEvent(sendEventFor(result));
+#endif
             if (errorCallback_) errorCallback_(errorContext_, result, info);
         } else if (result == Result::Ok) {
+#if MODBUS_ENABLE_DIAGNOSTICS
             ++state_.eventCount;
-            state_.addEvent(0x40);  // successful receive event
+            state_.addEvent(0x40);  // normal send event
+#endif
+        } else {
+#if MODBUS_ENABLE_DIAGNOSTICS
+            state_.addEvent(0x40);  // no response / listen event
+#endif
         }
         if (result == Result::NoResponse) ++state_.counters[4];  // server no response
         if (frame_.size && !frame_.broadcast) {

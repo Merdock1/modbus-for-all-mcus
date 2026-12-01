@@ -14,7 +14,7 @@ Serial Line V1.02.
 | 0x05 | Write Single Coil | RegisterBank |
 | 0x06 | Write Single Register | RegisterBank |
 | 0x07 | Read Exception Status | `DeviceHooks::exceptionStatus()` |
-| 0x08 | Diagnostics | 0x00 echo, 0x01 restart, 0x02 register, 0x04 listen-only, 0x0A clear, 0x0B-0x12 counters, 0x14 overrun |
+| 0x08 | Diagnostics | 0x00 echo, 0x01 restart (no response in listen-only), 0x02 register, 0x03 ASCII end delimiter, 0x04 listen-only, 0x0A clear, 0x0B-0x12 counters, 0x14 overrun |
 | 0x0B | Get Comm Event Counter | status word + event count from `ServerState` |
 | 0x0C | Get Comm Event Log | status, event count, message count and up to 64 event bytes |
 | 0x0F | Write Multiple Coils | RegisterBank, limit 1968 |
@@ -75,9 +75,9 @@ buffer; `readDeviceId` returns a single page.
 ## Transport notes
 
 - RTU and ASCII are serial-line only; 0x0B/0x0C are meaningful there.
-- ASCII uses a delimiter (`:` by default) + hex ADU + LRC + CRLF; max 513
-  characters, no transaction ids. FC08/03 changes the delimiter on both ends
-  and is rejected with exception 01 on non-ASCII transports.
+- ASCII starts with `:` and ends with CR + an end delimiter (LF by default);
+  max 513 characters, no transaction ids. FC08/03 changes the **end**
+  delimiter (`CHAR 00`) and is rejected with exception 01 on non-ASCII.
 - TCP uses MBAP; unit id is preserved for gateways.
 - TLS is the same PDU layer over a TLS `Port`; it is not implemented yet.
 - On serial lines a broadcast write (unit 0) is sent once, never answered, and
