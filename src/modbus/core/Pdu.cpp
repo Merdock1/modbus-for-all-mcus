@@ -129,7 +129,7 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                     if (r != Result::Ok) return exception(frame, fc, r);
                 }
             } else if (sub == 0x0003) {
-                if (!state) return exception(frame, fc, Result::IllegalFunction);
+                if (!state || !state->isAscii) return exception(frame, fc, Result::IllegalFunction);
                 state->asciiDelimiter = frame.pdu[4];
                 writeU16(frame.pdu + 1, sub);
                 frame.pdu[3] = 0x00;

@@ -2,7 +2,9 @@
 #include "../core/Pdu.h"
 namespace modbus {
 Server::Server(Port& port, RegisterBank& bank, uint8_t unit, DeviceHooks* hooks)
-    : port_(port), bank_(bank), unit_(unit), hooks_(hooks) {}
+    : port_(port), bank_(bank), unit_(unit), hooks_(hooks) {
+    state_.isAscii = port_.isAsciiLine();
+}
 bool Server::begin() { return port_.begin(); }
 void Server::task() {
     port_.task();
