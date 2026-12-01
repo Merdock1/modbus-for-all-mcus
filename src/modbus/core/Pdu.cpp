@@ -8,6 +8,11 @@ uint8_t wireException(Result code) {
         case Result::IllegalAddress: return 0x02;
         case Result::IllegalValue: return 0x03;
         case Result::ServerFailure: return 0x04;
+        case Result::Acknowledge: return 0x05;
+        case Result::ServerBusy: return 0x06;
+        case Result::MemoryParity: return 0x08;
+        case Result::GatewayPathUnavailable: return 0x0A;
+        case Result::GatewayTargetFailed: return 0x0B;
         default: return 0x04;
     }
 }
@@ -30,6 +35,10 @@ bool allPresent(const RegisterBank& bank, Area area, uint16_t start, uint16_t co
 Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, ServerState* state) {
     if (frame.size < 1) return Result::NoResponse;
     const uint8_t fc = frame.pdu[0];
+    if (fc == 0 || fc >= 0x80) {
+        frame.size = 0;
+        return Result::NoResponse;
+    }
     switch (fc) {
         case 0x01:
         case 0x02: {
@@ -92,6 +101,7 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 2;
             return Result::Ok;
         }
+#if MODBUS_ENABLE_DIAGNOSTICS
         case 0x08: {
             if (frame.size < 5 || ((frame.size - 3) & 1U) != 0) {
                 return exception(frame, fc, Result::IllegalValue);
@@ -110,7 +120,10 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                 return Result::Ok;
             }
             if (sub == 0x0004) {              // force listen only
-                if (state) state->listenOnly = true;
+                if (state) {
+                    state->listenOnly = true;
+                    state->addEvent(0x04);
+                }
                 frame.size = 0;
                 return Result::NoResponse;
             }
@@ -129,11 +142,13 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                     if (r != Result::Ok) return exception(frame, fc, r);
                 }
             } else if (sub == 0x0003) {
-                if (!state || !state->isAscii) return exception(frame, fc, Result::IllegalFunction);
-                state->asciiDelimiter = frame.pdu[4];
+                if (!state || !state->isAscii || frame.pdu[4] != 0x00) {
+                    return exception(frame, fc, Result::IllegalFunction);
+                }
+                state->asciiDelimiter = frame.pdu[3];
                 writeU16(frame.pdu + 1, sub);
-                frame.pdu[3] = 0x00;
-                frame.pdu[4] = state->asciiDelimiter;
+                frame.pdu[3] = state->asciiDelimiter;
+                frame.pdu[4] = 0x00;
                 frame.size = 5;
                 return Result::Ok;
             } else if (sub == 0x0014) {
@@ -146,6 +161,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 5;
             return Result::Ok;
         }
+#endif
+#if MODBUS_ENABLE_DIAGNOSTICS
         case 0x0B: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
             frame.pdu[0] = 0x0B;
@@ -166,6 +183,7 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = static_cast<uint16_t>(8 + eventLength);
             return Result::Ok;
         }
+#endif
         case 0x0F: {
             if (frame.size < 6) return exception(frame, fc, Result::IllegalValue);
             const uint16_t start = readU16(frame.pdu + 1);

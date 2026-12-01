@@ -4,8 +4,10 @@ Objetivo: ATmega328P, 2048 B de RAM, 32 KB de flash.
 
 | Objetivo | RAM estática | Pila peor caso | Estado |
 |---|---:|---:|---|
-| Servidor RTU | 1286 / 2048 B | 318 B | entra |
-| Cliente RTU | 1450 / 2048 B | 30 B | entra |
+| Servidor RTU | 1364 / 2048 B | 318 B | entra |
+| Cliente RTU | 1564 / 2048 B | 39 B | entra |
+| Servidor ASCII | 1114 / 2048 B | — | entra |
+| Cliente ASCII | 1328 / 2048 B | — | entra |
 
 Configuración AVR por defecto:
 
@@ -13,6 +15,8 @@ Configuración AVR por defecto:
 MODBUS_MAX_REGISTERS = 32
 MODBUS_MAX_PENDING = 4
 MODBUS_ENABLE_FILE_RECORDS = 0
+MODBUS_ENABLE_DEVICE_ID = 0
+MODBUS_ENABLE_DIAGNOSTICS = 0
 ```
 
 Los ejemplos `RtuServer` y `RtuClient` compilan para `nanoatmega328`, `uno` y

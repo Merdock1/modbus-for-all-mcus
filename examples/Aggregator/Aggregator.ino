@@ -1,7 +1,20 @@
+/*
+ * Aggregator — varios esclavos RTU publicados como un solo mapa TCP.
+ *
+ * Qué hace:
+ *   Consulta periódicamente a los esclavos RTU y copia sus holding registers
+ *   al banco de un servidor TCP local. Un SCADA lee un único mapa.
+ *
+ * USER SETTINGS: WiFi, MB_SERIAL, MB_BAUD y las rutas addHolding().
+ * addHolding(cliente, unidadRTU, desde, haciaLocal, cantidad, períodoMs).
+ *
+ * Memoria: pensado para ESP32/ESP8266, no para AVR de 2 KB.
+ */
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
 #include <modbus/TcpPort.h>
 
+// USER SETTINGS: editar los valores siguientes
 modbus::TcpServer tcpServer(502);       // SCADA reads this map
 modbus::RegisterBank bank;
 modbus::Server local(tcpServer, bank, 0);

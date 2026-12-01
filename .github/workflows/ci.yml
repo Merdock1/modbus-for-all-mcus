@@ -24,6 +24,12 @@ jobs:
             g++ -std=gnu++11 -Wall -Wextra -Wconversion -Wsign-conversion \
                 -Wshadow -Werror -Isrc -c "$f" -o "/tmp/$(basename "$f").o"
           done
+      - name: Strict transport compile
+        run: |
+          for f in src/modbus/transport/RtuPort.cpp src/modbus/transport/AsciiPort.cpp; do
+            g++ -std=gnu++11 -Wall -Wextra -Wconversion -Wsign-conversion \
+                -Wshadow -Werror -Isrc -Itest/stubs -c "$f" -o "/tmp/$(basename "$f").o"
+          done
       - name: AVR RAM/stack budget
         run: ./scripts/avr_budget.sh
       - name: Host interoperability
