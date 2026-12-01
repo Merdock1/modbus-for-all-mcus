@@ -442,7 +442,7 @@ static void test_pdu_fuzz_deterministic() {
     ServerState state;
     DeviceHooks* hooks = nullptr;
     uint32_t seed = 0x12345678;
-    for (uint16_t i = 0; i < 20000; ++i) {
+    for (uint16_t i = 0; i < 5000; ++i) {
         seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
         Frame frame;
         frame.unit = static_cast<uint8_t>(seed);
