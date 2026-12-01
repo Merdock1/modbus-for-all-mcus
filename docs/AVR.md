@@ -9,8 +9,8 @@ variants in CI and fails above 1600 B static / 400 B worst frame.
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuServer` equivalent) | 1289 / 2048 |
-| Free RAM for stack | 759 |
+| Static RAM (`RtuServer` equivalent) | 1293 / 2048 |
+| Free RAM for stack | 755 |
 | `Pdu::process` frame | 273 |
 | `Server::task` frame | 37 |
 | `RtuPort::parse` frame | 11 |
@@ -24,8 +24,8 @@ not copy a frame per request.  File records are compiled out by default on the
 
 | Variant | Static RAM |
 |---|---:|
-| ASCII server | 1053 B |
-| ASCII client | 1230 B |
+| ASCII server | 1057 B |
+| ASCII client | 1234 B |
 
 ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
@@ -33,8 +33,8 @@ ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuClient` equivalent) | 1466 / 2048 |
-| Free RAM for stack | 582 |
+| Static RAM (`RtuClient` equivalent) | 1470 / 2048 |
+| Free RAM for stack | 578 |
 | `Client::task` frame | 39 |
 | `Client::submit` frame | 27 |
 | `RtuPort::parse` frame | 11 |

@@ -19,8 +19,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **C5** Server no longer copies a full `Frame` per request and `Pdu` no longer
   uses large temporary arrays for the base functions.  AVR defaults use 32
   registers, 4 pending transactions and file records disabled.  Measured on an
-  Uno: RTU server 1289 B static, worst frame 273 B; RTU client 1466 B,
-  worst task frame 39 B; ASCII server 1053 B, client 1230 B.  See `docs/AVR.md`.
+  Uno: RTU server 1293 B static, worst frame 273 B; RTU client 1470 B,
+  worst task frame 39 B; ASCII server 1057 B, client 1234 B.  See `docs/AVR.md`.
 - **A1** FC18 response uses the two-byte byte count required by APP §6.18:
   `18 00 <byte-count> <fifo-count> ...`; more than 31 values returns exception 03.
 - **A2** FC10 and FC17 validate every address before writing; a rejected request
