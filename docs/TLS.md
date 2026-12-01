@@ -81,7 +81,8 @@ TLS is therefore a **level-X** feature; RTU/ASCII remain the 8-bit path.
 ## Test plan
 
 1. OpenSSL `s_server`/`s_client` with a local CA, mTLS, TLS 1.2 and TLS 1.3
-   rejected/accepted according to the matrix.
+   rejected/accepted according to the matrix.  (A host MBAP-over-TLS-port unit
+   test exists; it does not replace the handshake test.)
 2. Wrong client certificate -> handshake failure, no PDU processed.
 3. Missing client certificate -> handshake failure.
 4. Role A may read, role B may write, role C denied -> exception 01.
