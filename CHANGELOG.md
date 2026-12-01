@@ -67,6 +67,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - CONF §9 suite: Unit ID 255, first/last address, overflow and max blocks.
 - Deterministic fuzz smoke tests for PDU parsing (20k frames) and RTU
   framing (5k random byte streams) under ASan/UBSan.
+- POSIX Modbus/TCP interoperability server and external Python client
+  (`scripts/interop_test.sh`); validated locally with pymodbus 3.16.
 
 - `docs/TLS.md`: SEC requirement matrix, platform limits, role authorization
   and OpenSSL test plan.

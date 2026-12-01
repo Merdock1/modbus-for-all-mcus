@@ -26,6 +26,8 @@ jobs:
           done
       - name: AVR RAM/stack budget
         run: ./scripts/avr_budget.sh
+      - name: Host interoperability
+        run: ./scripts/interop_test.sh
 
   examples:
     runs-on: ubuntu-latest
