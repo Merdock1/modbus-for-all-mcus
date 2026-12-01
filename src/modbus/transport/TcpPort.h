@@ -12,8 +12,9 @@ namespace modbus {
 template <class SERVER, class CLIENT>
 class TcpServerPort : public Port {
   public:
-    explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000)
-        : server_(port), frameTimeoutMs_(frameTimeoutMs) {}
+    explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000,
+                           uint32_t idleTimeoutMs = 0)
+        : server_(port), frameTimeoutMs_(frameTimeoutMs), idleTimeoutMs_(idleTimeoutMs) {}
     SERVER& server() { return server_; }
     ~TcpServerPort() override = default;
     bool begin() override {
@@ -38,6 +39,11 @@ class TcpServerPort : public Port {
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
             if (!used_[i]) continue;
             if (!clients_[i].connected()) {
+                drop(i, false);
+                continue;
+            }
+            if (idleTimeoutMs_ && static_cast<uint32_t>(millis() - lastActivity_[i]) > idleTimeoutMs_) {
+                ++stats_.timeouts;
                 drop(i, false);
                 continue;
             }
@@ -116,7 +122,19 @@ class TcpServerPort : public Port {
             for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
                 if (!clients_[i]) { slot = static_cast<int8_t>(i); break; }
             }
-            if (slot < 0) { incoming.stop(); return; }
+            if (slot < 0) {
+                // close the oldest idle connection and reuse its slot
+                uint8_t oldest = 0;
+                uint32_t oldestActivity = lastActivity_[0];
+                for (uint8_t i = 1; i < kMaxTcpClients; ++i) {
+                    if (lastActivity_[i] < oldestActivity) {
+                        oldestActivity = lastActivity_[i];
+                        oldest = i;
+                    }
+                }
+                drop(oldest, false);
+                slot = static_cast<int8_t>(oldest);
+            }
             clients_[slot] = incoming;
             used_[slot] = true;
             state_[slot] = 0;
@@ -158,6 +176,7 @@ class TcpServerPort : public Port {
     uint32_t lastActivity_[kMaxTcpClients] = {};
     uint16_t generation_[kMaxTcpClients] = {};
     uint32_t frameTimeoutMs_;
+    uint32_t idleTimeoutMs_;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;
@@ -254,6 +273,7 @@ class TcpClientPort : public Port {
     uint16_t need_ = 0;
     uint32_t lastActivity_ = 0;
     uint32_t frameTimeoutMs_;
+    uint32_t idleTimeoutMs_;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;

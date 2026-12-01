@@ -91,7 +91,8 @@ TCP (`TcpServerPort`/`TcpClientPort`):
 - invalid protocol id/length closes the connection and increments
   `protocolErrors`;
 - peer disconnect is reflected by `connected()`; pending client requests
-  complete with `ConnectionLost`.
+  complete with `ConnectionLost`;
+- optional idle timeout and oldest-idle slot replacement (M6).
 
 Gateway:
 - `Server::onAuthorize` denial -> exception 01 before the PDU is processed;
