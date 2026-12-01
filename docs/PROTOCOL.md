@@ -28,8 +28,8 @@ Serial Line V1.02.
 | 0x2B/0x0E | Read Device Identification | `DeviceHooks::deviceId()` basic/regular/extended/specific |
 
 A `Server` without `DeviceHooks` returns IllegalFunction for the hook-based
-codes. 0x0B/0x0C are optional serial-line diagnostics; they are documented as
-unsupported instead of being silently accepted.
+codes. 0x0B/0x0C return the `ServerState` event and message counters; their
+full event-log byte arrays are still pending.
 
 ## Client (master) high-level API
 
