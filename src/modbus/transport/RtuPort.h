@@ -25,7 +25,7 @@ class RtuPort : public Port {
     bool deDirect_;
     uint32_t baud_;
     uint32_t interFrameUs_;
-    uint32_t lastByteUs_;
+    uint32_t lastByteUs_ = 0;
     uint8_t rx_[kMaxRtuAdu];
     uint16_t rxLen_ = 0;
     Frame pending_;

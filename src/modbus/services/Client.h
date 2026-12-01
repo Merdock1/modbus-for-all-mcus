@@ -5,6 +5,11 @@
 #include "../transport/Port.h"
 namespace modbus {
 typedef unsigned long (*Clock)();
+struct FileRecord {
+    uint16_t file;
+    uint16_t record;
+    uint16_t count;
+};
 struct ClientStats {
     uint32_t requests = 0;
     uint32_t responses = 0;
@@ -44,6 +49,12 @@ class Client {
                         uint16_t* values, Callback callback = nullptr, void* context = nullptr);
     bool writeFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
                          const uint16_t* values, Callback callback = nullptr, void* context = nullptr);
+    bool readFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
+                         uint16_t* values, uint16_t totalWords,
+                         Callback callback = nullptr, void* context = nullptr);
+    bool writeFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
+                          const uint16_t* values, uint16_t totalWords,
+                          Callback callback = nullptr, void* context = nullptr);
     bool readExceptionStatus(uint8_t unit, uint8_t* status,
                              Callback callback = nullptr, void* context = nullptr);
     bool diagnostics(uint8_t unit, uint16_t subfunction, uint16_t data, uint16_t* result,
@@ -66,7 +77,7 @@ class Client {
     uint8_t lastException() const { return lastException_; }
     void resetStats() { stats_ = ClientStats(); lastError_ = Result::Ok; }
   private:
-    enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile, ReadExceptionStatus, Diagnostics, CommEventCounter, CommEventLog, ReportServerId, ReadFifo, ReadDeviceId };
+    enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile, ReadFileMulti, WriteFileMulti, ReadExceptionStatus, Diagnostics, CommEventCounter, CommEventLog, ReportServerId, ReadFifo, ReadDeviceId };
     struct Pending {
         bool used = false;
         bool transactional = false;
@@ -86,12 +97,15 @@ class Client {
         uint16_t bytesCapacity = 0;
         uint16_t* aux = nullptr;
         uint16_t* countOut = nullptr;
+        const FileRecord* records = nullptr;
+        uint8_t recordCount = 0;
         uint16_t count = 0;
     };
     uint16_t submit(Op op, Callback callback, void* context,
                     uint16_t* words = nullptr, bool* bits = nullptr, uint16_t count = 0,
                     uint8_t* bytes = nullptr, uint16_t bytesCapacity = 0,
-                    uint16_t* aux = nullptr, uint16_t* countOut = nullptr);
+                    uint16_t* aux = nullptr, uint16_t* countOut = nullptr,
+                    const FileRecord* records = nullptr, uint8_t recordCount = 0);
     Pending* match(const Frame& response);
     void complete(Pending& pending, Result result, const Frame& response);
     Port& port_;
