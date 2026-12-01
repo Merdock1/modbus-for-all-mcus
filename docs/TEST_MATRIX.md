@@ -18,6 +18,7 @@ local transport first, then gateways, then TLS.
 | 10 | **TCP -> TLS** | Gateway TCP server to TLS client | blocked by TlsPort |
 | 11 | **TLS -> TCP** | Gateway TLS server to TCP client | blocked by TlsPort |
 | 12 | **Mixed concurrent** | Two gateways (RTU<->TCP and RTU<->TLS) and an aggregator sharing a bank | pending |
+| 13 | **External TCP** | POSIX server + independent Python client (raw; pymodbus verified locally) | done |
 
 CONF §9 checks (Unit ID 255, first/last address, max block, overflow),
 FC03/FC10/FC17 boundaries and a 20k-frame PDU fuzz test are in `test/test_core`.
