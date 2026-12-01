@@ -8,6 +8,7 @@ uint8_t wireException(Result code) {
         case Result::IllegalAddress: return 0x02;
         case Result::IllegalValue: return 0x03;
         case Result::ServerFailure: return 0x04;
+        case Result::Busy: return 0x06;
         case Result::Acknowledge: return 0x05;
         case Result::ServerBusy: return 0x06;
         case Result::MemoryParity: return 0x08;
@@ -383,8 +384,9 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             if (readCode < 1 || readCode > 4) return exception(frame, fc, Result::IllegalValue);
             uint8_t first = 0;
             uint8_t last = 6;
-            if (readCode == 1) last = 2;
-            else if (readCode == 2) last = 4;
+            if (readCode == 1) last = 0x02;
+            else if (readCode == 2) last = 0x06;
+            else if (readCode == 3) last = 0xFF;
             if (readCode == 4) {
                 first = last = requested;
             } else if (requested != 0xFF) {

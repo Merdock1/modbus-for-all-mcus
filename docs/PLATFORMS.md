@@ -7,7 +7,7 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 | Feature | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | RTU server/client | yes | yes | yes | yes |
-| ASCII server/client | yes (1126/1328 B static) | yes | yes | yes |
+| ASCII server/client | yes (1053/1230 B static) | yes | yes | yes |
 | TCP | no (no integrated stack) | with Ethernet shield | with Ethernet stack | yes |
 | TLS | **no** (physical RAM limit) | no practical | depends on TLS stack | client; server ESP8266 |
 | Holding registers | 32 default | 64 default | 128 default | 128 default |
@@ -20,8 +20,8 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 ## Why these defaults
 
 ATmega328P has 2048 B RAM.  `Server` + `RtuPort` + a 32-entry bank measured
-**1364 B** static, with a **273 B** worst frame; ASCII measured 1126 B server
-and 1328 B client.  A 128-entry bank alone would consume 768 B and leave no
+**1289 B** static, with a **273 B** worst frame; ASCII measured 1053 B server
+and 1230 B client.  A 128-entry bank alone would consume 768 B and leave no
 room for the sketch.  Therefore:
 
 - `MODBUS_MAX_REGISTERS=32` and `MODBUS_MAX_PENDING=4`;

@@ -1,4 +1,5 @@
 #pragma once
+#include "../Config.h"
 #include <stdint.h>
 #include <string.h>
 namespace modbus {
@@ -15,6 +16,7 @@ struct ServerState {
     uint16_t diagnosticRegister = 0;
     uint16_t eventCount = 0;
     uint16_t messageCount = 0;
+#if MODBUS_ENABLE_DIAGNOSTICS
     uint8_t eventLog[64] = {0};
     uint8_t eventLogLength = 0;
 
@@ -28,5 +30,6 @@ struct ServerState {
         }
         eventLog[0] = value;
     }
+#endif
 };
 }

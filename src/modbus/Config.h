@@ -17,7 +17,7 @@
 
 #ifndef MODBUS_MAX_PENDING
   #if defined(__AVR__)
-    #define MODBUS_MAX_PENDING 4
+    #define MODBUS_MAX_PENDING 2
   #else
     #define MODBUS_MAX_PENDING 8
   #endif

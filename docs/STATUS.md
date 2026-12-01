@@ -10,7 +10,7 @@ experimental `Port` and is not part of the production-ready core.
 |---|---|
 | Host tests | **65** (52 core/services + 13 transport), ASan/UBSan |
 | Example builds | **19/19** (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR budget | RTU server 1364 B / 273 B; RTU client 1564 B / 39 B; ASCII server 1126 B; ASCII client 1328 B |
+| AVR budget | RTU server 1289 B / 273 B; RTU client 1466 B / 39 B; ASCII server 1053 B; ASCII client 1230 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
 
@@ -20,12 +20,26 @@ experimental `Port` and is not part of the production-ready core.
   copies).
 - **A1–A11**: FC18 format, atomic FC10/17, gateway policy/queue, client
 exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
-  2026-12-01 re-audit; listen-only, event ordering and the 0C counter are
-  corrected, but the full event-byte semantics and 10/11/12 counters remain
-  partial.
+  2026-12-01 re-audit; listen-only, event ordering, APP event bytes and the 0C
+  counter are corrected.  Counters 0x10/0x11/0x12 remain partial.
 - **M1/M2/M6/M7, N2/N8/N9/N10/N11**: fixed.
 - **CONF §9**: first/last address, max block, overflow, Unit ID 255.
 - Fuzzing smoke: 5k PDU frames + 5k RTU streams.
+
+## Re-audit 2026-12-01
+
+- **R1/R2**: ASCII PDU limit fixed; streaming decoder fits Nano (1053/1230 B).
+- **R3**: FC08/03 changes the **end** delimiter (`CHAR 00`) and echoes correctly.
+- **R4/R5**: listen-only suppresses all responses except processing FC08/01;
+  event counter counts successful messages; event log is newest-first with APP
+  receive/send bits.
+- **R6**: 0B/0C/0E counters updated from port/traffic; 10/11/12 partial.
+- **R7/R8**: broadcast authorization is silent; broadcast turnaround and pending
+  serial transaction checks enforced.
+- **R9/M1/M5/R11**: hook exceptions 05/06/08/0A/0B; FC 0/≥0x80 silent; serial
+  unit filtering; Busy when no pending slot.
+- **R10**: transports compile with `-Werror` in CI.
+- Examples: educational headers, USER SETTINGS, 7E1 ASCII, RAM notes.
 
 ## Known limits / not production-ready
 
@@ -34,7 +48,8 @@ exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
 2. Extraction of the X.509 role extension and binding it to `peer` is pending;
    `Server::onAuthorize` is available for an application policy.
 3. Hardware-in-the-loop tests (RS-485, Ethernet, WiFi) are not automated.
-4. Some N observations remain (stale RTU response edge cases, blocking sends).
+4. Some N/M observations remain (stale RTU response edge cases, blocking sends,
+   full 0x10/0x11/0x12 counters).
 5. ASCII examples configure 7E1; verify the remote equipment uses the same
    frame format.
 

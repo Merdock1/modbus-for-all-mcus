@@ -4,10 +4,10 @@ Objetivo: ATmega328P, 2048 B de RAM, 32 KB de flash.
 
 | Objetivo | RAM estática | Pila peor caso | Estado |
 |---|---:|---:|---|
-| Servidor RTU | 1364 / 2048 B | 318 B | entra |
-| Cliente RTU | 1564 / 2048 B | 39 B | entra |
+| Servidor RTU | 1289 / 2048 B | 318 B | entra |
+| Cliente RTU | 1466 / 2048 B | 39 B | entra |
 | Servidor ASCII | 1114 / 2048 B | — | entra |
-| Cliente ASCII | 1328 / 2048 B | — | entra |
+| Cliente ASCII | 1230 / 2048 B | — | entra |
 
 Configuración AVR por defecto:
 
