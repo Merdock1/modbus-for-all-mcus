@@ -14,6 +14,7 @@ class TcpServerPort : public Port {
   public:
     explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000)
         : server_(port), frameTimeoutMs_(frameTimeoutMs) {}
+    SERVER& server() { return server_; }
     ~TcpServerPort() override = default;
     bool begin() override {
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
