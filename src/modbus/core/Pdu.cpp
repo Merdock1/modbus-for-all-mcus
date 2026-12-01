@@ -14,6 +14,7 @@ uint8_t wireException(Result code) {
         case Result::MemoryParity: return 0x08;
         case Result::GatewayPathUnavailable: return 0x0A;
         case Result::GatewayTargetFailed: return 0x0B;
+        case Result::ServerNak: return 0x07;
         default: return 0x04;
     }
 }

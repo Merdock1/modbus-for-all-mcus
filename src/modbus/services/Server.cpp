@@ -93,6 +93,8 @@ void Server::task() {
         if (result != Result::Ok && result != Result::NoResponse) {
             ++stats_.exceptions;
             ++state_.counters[2];  // bus exception error count
+            if (result == Result::ServerNak) ++state_.counters[5];
+            if (result == Result::ServerBusy) ++state_.counters[6];
 #if MODBUS_ENABLE_DIAGNOSTICS
             state_.addEvent(sendEventFor(result));
 #endif
