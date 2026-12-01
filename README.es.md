@@ -1,6 +1,6 @@
 # Modbus for All MCUs
 
-Librería Modbus modular para MCU del ecosistema Arduino: **RTU**, **TCP** y,
+Librería Modbus modular para MCU del ecosistema Arduino: **RTU**, **ASCII**, **TCP** y,
 más adelante, **TLS**, con **servidor**, **cliente**, **gateway** y
 **agregador** construidos sobre módulos pequeños.
 

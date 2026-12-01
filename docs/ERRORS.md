@@ -75,8 +75,8 @@ success, `ExceptionReceived`, `BadFrame`, `Timeout` or `ConnectionLost`.
 
 ## What is verified in each transport
 
-RTU (`RtuPort`):
-- CRC-16/MODBUS (low byte first), minimum 4 bytes, maximum 256 bytes;
+RTU (`RtuPort`) and ASCII (`AsciiPort`):
+- RTU: CRC-16/MODBUS (low byte first), 4..256 bytes; ASCII: LRC, 513 chars max;
 - address/unit filtering is done by `Server`/`Gateway`, not by the port;
 - bad CRC and framing errors are counted and the frame is dropped;
 - t3.5 silence delimits frames. t1.5 is not enforced by a polled `task()`;

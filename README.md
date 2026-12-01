@@ -1,11 +1,11 @@
 # Modbus for All MCUs
 
-Composition-based Modbus library for Arduino-class MCUs: **RTU**, **TCP** and
+Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **TCP** and
 (later) **Modbus/TCP Security**, with **server**, **client**, **gateway** and
 **aggregator** built from small modules.
 
 > Status: **5.0.0-alpha.2**. Core, services, RTU and TCP transports are
-> implemented; **48 host tests** cover RTU/TCP byte-level transports, server, client, gateway, aggregator, error handling and the base function-code set.  The base RTU server/client now fits an Arduino Nano (see [docs/AVR.md](docs/AVR.md)).
+> implemented; **50 host tests** cover RTU/ASCII/TCP byte-level transports, server, client, gateway, aggregator, error handling and the base function-code set.  The base RTU server/client now fits an Arduino Nano (see [docs/AVR.md](docs/AVR.md)).
 > A real TLS `Port` is the next phase. The stable 4.x line
 > remains at [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266)
 > (tags `v4.2.0`, `v4.3.0`); the 5.0 API is intentionally not compatible.
@@ -107,7 +107,7 @@ device identification and diagnostics are enabled on non-AVR targets.
 
 ## Examples
 
-The repository includes RTU client/server, TCP client/server and four gateway
+The repository includes RTU/ASCII client/server, TCP client/server and four gateway
 combinations. See [examples/README.md](examples/README.md) for the board matrix,
 wiring and routing rules.
 
