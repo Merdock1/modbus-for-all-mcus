@@ -5,6 +5,7 @@
   #include <WiFiClientSecure.h>
 #elif defined(ESP8266)
   #include <WiFiClientSecureBearSSL.h>
+  #include <WiFiServerSecureBearSSL.h>
 #endif
 #include "../core/Frame.h"
 #include "Port.h"
@@ -126,5 +127,6 @@ class TlsClientPort : public Port {
 using TlsClient = TlsClientPort<WiFiClientSecure>;
 #elif defined(ESP8266)
 using TlsClient = TlsClientPort<BearSSL::WiFiClientSecure>;
+using TlsServer = TcpServerPort<BearSSL::WiFiServerSecure, BearSSL::WiFiClientSecure>;
 #endif
 }

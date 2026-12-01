@@ -6,7 +6,8 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 
 > Status: **5.0.0-alpha.2**. Core, services, RTU and TCP transports are
 > implemented; **52 host tests** cover RTU/ASCII/TCP byte-level transports, server, client, gateway, aggregator, error handling and the base function-code set.  The base RTU server/client now fits an Arduino Nano (see [docs/AVR.md](docs/AVR.md)).
-> A real TLS `Port` is the next phase. The stable 4.x line
+> TLS client and ESP8266 BearSSL server are experimental; role authorization
+> and OpenSSL peer testing are still pending. The stable 4.x line
 > remains at [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266)
 > (tags `v4.2.0`, `v4.3.0`); the 5.0 API is intentionally not compatible.
 

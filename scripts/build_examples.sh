@@ -31,5 +31,6 @@ compile AsciiClient bluepill_f103c8
 for ex in TcpServer TcpClient TlsClient Aggregator GatewayRtuToTcp GatewayTcpToRtu GatewayTcpToTcp GatewayRtuToRtu; do
     compile "$ex" esp32doit-devkit-v1
 done
+compile TlsServer nodemcuv2
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi
