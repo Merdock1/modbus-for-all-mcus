@@ -4,8 +4,8 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **TCP** and
 (later) **Modbus/TCP Security**, with **server**, **client**, **gateway** and
 **aggregator** built from small modules.
 
-> Status: **5.0.0-alpha.1**. Core, services, RTU and TCP transports are
-> implemented; **32 host tests** cover RTU/TCP byte-level transports, server, client, gateway, aggregator and the full function-code set.
+> Status: **5.0.0-alpha.2**. Core, services, RTU and TCP transports are
+> implemented; **45 host tests** cover RTU/TCP byte-level transports, server, client, gateway, aggregator, error handling and the base function-code set.  The base RTU server/client now fits an Arduino Nano (see [docs/AVR.md](docs/AVR.md)).
 > A real TLS `Port` is the next phase. The stable 4.x line
 > remains at [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266)
 > (tags `v4.2.0`, `v4.3.0`); the 5.0 API is intentionally not compatible.
@@ -30,7 +30,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ### RTU server
 
 ```cpp
-#include <modbus/Modbus.h>
+#include <ModbusForAllMCUs.h>
 #include <modbus/RtuPort.h>
 
 modbus::RegisterBank bank;
@@ -100,9 +100,10 @@ pio test -e native-transport
 ./scripts/build_examples.sh
 ```
 
-Host tests cover the full function-code set, client/server errors, CRC/framing
-statistics, TCP partial-frame timeouts, RTU/TCP byte-level paths, gateways and
-multi-slave aggregation with ASan/UBSan.
+Host tests cover the base function-code set, client/server errors, CRC/framing
+statistics, TCP partial-frame timeouts, RTU/TCP byte-level paths, gateway queues
+exceptions and multi-slave aggregation with ASan/UBSan.  Optional FC14/15,
+device identification and diagnostics are enabled on non-AVR targets.
 
 ## Examples
 

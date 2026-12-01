@@ -1,0 +1,192 @@
+// Sondas de auditoria 2026-11-30 (Modbus for All MCUs 5.0.0-alpha.1).
+// Compilar desde la raiz del repo:
+//   g++ -std=gnu++11 -g -fsanitize=address,undefined -Isrc -Itest/stubs audits/auditoria-probes.cpp \
+//       src/modbus/core/*.cpp src/modbus/services/*.cpp src/modbus/transport/RtuPort.cpp -o probes
+// Ejecutar: ./probes <n>   (n = 0..21; sonda 1 admite tamano de ADU: ./probes 1 260)
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <vector>
+#include <deque>
+#include <memory>
+#include <modbus/Modbus.h>
+#include <modbus/RtuPort.h>
+#include <modbus/TcpPort.h>
+using namespace modbus;
+unsigned long g_us = 1000;
+unsigned long micros() { return g_us; }
+unsigned long millis() { return g_us / 1000UL; }
+void pinMode(uint8_t, uint8_t) {}
+void digitalWrite(uint8_t, uint8_t) {}
+void delayMicroseconds(uint32_t v) { g_us += v; }
+static unsigned long clk() { return millis(); }
+
+struct FakeStream : Stream {
+    std::vector<uint8_t> rx, tx; size_t pos = 0;
+    int available() override { return (int)(rx.size() - pos); }
+    int read() override { return pos < rx.size() ? rx[pos++] : -1; }
+    size_t write(uint8_t v) override { tx.push_back(v); return 1; }
+    size_t write(const uint8_t* d, size_t n) override { tx.insert(tx.end(), d, d + n); return n; }
+};
+struct FakePort : Port {
+    bool tr; explicit FakePort(bool t = false) : tr(t) {}
+    std::deque<Frame> rx; std::vector<Frame> tx;
+    bool begin() override { return true; }
+    void task() override {}
+    bool receive(Frame& f) override { if (rx.empty()) return false; f = rx.front(); rx.pop_front(); return true; }
+    bool send(const Frame& f) override { tx.push_back(f); return true; }
+    bool usesTransactionIds() const override { return tr; }
+};
+static uint16_t crc(const uint8_t* d, size_t n) {
+    uint16_t c = 0xFFFF;
+    for (size_t i = 0; i < n; ++i) { c ^= d[i]; for (int b = 0; b < 8; ++b) c = (c & 1) ? (c >> 1) ^ 0xA001 : c >> 1; }
+    return c;
+}
+static Frame mk(uint8_t unit, std::initializer_list<uint8_t> b) {
+    Frame f; f.unit = unit; f.size = (uint16_t)b.size(); size_t i = 0; for (uint8_t x : b) f.pdu[i++] = x; return f;
+}
+static void dump(const char* tag, const Frame& f) {
+    printf("%s unit=%u size=%u:", tag, f.unit, f.size);
+    for (uint16_t i = 0; i < f.size && i < 24; ++i) printf(" %02X", f.pdu[i]);
+    printf("\n");
+}
+struct Hooks : DeviceHooks {
+    Result readFifo(uint16_t, uint16_t* v, uint16_t& c) override { v[0] = 0x01B8; v[1] = 0x1284; c = 2; return Result::Ok; }
+    const char* deviceId(uint8_t id) override {
+        static const char* s[] = {"Vendor", "Code", "1.0", "http://x", "Product", "Model", "App"};
+        return id < 7 ? s[id] : nullptr;
+    }
+};
+static Result g_res; static bool g_called; static Frame g_frame;
+static void cb(void*, Result r, const Frame& f) { g_res = r; g_called = true; g_frame = f; }
+
+// fake TCP sockets
+struct Link { std::vector<uint8_t> c2s, s2c; size_t cpos = 0; bool up = true; uint32_t ip = 0; };
+static std::deque<std::shared_ptr<Link>> g_links;
+struct FClient {
+    std::shared_ptr<Link> l;
+    FClient() {} explicit FClient(std::shared_ptr<Link> x) : l(x) {}
+    bool connected() { return l && l->up; }
+    int available() { return l ? (int)(l->c2s.size() - l->cpos) : 0; }
+    int read(uint8_t* d, size_t n) { size_t k = 0; while (k < n && l->cpos < l->c2s.size()) d[k++] = l->c2s[l->cpos++]; return (int)k; }
+    size_t write(const uint8_t* d, size_t n) { l->s2c.insert(l->s2c.end(), d, d + n); return n; }
+    void stop() { if (l) l->up = false; }
+    IPAddress remoteIP() { return IPAddress(l ? l->ip : 0); }
+    explicit operator bool() { return connected(); }
+};
+struct FServer { explicit FServer(uint16_t) {} void begin() {}
+    FClient accept() { if (g_links.empty()) return FClient(); auto l = g_links.front(); g_links.pop_front(); return FClient(l); } };
+
+int main(int argc, char** argv) {
+    int p = argc > 1 ? atoi(argv[1]) : 0;
+    alarm(5);
+    if (p == 0) {
+        printf("sizeof Frame=%zu RegisterBank=%zu RtuPort=%zu Client=%zu Gateway=%zu Aggregator=%zu Server=%zu\n",
+               sizeof(Frame), sizeof(RegisterBank), sizeof(RtuPort), sizeof(Client), sizeof(Gateway), sizeof(Aggregator), sizeof(Server));
+    }
+    if (p == 1) {  // RTU oversize frame with valid CRC
+        int total = argc > 2 ? atoi(argv[2]) : 260;
+        FakeStream s; RtuPort port(s, -1, true, 9600); port.begin();
+        std::vector<uint8_t> f(total - 2, 0x00); f[0] = 1; f[1] = 0x10;
+        uint16_t c = crc(f.data(), f.size()); f.push_back(c & 0xFF); f.push_back(c >> 8);
+        s.rx = f; port.task(); g_us += 5000; port.task();
+        Frame out; bool got = port.receive(out);
+        printf("RTU ADU %d bytes: accepted=%d pduSize=%u (max legal ADU 256 / PDU 253)\n", total, got, out.size);
+    }
+    if (p == 2) { FakePort port(true); Client c(port, clk); uint16_t v[125] = {0};
+        bool ok = c.writeFileRecord(1, 4, 7, 125, v); printf("writeFileRecord(count=125) ok=%d size=%u\n", ok, port.tx.empty() ? 0 : port.tx[0].size); }
+    if (p == 3) { FakePort port(true); Client c(port, clk); uint16_t v[125] = {0}, r[4];
+        bool ok = c.readWriteHolding(1, 0, 1, 0, v, 123, r); printf("readWriteHolding(writeCount=123) ok=%d size=%u\n", ok, port.tx.empty() ? 0 : port.tx[0].size); }
+    if (p == 4) { RegisterBank bank; Hooks h; Frame f = mk(1, {0x2B, 0x0E, 0x04, 0xFF});
+        printf("FC2B code 4 object 0xFF ...\n"); fflush(stdout);
+        Result r = Pdu::process(f, bank, &h); printf("returned %d\n", (int)r); }
+    if (p == 5) { RegisterBank bank; Hooks h; Frame f = mk(1, {0x18, 0x04, 0xDE});
+        Pdu::process(f, bank, &h); dump("FC18 resp (spec: 18 00 06 00 02 01 B8 12 84)", f); }
+    if (p == 6) { RegisterBank bank; bank.add(holding(0), 0x1111, 2);  // 0,1 exist; 2 missing
+        Frame f = mk(1, {0x10, 0, 0, 0, 3, 6, 0xAA, 0xAA, 0xBB, 0xBB, 0xCC, 0xCC});
+        Pdu::process(f, bank); dump("FC10 resp", f); uint16_t a, b; bank.read(holding(0), a); bank.read(holding(1), b);
+        printf("after rejected FC10: h0=%04X h1=%04X (expected unchanged 1111 1111)\n", a, b); }
+    if (p == 7) { RegisterBank bank; bank.add(holding(0), 0x1111, 1);
+        Frame f = mk(1, {0x17, 0, 50, 0, 1, 0, 0, 0, 1, 2, 0xAB, 0xCD});  // read 50 (missing), write 0
+        Pdu::process(f, bank); dump("FC17 resp", f); uint16_t a; bank.read(holding(0), a);
+        printf("after rejected FC17: h0=%04X (expected unchanged 1111)\n", a); }
+    if (p == 8) {
+        { FakePort down(false), up(true); Gateway g(down, up, clk); g.addRoute(1, 1);
+          down.rx.push_back(mk(9, {0x03, 0, 0, 0, 1})); g.task();
+          printf("RTU downstream, unit 9 not routed -> gateway answered %zu frame(s)", down.tx.size()); if (!down.tx.empty()) dump(" :", down.tx[0]); else printf("\n"); }
+        { FakePort down(false), up(true); Gateway g(down, up, clk); g.addRoute(1, 1);
+          Frame b = mk(0, {0x06, 0, 0, 0, 1}); b.broadcast = true; down.rx.push_back(b); g.task();
+          printf("RTU broadcast -> answered %zu frame(s), forwarded upstream %zu", down.tx.size(), up.tx.size()); if (!down.tx.empty()) dump(" :", down.tx[0]); else printf("\n"); }
+        { FakePort down(true), up(true); Gateway g(down, up, clk); g.addRoute(1, 1);
+          for (int i = 0; i < 6; ++i) { Frame r = mk(1, {0x03, 0, 0, 0, 1}); r.transactionId = (uint16_t)(i + 1); down.rx.push_back(r); }
+          g.task(); printf("6 concurrent TCP requests (MAX_ROUTES contexts=4): answers=%zu", down.tx.size()); if (!down.tx.empty()) dump(" first:", down.tx[0]); else printf("\n"); }
+        { FakePort down(true), up(false); Gateway g(down, up, clk); g.addRoute(1, 1);
+          for (int i = 0; i < 2; ++i) { Frame r = mk(1, {0x03, 0, 0, 0, 1}); r.transactionId = (uint16_t)(i + 1); down.rx.push_back(r); }
+          g.task(); printf("TCP->RTU, 2 queued requests: upstream sent=%zu immediate answers=%zu", up.tx.size(), down.tx.size()); if (!down.tx.empty()) dump(" :", down.tx[0]); else printf("\n"); }
+        { FakePort down(false), up(true); Gateway g(down, up, clk); g.addRoute(1, 1);
+          down.rx.push_back(mk(1, {0x03, 0, 0, 0, 1})); g.task();
+          Frame ex = mk(1, {0x83, 0x06}); ex.transactionId = up.tx[0].transactionId; up.rx.push_back(ex); g.task();
+          dump("upstream exception 06 (busy) forwarded downstream as", down.tx[0]); }
+    }
+    if (p == 9) {
+        for (uint8_t code : {0x00, 0x05, 0x06, 0x0A, 0x0B, 0x10, 0x11, 0xE4}) {
+            FakePort port(true); Client c(port, clk); uint16_t v; g_called = false;
+            c.readHolding(1, 0, 1, &v, cb, nullptr);
+            Frame ex = mk(1, {0x83, code}); ex.transactionId = port.tx[0].transactionId; port.rx.push_back(ex); c.task();
+            printf("server exception 0x%02X -> Result %3d \"%s\" isException=%d\n", code, (int)g_res, toString(g_res), isException(g_res));
+        }
+    }
+    if (p == 10) { FakePort port(false); Client c(port, clk, 1000); g_called = false;
+        bool ok = c.writeSingle(0, 0, 1, cb, nullptr); c.task(); uint16_t v;
+        bool second = c.readHolding(1, 0, 1, &v);
+        g_us += 1100000; c.task();
+        printf("broadcast writeSingle(unit 0): accepted=%d, next request accepted while 'waiting'=%d, final result=\"%s\"\n", ok, second, g_called ? toString(g_res) : "-"); }
+    if (p == 11) { RegisterBank bank; struct H : DeviceHooks { Result writeFile(uint16_t, uint16_t, uint16_t, const uint16_t*) override { return Result::Ok; } } h;
+        Frame f; f.unit = 1; f.pdu[0] = 0x15; f.pdu[1] = 251; f.pdu[2] = 6; f.pdu[3] = 0; f.pdu[4] = 4; f.pdu[5] = 0; f.pdu[6] = 7; f.pdu[7] = 0; f.pdu[8] = 122; f.size = 253;
+        Pdu::process(f, bank, &h); dump("FC15, 1 sub-request of 122 words (data length 0xFB, legal)", f); }
+    if (p == 13) {
+        TcpServerPort<FServer, FClient> port(502); RegisterBank bank; bank.add(holding(0), 7); Server srv(port, bank, 0); srv.begin();
+        auto a = std::make_shared<Link>(); auto b = std::make_shared<Link>(); a->ip = b->ip = 0x0A000005;
+        g_links.push_back(a); g_links.push_back(b);
+        srv.task();
+        const uint8_t rq[] = {0, 9, 0, 0, 0, 6, 1, 3, 0, 0, 0, 1};
+        b->c2s.assign(rq, rq + 12); srv.task(); srv.task();
+        printf("two connections from same IP, request on B: bytes answered on A=%zu, on B=%zu\n", a->s2c.size(), b->s2c.size());
+    }
+    if (p == 14) {
+        FakePort port(false); RegisterBank bank; bank.add(holding(0), 7); Server srv(port, bank, 1);
+        port.rx.push_back(mk(1, {0x08, 0, 4, 0, 0})); srv.task();
+        port.rx.push_back(mk(1, {0x03, 0, 0, 0, 1})); srv.task();
+        printf("after FC08/04 Force Listen Only: answers to later FC03 = %zu (spec: 0)\n", port.tx.size());
+        Frame f = mk(1, {0x08, 0, 0x0C, 0, 0}); Pdu::process(f, bank); dump("FC08/0C (CRC error count) with no hooks", f);
+        Frame q = mk(1, {0x08, 0, 0, 0x12, 0x34, 0x56, 0x78}); Pdu::process(q, bank); dump("FC08/00 echo with 4 data bytes", q);
+    }
+    if (p == 15) { FakePort port(true); Client c(port, clk); uint16_t v[2] = {1, 2}; g_called = false;
+        c.writeHolding(1, 100, v, 2, cb, nullptr);
+        Frame r = mk(1, {0x05, 0, 9, 0xFF, 0}); r.transactionId = port.tx[0].transactionId; port.rx.push_back(r); c.task();
+        printf("writeHolding(FC10 @100 x2) answered with an FC05 frame -> \"%s\"\n", toString(g_res));
+        g_called = false; uint16_t x = 0; c.readHolding(1, 0, 1, &x, cb, nullptr);
+        Frame e = mk(1, {0x90, 0x02}); e.transactionId = port.tx[1].transactionId; port.rx.push_back(e); c.task();
+        printf("readHolding (FC03) answered with exception for FC10 (0x90) -> \"%s\"\n", toString(g_res)); }
+    if (p == 16) { FakeStream s; RtuPort port(s, -1, true, 9600); port.send(mk(1, {0x03, 0, 0, 0, 1}));
+        printf("RTU tx:"); for (uint8_t b : s.tx) printf(" %02X", b); printf("  (reference: 01 03 00 00 00 01 84 0A)\n"); }
+    if (p == 17) { FakePort lp(true), cp(false); RegisterBank bank; Server local(lp, bank, 0); Client c(cp, clk); Aggregator agg(local, clk);
+        bank.add(holding(1000), 0, 127);
+        bool ok = agg.addHolding(c, 1, 0, 0, 10, 1000); g_us += 2000000; agg.task();
+        printf("addHolding with full bank returned %d, but polls sent anyway=%zu\n", ok, cp.tx.size()); }
+    if (p == 19) { RegisterBank bank; bank.add(holding(65535), 1);
+        Frame f = mk(1, {0x03, 0xFF, 0xFF, 0, 2}); Pdu::process(f, bank); dump("FC03 start=65535 qty=2 (spec: exception 02)", f);
+        Frame z = mk(1, {0x83, 0x02}); Pdu::process(z, bank); dump("request with FC 0x83", z); }
+    if (p == 20) { RegisterBank bank; Hooks h;
+        Frame f = mk(1, {0x2B, 0x0E, 0x02, 0x00}); Pdu::process(f, bank, &h); printf("FC2B regular: conformity=%02X objects=%u (ids 00..06 available)\n", f.pdu[3], f.pdu[6]);
+        Frame g = mk(1, {0x2B, 0x0E, 0x01, 0x02}); Pdu::process(g, bank, &h); printf("FC2B basic starting at object 02: first object returned=%02X objects=%u\n", g.pdu[7], g.pdu[6]); }
+    if (p == 21) { FakeStream s; RtuPort port(s, -1, true, 9600); port.begin();
+        const uint8_t a[] = {0x01, 0x03, 0x00, 0x00, 0x00, 0x01, 0x84, 0x0A};
+        s.rx.assign(a, a + 8); port.task(); g_us += 5000; port.task();   // frame 1 parsed, not consumed
+        s.rx.insert(s.rx.end(), a, a + 8); port.task(); g_us += 5000; port.task();
+        Frame f; int n = 0; while (port.receive(f)) ++n;
+        printf("2 valid frames, consumer slow: delivered=%d rxFrames=%u framingErrors=%u (second frame lost silently)\n", n, port.stats().rxFrames, port.stats().framingErrors); }
+    return 0;
+}

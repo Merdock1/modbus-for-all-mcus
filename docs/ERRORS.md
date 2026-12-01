@@ -20,6 +20,8 @@ retry, raise an alarm or expose a SCADA quality flag.
 | `FrameError` | framing error (reported by `PortStats`) |
 | `ConnectionLost` | TCP peer disconnected or send failed |
 | `ProtocolError` | MBAP protocol id or length invalid |
+| `InvalidArgument` | quantity, unit or broadcast operation not allowed |
+| `ExceptionReceived` | a Modbus exception response arrived; use `lastException()` for 01/02/... |
 
 `toString(Result)` returns a short English description.
 
@@ -67,7 +69,9 @@ client.resetStats();
 ```
 
 The `Client` callback receives the result for every completed operation:
-success, Modbus exception, `BadFrame`, `Timeout` or `ConnectionLost`.
+success, `ExceptionReceived`, `BadFrame`, `Timeout` or `ConnectionLost`.
+`Client::lastException()` carries the raw Modbus exception code (01, 02, 03,
+04, 05, 06, 08, 0A, 0B); it is never confused with a local error.
 
 ## What is verified in each transport
 
@@ -77,6 +81,8 @@ RTU (`RtuPort`):
 - bad CRC and framing errors are counted and the frame is dropped;
 - t3.5 silence delimits frames. t1.5 is not enforced by a polled `task()`;
 - broadcast (address 0) is flagged; `Server` processes it without response.
+- a serial client sends broadcast writes once, waits 100 ms of turnaround, and
+  rejects broadcast reads; TCP unit 0 is a normal unit id.
 
 TCP (`TcpServerPort`/`TcpClientPort`):
 - MBAP transaction id, protocol id 0, length 2..254, unit id;
@@ -88,17 +94,21 @@ TCP (`TcpServerPort`/`TcpClientPort`):
   complete with `ConnectionLost`.
 
 Gateway:
-- unknown unit -> exception 02 to the downstream master;
+- serial downstream and unknown unit -> silence, so real slaves on the bus are
+  not disturbed; TCP downstream -> exception 0A (gateway path unavailable);
+- broadcast is forwarded but never answered;
 - upstream send failure -> exception 04;
 - upstream timeout -> exception 0B (device failed to respond);
+- upstream exceptions are forwarded unchanged (05/06/08/0A/0B included);
+- TCP-to-serial requests are queued and serialized; a full queue returns 06;
 - response transaction id/unit are restored from the downstream context.
 
 Diagnostics:
 - `0x08` 0x00 echo and 0x04 no-response are built in;
-- counters 0x0A/0x0B-0x12 come from `DeviceHooks::diagnostics()`; the library
-  does not invent counters.
-- `0x0B`/`0x0C` serial event counter/log are documented as unsupported
-  optional codes.
+- counters 0x0A/0x0B-0x12 come from `ServerState`; `DeviceHooks::diagnostics()`
+  is only a fallback when `Pdu` is called without a server state.
+- `0x0B`/`0x0C` return status/event/message counters from `ServerState`;
+  the event-log byte array is still pending.
 
 ## What is intentionally not implemented
 

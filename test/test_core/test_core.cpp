@@ -12,7 +12,8 @@ static unsigned long now() { return g_now; }
 
 class FakePort : public Port {
   public:
-    explicit FakePort(bool transactional = false) : transactional_(transactional) {}
+    explicit FakePort(bool transactional = false, bool serial = false)
+        : transactional_(transactional), serial_(serial) {}
     bool begin() override { return true; }
     void task() override {}
     bool receive(Frame& frame) override {
@@ -27,12 +28,15 @@ class FakePort : public Port {
     }
     bool usesTransactionIds() const override { return transactional_; }
     bool connected() override { return connected_; }
+    bool isSerialLine() const override { return serial_; }
+    void setSerial(bool serial) { serial_ = serial; }
     void setConnected(bool value) { connected_ = value; }
     void push(const Frame& frame) { rx.push_back(frame); }
     std::vector<Frame> rx;
     std::vector<Frame> tx;
   private:
     bool transactional_;
+    bool serial_ = false;
     bool connected_ = true;
 };
 
@@ -59,6 +63,7 @@ class LoopbackPort : public Port {
     std::deque<Frame> queue;
   private:
     bool transactional_;
+    bool serial_ = false;
     bool connected_ = true;
 };
 
@@ -127,7 +132,7 @@ static void onResponse(void*, Result result, const Frame&) {
     g_result = result;
 }
 
-static void onServerError(void*, Result result, const Frame&) {
+static void onServerError(void*, Result result, const RequestInfo&) {
     g_serverError = result;
 }
 
@@ -288,6 +293,102 @@ static void test_client_timeout() {
 
 
 
+
+static void test_fc2b_object_ff_does_not_hang() {
+    RegisterBank bank;
+    TestHooks hooks;
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x04, 0xFF};
+    Frame frame = request(1, pdu, sizeof(pdu));
+    Pdu::process(frame, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(0xAB, frame.pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, frame.pdu[1]);
+}
+
+static void test_client_file_and_fc17_limits() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint16_t values[125] = {0};
+    uint16_t readValue = 0;
+    TEST_ASSERT_FALSE(client.writeFileRecord(1, 1, 0, 123, values, nullptr, nullptr));
+    TEST_ASSERT_FALSE(client.readFileRecord(1, 1, 0, 125, values, nullptr, nullptr));
+    TEST_ASSERT_FALSE(client.readWriteHolding(1, 0, 1, 2, values, 122, &readValue, nullptr, nullptr));
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+    TEST_ASSERT_TRUE(client.lastError() == Result::Ok || client.lastError() == Result::InvalidArgument);
+}
+
+static void test_fc10_atomic_on_missing_register() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(holding(0), 0x1111);
+    Server server(port, bank, 1);
+    const uint8_t pdu[] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x04, 0xAA, 0xAA, 0xBB, 0xBB};
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(0), value));
+    TEST_ASSERT_EQUAL_HEX16(0x1111, value);
+    TEST_ASSERT_EQUAL_UINT8(0x90, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[1]);
+}
+
+static void test_fc17_atomic_on_invalid_read_range() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(holding(0), 0x1111);
+    bank.add(holding(2), 0x2222);
+    Server server(port, bank, 1);
+    const uint8_t pdu[] = {0x17, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x02, 0xAB, 0xCD};
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(0), value));
+    TEST_ASSERT_EQUAL_HEX16(0x1111, value);
+    TEST_ASSERT_EQUAL_UINT8(0x97, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[1]);
+}
+
+
+static void test_client_exception_and_echo_validation() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    const uint8_t exceptionPdu[] = {0x83, 0x0B};
+    port.push(response(1, port.tx[0].transactionId, exceptionPdu, sizeof(exceptionPdu)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::ExceptionReceived);
+    TEST_ASSERT_EQUAL_UINT8(0x0B, client.lastException());
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.writeHolding(1, 0, &value, 1, &onResponse, nullptr));
+    const uint8_t wrongEcho[] = {0x10, 0x00, 0x01, 0x00, 0x01};
+    port.push(response(1, port.tx[1].transactionId, wrongEcho, sizeof(wrongEcho)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+}
+
+static void test_client_broadcast_serial() {
+    FakePort port(false, true);
+    Client client(port, &now, 1000);
+    g_called = false;
+    TEST_ASSERT_TRUE(client.writeSingle(0, 0, 1, &onResponse, nullptr));
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Ok);
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+
+    g_called = false;
+    uint16_t value = 0;
+    TEST_ASSERT_FALSE(client.readHolding(0, 0, 1, &value, &onResponse, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::InvalidArgument);
+    g_now += 1000;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.writeSingle(0, 1, 1, &onResponse, nullptr));
+    TEST_ASSERT_TRUE(g_called);
+}
+
 static void test_server_mask_write() {
     FakePort port;
     RegisterBank bank;
@@ -342,6 +443,37 @@ static void test_server_file_records() {
     TEST_ASSERT_EQUAL_UINT16(sizeof(write), port.tx[1].size);
 }
 
+
+static void test_server_comm_event_counter_and_log() {
+    FakePort port;
+    RegisterBank bank;
+    Server server(port, bank, 1);
+    const uint8_t counter[] = {0x0B};
+    port.push(request(1, counter, sizeof(counter)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x0B, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT16(5, port.tx[0].size);
+
+    const uint8_t log[] = {0x0C};
+    port.push(request(1, log, sizeof(log)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x0C, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT16(8, port.tx[1].size);
+}
+
+static void test_server_device_id_start_object() {
+    FakePort port;
+    RegisterBank bank;
+    TestHooks hooks;
+    Server server(port, bank, 1, &hooks);
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x01, 0x02};
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x2B, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(1, port.tx[0].pdu[6]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[7]);
+}
+
 static void test_server_fifo_and_device_id() {
     FakePort port;
     RegisterBank bank;
@@ -351,8 +483,9 @@ static void test_server_fifo_and_device_id() {
     port.push(request(1, fifo, sizeof(fifo)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x18, port.tx[0].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT16(3, readU16(port.tx[0].pdu + 2));
-    TEST_ASSERT_EQUAL_HEX16(0xAAAA, readU16(port.tx[0].pdu + 4));
+    TEST_ASSERT_EQUAL_UINT16(8, readU16(port.tx[0].pdu + 1));
+    TEST_ASSERT_EQUAL_UINT16(3, readU16(port.tx[0].pdu + 3));
+    TEST_ASSERT_EQUAL_HEX16(0xAAAA, readU16(port.tx[0].pdu + 5));
 
     const uint8_t device[] = {0x2B, 0x0E, 0x01, 0x00};
     port.push(request(1, device, sizeof(device)));
@@ -363,6 +496,33 @@ static void test_server_fifo_and_device_id() {
     TEST_ASSERT_EQUAL_UINT8(0x00, port.tx[1].pdu[7]);
     TEST_ASSERT_EQUAL_UINT8(4, port.tx[1].pdu[8]);
     TEST_ASSERT_EQUAL_UINT8('A', port.tx[1].pdu[9]);
+}
+
+
+static void test_server_fc08_listen_only_and_restart() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(holding(0), 0x1234);
+    Server server(port, bank, 1);
+    const uint8_t listen[] = {0x08, 0x00, 0x04, 0x00, 0x00};
+    port.push(request(1, listen, sizeof(listen)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+
+    const uint8_t restart[] = {0x08, 0x00, 0x01, 0x00, 0x00};
+    port.push(request(1, restart, sizeof(restart)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    TEST_ASSERT_EQUAL_HEX16(0x1234, readU16(port.tx[1].pdu + 2));
 }
 
 static void test_server_diagnostics_and_server_id() {
@@ -378,7 +538,7 @@ static void test_server_diagnostics_and_server_id() {
     const uint8_t diag[] = {0x08, 0x00, 0x0B, 0x00, 0x00};
     port.push(request(1, diag, sizeof(diag)));
     server.task();
-    TEST_ASSERT_EQUAL_HEX16(7, readU16(port.tx[1].pdu + 3));
+    TEST_ASSERT_EQUAL_HEX16(2, readU16(port.tx[1].pdu + 3));  // bus message count
 
     const uint8_t id[] = {0x11};
     port.push(request(1, id, sizeof(id)));
@@ -509,6 +669,55 @@ static void test_client_reports_disconnect() {
     TEST_ASSERT_EQUAL_UINT32(1, client.stats().transportErrors);
 }
 
+
+static void test_gateway_queues_tcp_to_rtu() {
+    FakePort down(true);
+    FakePort up(false);
+    Gateway gateway(down, up, &now, 1000);
+    TEST_ASSERT_TRUE(gateway.addRoute(1, 1));
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+
+    Frame first = request(1, pdu, sizeof(pdu));
+    first.transactionId = 0x10;
+    down.push(first);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, up.tx.size());
+
+    Frame second = request(1, pdu, sizeof(pdu));
+    second.transactionId = 0x11;
+    down.push(second);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, up.tx.size());  // queued
+
+    const uint8_t answer[] = {0x03, 0x02, 0x11, 0x11};
+    up.push(response(1, 0, answer, sizeof(answer)));
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(2, up.tx.size());
+    TEST_ASSERT_EQUAL_UINT32(1, down.tx.size());
+    TEST_ASSERT_EQUAL_UINT16(0x10, down.tx[0].transactionId);
+
+    up.push(response(1, 0, answer, sizeof(answer)));
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(2, down.tx.size());
+    TEST_ASSERT_EQUAL_UINT16(0x11, down.tx[1].transactionId);
+}
+
+static void test_gateway_forwards_upstream_exception() {
+    FakePort down(true);
+    FakePort up(false);
+    Gateway gateway(down, up, &now, 1000);
+    TEST_ASSERT_TRUE(gateway.addRoute(1, 1));
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    down.push(request(1, pdu, sizeof(pdu)));
+    gateway.task();
+    const uint8_t exception[] = {0x83, 0x06};
+    up.push(response(1, 0, exception, sizeof(exception)));
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, down.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0x83, down.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x06, down.tx[0].pdu[1]);
+}
+
 static void test_integration_rtu_to_rtu() {
     LoopbackPort master(false);
     LoopbackPort slave(false);
@@ -572,7 +781,7 @@ static void test_gateway_forwards_tcp_to_rtu() {
 }
 
 static void test_gateway_forwards_rtu_to_tcp() {
-    FakePort down(false);
+    FakePort down(false, true);
     FakePort up(true);
     Gateway gateway(down, up, &now, 1000);
     TEST_ASSERT_TRUE(gateway.addRoute(1, 2));
@@ -594,16 +803,26 @@ static void test_gateway_forwards_rtu_to_tcp() {
 }
 
 static void test_gateway_unknown_unit_exception() {
-    FakePort down(false);
+    FakePort down(false, true);
     FakePort up(true);
     Gateway gateway(down, up, &now, 1000);
     const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     down.push(request(9, pdu, sizeof(pdu)));
     gateway.task();
     TEST_ASSERT_EQUAL_UINT32(0, up.tx.size());
+    TEST_ASSERT_EQUAL_UINT32(0, down.tx.size());  // serial: silence, do not collide with real slaves
+}
+
+static void test_gateway_tcp_unknown_unit_is_0a() {
+    FakePort down(true);
+    FakePort up(false);
+    Gateway gateway(down, up, &now, 1000);
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    down.push(request(9, pdu, sizeof(pdu)));
+    gateway.task();
     TEST_ASSERT_EQUAL_UINT32(1, down.tx.size());
     TEST_ASSERT_EQUAL_UINT8(0x83, down.tx[0].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x02, down.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x0A, down.tx[0].pdu[1]);
 }
 
 static void test_aggregator_multi_slave_into_server_bank() {
@@ -652,16 +871,28 @@ int main(int, char**) {
     RUN_TEST(test_client_reports_disconnect);
     RUN_TEST(test_gateway_forwards_rtu_to_tcp);
     RUN_TEST(test_gateway_unknown_unit_exception);
+    RUN_TEST(test_gateway_tcp_unknown_unit_is_0a);
+    RUN_TEST(test_fc2b_object_ff_does_not_hang);
+    RUN_TEST(test_client_file_and_fc17_limits);
+    RUN_TEST(test_fc10_atomic_on_missing_register);
+    RUN_TEST(test_fc17_atomic_on_invalid_read_range);
+    RUN_TEST(test_client_exception_and_echo_validation);
+    RUN_TEST(test_client_broadcast_serial);
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);
+    RUN_TEST(test_server_comm_event_counter_and_log);
+    RUN_TEST(test_server_device_id_start_object);
     RUN_TEST(test_server_fifo_and_device_id);
+    RUN_TEST(test_server_fc08_listen_only_and_restart);
     RUN_TEST(test_server_diagnostics_and_server_id);
     RUN_TEST(test_client_read_discrete_and_input_registers);
     RUN_TEST(test_client_write_operations);
     RUN_TEST(test_client_mask_write);
     RUN_TEST(test_client_read_write_holding);
     RUN_TEST(test_client_file_records);
+    RUN_TEST(test_gateway_queues_tcp_to_rtu);
+    RUN_TEST(test_gateway_forwards_upstream_exception);
     RUN_TEST(test_integration_rtu_to_rtu);
     RUN_TEST(test_integration_tcp_to_tcp);
     RUN_TEST(test_gateway_forwards_tcp_to_rtu);
