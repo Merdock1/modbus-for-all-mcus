@@ -391,6 +391,51 @@ bool Client::writeFileRecords(uint8_t unit, const FileRecord* records, uint8_t r
                   nullptr, 0, nullptr, nullptr, records, recordCount) != 0;
 }
 
+
+bool Client::readDeviceIdAll(uint8_t unit, uint8_t readCode, uint8_t* buffer, uint16_t capacity,
+                             uint16_t* length, Callback callback, void* context) {
+    if (!buffer || capacity == 0 || !length || readCode < 1 || readCode > 4) return false;
+    request_.unit = unit;
+    request_.size = 4;
+    request_.pdu[0] = 0x2B;
+    request_.pdu[1] = 0x0E;
+    request_.pdu[2] = readCode;
+    request_.pdu[3] = (readCode == 4) ? 0x00 : 0xFF;
+    const uint16_t tid = submit(Op::ReadDeviceIdAll, callback, context, nullptr, nullptr, 0,
+                                buffer, capacity, nullptr, length);
+    if (tid == 0) return false;
+    Pending* pending = match(request_);
+    if (pending) {
+        pending->deviceLength = 0;
+        pending->deviceNext = request_.pdu[3];
+        pending->deviceReadCode = readCode;
+    }
+    *length = 0;
+    return true;
+}
+bool Client::restartDevicePage(Pending& pending) {
+    request_.unit = pending.unit;
+    request_.size = 4;
+    request_.pdu[0] = 0x2B;
+    request_.pdu[1] = 0x0E;
+    request_.pdu[2] = pending.deviceReadCode;
+    request_.pdu[3] = pending.deviceNext;
+    if (!port_.usesTransactionIds()) {
+        request_.transactionId = 0;
+    } else {
+        request_.transactionId = nextTransactionId_++;
+        if (nextTransactionId_ == 0) nextTransactionId_ = 1;
+    }
+    pending.transactionId = request_.transactionId;
+    pending.function = request_.pdu[0];
+    pending.started = clock_ ? static_cast<uint32_t>(clock_()) : 0;
+    if (!port_.send(request_)) {
+        lastError_ = port_.connected() ? Result::Busy : Result::ConnectionLost;
+        return false;
+    }
+    return true;
+}
+
 Client::Pending* Client::match(const Frame& response) {
     for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
         Pending& p = pending_[i];
@@ -579,6 +624,43 @@ void Client::task() {
                 else {
                     memcpy(pending->bytes, response_.pdu + 7, length);
                     *pending->countOut = length;
+                }
+            }
+        } else if (pending->op == Op::ReadDeviceIdAll) {
+            if (response_.size < 7 || !pending->bytes || !pending->countOut ||
+                response_.pdu[1] != 0x0E) {
+                result = Result::BadFrame;
+            } else {
+                const uint8_t objects = response_.pdu[6];
+                uint16_t offset = 7;
+                bool valid = true;
+                for (uint8_t o = 0; o < objects; ++o) {
+                    if (offset + 2 > response_.size) { valid = false; break; }
+                    const uint8_t length = response_.pdu[offset + 1];
+                    if (offset + 2U + length > response_.size ||
+                        pending->deviceLength + 2U + length > pending->bytesCapacity) {
+                        valid = false;
+                        break;
+                    }
+                    pending->bytes[pending->deviceLength++] = response_.pdu[offset];
+                    pending->bytes[pending->deviceLength++] = length;
+                    if (length) {
+                        memcpy(pending->bytes + pending->deviceLength, response_.pdu + offset + 2, length);
+                        pending->deviceLength = static_cast<uint16_t>(pending->deviceLength + length);
+                    }
+                    offset = static_cast<uint16_t>(offset + 2U + length);
+                }
+                if (!valid) {
+                    result = Result::BadFrame;
+                } else if (response_.pdu[4] == 0xFF && response_.pdu[5] != 0xFF) {
+                    pending->deviceNext = response_.pdu[5];
+                    if (!restartDevicePage(*pending)) {
+                        result = lastError_;
+                    } else {
+                        continue;  // same pending slot, next page
+                    }
+                } else {
+                    *pending->countOut = pending->deviceLength;
                 }
             }
         }

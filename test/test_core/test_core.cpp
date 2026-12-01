@@ -446,6 +446,34 @@ static void test_server_file_records() {
 
 
 
+
+static void test_client_device_id_pagination() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint8_t objects[64] = {0};
+    uint16_t length = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readDeviceIdAll(1, 1, objects, sizeof(objects), &length, &onResponse, nullptr));
+    TEST_ASSERT_EQUAL_UINT8(0x2B, port.tx[0].pdu[0]);
+    const uint8_t page1[] = {0x2B, 0x0E, 0x01, 0x81, 0xFF, 0x02, 0x01,
+                             0x00, 0x04, 'A', 'C', 'M', 'E'};
+    port.push(response(1, port.tx[0].transactionId, page1, sizeof(page1)));
+    client.task();
+    TEST_ASSERT_FALSE(g_called);
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[1].pdu[3]);
+
+    const uint8_t page2[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01,
+                             0x01, 0x02, 'P', '1'};
+    port.push(response(1, port.tx[1].transactionId, page2, sizeof(page2)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_EQUAL_UINT16(10, length);
+    TEST_ASSERT_EQUAL_UINT8(0x00, objects[0]);
+    TEST_ASSERT_EQUAL_UINT8('A', objects[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, objects[6]);
+}
+
 static void test_client_multi_file_records() {
     FakePort port(true);
     Client client(port, &now, 1000);
@@ -979,6 +1007,7 @@ int main(int, char**) {
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);
+    RUN_TEST(test_client_device_id_pagination);
     RUN_TEST(test_client_multi_file_records);
     RUN_TEST(test_client_diagnostic_and_device_helpers);
     RUN_TEST(test_server_comm_event_counter_and_log);
