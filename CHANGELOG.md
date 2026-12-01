@@ -77,6 +77,7 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - `readDeviceIdAll` automatically follows FC2B/0E pages.
 - `Exception` enum and `Client::lastExceptionCode()`; TCP response matching
   now checks the unit id (audit N2).
+- Host TLS-port MBAP/transaction test (handshake still requires OpenSSL/hardware).
 - Spanish documentation under `docs/es/`.
 - ASCII transport (`AsciiPort`) with LRC, `:`/CRLF framing and `AsciiServer`/
   `AsciiClient` examples for AVR and STM32.
