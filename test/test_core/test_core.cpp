@@ -538,6 +538,25 @@ class BusyHooks : public DeviceHooks {
     Result serverId(uint8_t*, uint16_t&) override { return Result::ServerBusy; }
 };
 
+
+static void test_counters_nak_busy_overrun() {
+    FakePort port;
+    RegisterBank bank;
+    struct H : DeviceHooks {
+        Result serverId(uint8_t*, uint16_t&) override { return Result::ServerNak; }
+    } hooks;
+    Server server(port, bank, 1, &hooks);
+    const uint8_t id[] = {0x11};
+    port.push(request(1, id, sizeof(id)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x91, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x07, port.tx[0].pdu[1]);
+    const uint8_t counter[] = {0x08, 0x00, 0x10, 0x00, 0x00};
+    port.push(request(1, counter, sizeof(counter)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(1, readU16(port.tx[1].pdu + 3));
+}
+
 static void test_hook_exception_codes_and_invalid_fc() {
     FakePort port;
     RegisterBank bank;
@@ -1247,6 +1266,7 @@ int main(int, char**) {
     RUN_TEST(test_pdu_fuzz_deterministic);
     RUN_TEST(test_server_conformance_boundaries);
     RUN_TEST(test_server_fc05_invalid_value);
+    RUN_TEST(test_counters_nak_busy_overrun);
     RUN_TEST(test_hook_exception_codes_and_invalid_fc);
     RUN_TEST(test_comm_event_counter_counts_success_only);
     RUN_TEST(test_authorization_broadcast_is_silent);

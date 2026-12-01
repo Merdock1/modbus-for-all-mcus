@@ -18,6 +18,7 @@ enum class Result : uint8_t {
     MemoryParity = 0x26,
     GatewayPathUnavailable = 0x27,
     GatewayTargetFailed = 0x28,
+    ServerNak = 0x29,
     NoResponse = 0x10,
     BadFrame = 0x11,
     Timeout = 0xE4,
@@ -41,6 +42,7 @@ inline const char* toString(Result r) {
         case Result::MemoryParity: return "memory parity error";
         case Result::GatewayPathUnavailable: return "gateway path unavailable";
         case Result::GatewayTargetFailed: return "gateway target failed to respond";
+        case Result::ServerNak: return "server program NAK";
         case Result::NoResponse: return "no response";
         case Result::BadFrame: return "bad frame";
         case Result::Timeout: return "timeout";
