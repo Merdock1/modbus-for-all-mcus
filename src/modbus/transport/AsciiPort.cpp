@@ -60,6 +60,7 @@ void AsciiPort::consumeByte(uint8_t value) {
         return;
     }
     ++stats_.framingErrors;
+    ++stats_.overrunErrors;
     inFrame_ = false;
     resetFrame();
 }

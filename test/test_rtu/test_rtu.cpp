@@ -101,6 +101,7 @@ static void test_rtu_oversize_frame_is_rejected() {
     Frame frame;
     TEST_ASSERT_FALSE(slavePort.receive(frame));
     TEST_ASSERT_TRUE(slavePort.stats().framingErrors > 0);
+    TEST_ASSERT_TRUE(slavePort.stats().overrunErrors > 0);
 }
 
 

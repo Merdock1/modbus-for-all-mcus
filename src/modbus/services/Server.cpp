@@ -28,6 +28,7 @@ void Server::task() {
         lastRxFrames_ = portStats.rxFrames;
     }
     const uint32_t portErrors = portStats.crcErrors + portStats.framingErrors + portStats.protocolErrors;
+    state_.counters[7] = static_cast<uint16_t>(portStats.overrunErrors);
     if (portErrors > lastPortErrors_) {
         state_.counters[1] = static_cast<uint16_t>(state_.counters[1] + (portErrors - lastPortErrors_));
 #if MODBUS_ENABLE_DIAGNOSTICS

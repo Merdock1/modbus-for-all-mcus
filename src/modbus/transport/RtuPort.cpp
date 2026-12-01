@@ -76,6 +76,7 @@ void RtuPort::task() {
         if (rxLen_ >= kMaxRtuAdu) {
             rxLen_ = 0;
             ++stats_.framingErrors;
+            ++stats_.overrunErrors;
             while (stream_.available() > 0) stream_.read();
             return;
         }
