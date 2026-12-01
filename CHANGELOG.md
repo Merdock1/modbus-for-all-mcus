@@ -41,6 +41,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **M7** `Aggregator::addHolding` no longer leaves a slave active when the local
   bank is full.
 - **M2** RTU malformed/overwritten frames increment `framingErrors`.
+- **N8** `TcpServerPort` uses a fixed `CLIENT` array instead of `new` per
+  connection, avoiding heap fragmentation on small MCUs.
 - **A8** TCP server responses use an opaque slot/generation token instead of
   the remote IP, so two clients behind one NAT cannot receive each other's answers.
 - **A9** FC08 now owns listen-only state and the 0x0B-0x12 counters; FC0B/0C

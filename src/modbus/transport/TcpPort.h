@@ -14,13 +14,11 @@ class TcpServerPort : public Port {
   public:
     explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000)
         : server_(port), frameTimeoutMs_(frameTimeoutMs) {}
-    ~TcpServerPort() override {
-        for (uint8_t i = 0; i < kMaxTcpClients; ++i) delete clients_[i];
-    }
+    ~TcpServerPort() override = default;
     bool begin() override {
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-            delete clients_[i];
-            clients_[i] = nullptr;
+            if (used_[i]) clients_[i].stop();
+            used_[i] = false;
         }
         server_.begin();
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
@@ -37,14 +35,14 @@ class TcpServerPort : public Port {
         if (hasPending_) return;
         accept();
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-            if (!clients_[i]) continue;
-            if (!clients_[i]->connected()) {
+            if (!used_[i]) continue;
+            if (!clients_[i].connected()) {
                 drop(i, false);
                 continue;
             }
             if (state_[i] == 0) {
-                if (clients_[i]->available() < 7) continue;
-                if (clients_[i]->read(header_[i], 7) != 7) { drop(i, true); continue; }
+                if (clients_[i].available() < 7) continue;
+                if (clients_[i].read(header_[i], 7) != 7) { drop(i, true); continue; }
                 stats_.rxBytes += 7;
                 const uint16_t protocol = readU16(header_[i] + 2);
                 const uint16_t length = readU16(header_[i] + 4);
@@ -58,14 +56,14 @@ class TcpServerPort : public Port {
                 lastActivity_[i] = millis();
             }
             if (state_[i] == 1) {
-                if (clients_[i]->available() < need_[i]) {
+                if (clients_[i].available() < need_[i]) {
                     if (static_cast<uint32_t>(millis() - lastActivity_[i]) > frameTimeoutMs_) {
                         ++stats_.timeouts;
                         drop(i, false);
                     }
                     continue;
                 }
-                if (clients_[i]->read(pending_.pdu, need_[i]) != need_[i]) { drop(i, true); continue; }
+                if (clients_[i].read(pending_.pdu, need_[i]) != need_[i]) { drop(i, true); continue; }
                 stats_.rxBytes += need_[i];
                 ++stats_.rxFrames;
                 lastActivity_[i] = millis();
@@ -118,9 +116,8 @@ class TcpServerPort : public Port {
                 if (!clients_[i]) { slot = static_cast<int8_t>(i); break; }
             }
             if (slot < 0) { incoming.stop(); return; }
-            CLIENT* client = new CLIENT(incoming);
-            if (!client) { incoming.stop(); return; }
-            clients_[slot] = client;
+            clients_[slot] = incoming;
+            used_[slot] = true;
             state_[slot] = 0;
             need_[slot] = 0;
             ++generation_[slot];
@@ -132,28 +129,28 @@ class TcpServerPort : public Port {
         if (peer != 0) {
             const uint8_t slot = static_cast<uint8_t>(peer & 0xFFU);
             const uint16_t generation = static_cast<uint16_t>(peer >> 8);
-            if (slot < kMaxTcpClients && clients_[slot] && clients_[slot]->connected() &&
+            if (slot < kMaxTcpClients && used_[slot] && clients_[slot].connected() &&
                 generation_[slot] == generation) {
-                return clients_[slot];
+                return &clients_[slot];
             }
             return nullptr;
         }
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-            if (clients_[i] && clients_[i]->connected()) return clients_[i];
+            if (used_[i] && clients_[i].connected()) return &clients_[i];
         }
         return nullptr;
     }
     void drop(uint8_t slot, bool framingError) {
-        if (!clients_[slot]) return;
+        if (!used_[slot]) return;
         if (framingError) ++stats_.framingErrors;
-        clients_[slot]->stop();
-        delete clients_[slot];
-        clients_[slot] = nullptr;
+        clients_[slot].stop();
+        used_[slot] = false;
         state_[slot] = 0;
         need_[slot] = 0;
     }
     SERVER server_;
-    CLIENT* clients_[kMaxTcpClients] = {};
+    CLIENT clients_[kMaxTcpClients];
+    bool used_[kMaxTcpClients] = {};
     uint8_t header_[kMaxTcpClients][7] = {};
     uint8_t state_[kMaxTcpClients] = {};
     uint16_t need_[kMaxTcpClients] = {};
