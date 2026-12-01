@@ -10,6 +10,7 @@ struct PortStats {
     uint32_t crcErrors = 0;
     uint32_t framingErrors = 0;
     uint32_t protocolErrors = 0;
+    uint32_t overrunErrors = 0;
     uint32_t timeouts = 0;
 };
 class Port {
