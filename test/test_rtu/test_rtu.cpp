@@ -103,6 +103,30 @@ static void test_rtu_oversize_frame_is_rejected() {
     TEST_ASSERT_TRUE(slavePort.stats().framingErrors > 0);
 }
 
+
+static void test_rtu_random_bytes_do_not_crash() {
+    FakeStream stream;
+    RtuPort port(stream, -1, true, 9600);
+    port.begin();
+    uint32_t seed = 0xCAFEBABE;
+    for (uint16_t i = 0; i < 5000; ++i) {
+        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+        const uint8_t count = static_cast<uint8_t>(seed % 40U);
+        for (uint8_t j = 0; j < count; ++j) {
+            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+            stream.rx.push_back(static_cast<uint8_t>(seed));
+        }
+        port.task();
+        advance(5000);
+        port.task();
+        Frame frame;
+        while (port.receive(frame)) { }
+        stream.rx.clear();
+        stream.pos = 0;
+    }
+    TEST_ASSERT_TRUE(port.stats().rxBytes > 0);
+}
+
 static void test_rtu_bad_crc_is_ignored() {
     FakeStream masterStream;
     FakeStream slaveStream;
@@ -131,6 +155,7 @@ int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_rtu_to_rtu_read_holding);
     RUN_TEST(test_rtu_oversize_frame_is_rejected);
+    RUN_TEST(test_rtu_random_bytes_do_not_crash);
     RUN_TEST(test_rtu_bad_crc_is_ignored);
     return UNITY_END();
 }
