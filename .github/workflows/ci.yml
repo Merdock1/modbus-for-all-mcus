@@ -24,6 +24,8 @@ jobs:
             g++ -std=gnu++11 -Wall -Wextra -Wconversion -Wsign-conversion \
                 -Wshadow -Werror -Isrc -c "$f" -o "/tmp/$(basename "$f").o"
           done
+      - name: AVR RAM/stack budget
+        run: ./scripts/avr_budget.sh
 
   examples:
     runs-on: ubuntu-latest
