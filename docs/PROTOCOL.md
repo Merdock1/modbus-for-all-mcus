@@ -74,8 +74,9 @@ buffer; `readDeviceId` returns a single page.
 
 ## Transport notes
 
-- RTU is serial-line only; 0x0B/0x0C are meaningful only there and remain
-  optional.
+- RTU and ASCII are serial-line only; 0x0B/0x0C are meaningful there.
+- ASCII uses `:` + hex ADU + LRC + CRLF; max 513 characters, no transaction
+  ids. ASCII delimiter change (FC08/03) is still unsupported.
 - TCP uses MBAP; unit id is preserved for gateways.
 - TLS is the same PDU layer over a TLS `Port`; it is not implemented yet.
 - On serial lines a broadcast write (unit 0) is sent once, never answered, and

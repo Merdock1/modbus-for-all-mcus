@@ -9,6 +9,8 @@ unit id, Wi-Fi credentials and upstream IP. Change those values only.
 |---|---|---|---|---|
 | `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
 | `RtuClient` | yes | yes | yes | one UART |
+| `AsciiServer` | yes | yes | yes | one UART, 7E1/8N1 |
+| `AsciiClient` | yes | yes | yes | one UART |
 | `TcpServer` | no | yes | no | ESP8266/ESP32 Wi-Fi |
 | `TcpClient` | no | yes | no | ESP8266/ESP32 Wi-Fi |
 | `GatewayRtuToTcp` | no | yes | no | RTU server + TCP client |

@@ -24,6 +24,10 @@ compile RtuServer nanoatmega328
 compile RtuClient nanoatmega328
 compile RtuServer bluepill_f103c8
 compile RtuClient bluepill_f103c8
+compile AsciiServer uno
+compile AsciiClient uno
+compile AsciiServer bluepill_f103c8
+compile AsciiClient bluepill_f103c8
 for ex in TcpServer TcpClient Aggregator GatewayRtuToTcp GatewayTcpToRtu GatewayTcpToTcp GatewayRtuToRtu; do
     compile "$ex" esp32doit-devkit-v1
 done
