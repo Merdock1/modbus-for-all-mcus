@@ -442,6 +442,24 @@ static void test_server_fc05_invalid_value() {
     TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
 }
 
+
+static bool denyAll(void*, uint32_t, uint8_t, uint16_t) { return false; }
+
+static void test_server_authorization_hook() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(holding(0), 0x1234);
+    Server server(port, bank, 1);
+    server.onAuthorize(&denyAll);
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT32(1, server.stats().exceptions);
+}
+
 static void test_server_mask_write() {
     FakePort port;
     RegisterBank bank;
@@ -1059,6 +1077,7 @@ int main(int, char**) {
     RUN_TEST(test_client_broadcast_serial);
     RUN_TEST(test_server_conformance_boundaries);
     RUN_TEST(test_server_fc05_invalid_value);
+    RUN_TEST(test_server_authorization_hook);
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);

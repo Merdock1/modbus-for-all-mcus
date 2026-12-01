@@ -18,6 +18,7 @@ struct RequestInfo {
 class Server {
   public:
     typedef void (*ErrorCallback)(void* context, Result result, const RequestInfo& request);
+    typedef bool (*AuthorizeCallback)(void* context, uint32_t peer, uint8_t function, uint16_t address);
     Server(Port& port, RegisterBank& bank, uint8_t unit = 0, DeviceHooks* hooks = nullptr);
     bool begin();
     void task();
@@ -26,6 +27,11 @@ class Server {
     void onError(ErrorCallback callback, void* context = nullptr) {
         errorCallback_ = callback;
         errorContext_ = context;
+    }
+    /** Optional policy hook (TLS role, IP allow-list, read-only mode). */
+    void onAuthorize(AuthorizeCallback callback, void* context = nullptr) {
+        authorizeCallback_ = callback;
+        authorizeContext_ = context;
     }
     const ServerStats& stats() const { return stats_; }
     const ServerState& state() const { return state_; }
@@ -39,6 +45,8 @@ class Server {
     Frame frame_;
     ErrorCallback errorCallback_ = nullptr;
     void* errorContext_ = nullptr;
+    AuthorizeCallback authorizeCallback_ = nullptr;
+    void* authorizeContext_ = nullptr;
     ServerStats stats_;
     ServerState state_;
 };

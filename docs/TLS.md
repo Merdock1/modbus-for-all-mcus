@@ -44,14 +44,16 @@ application configures the server certificate, private key and client CA
 through `server()`.  ESP32 has no secure server in its Arduino core, so it is
 not exposed there.
 
-`Server` gets an authorization hook:
+`Server` has an authorization hook:
 
 ```cpp
 bool onAuthorize(void* ctx, uint32_t peer, uint8_t function, uint16_t address);
 ```
 
-If the hook returns false, `Server` answers exception 01.  The default policy is
-deny-all for TLS until the application installs a table.
+The hook is implemented; if it returns false, `Server` answers exception 01
+before `Pdu::process`.  The default policy is allow-all unless the application
+installs a table.  Extracting the role from the X.509 extension and binding it
+to `peer` is still pending for ESP8266/ESP32.
 
 ## Platform matrix
 
