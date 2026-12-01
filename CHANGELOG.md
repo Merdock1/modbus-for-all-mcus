@@ -61,6 +61,11 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 
 ### Added
 
+- Boundary conformance tests for FC03/FC10/FC17 and FC05 validation.
+
+- `docs/TLS.md`: SEC requirement matrix, platform limits, role authorization
+  and OpenSSL test plan. TLS code remains gated on approval.
+
 - Client helpers for FC07, FC08, FC0B, FC0C, FC11, FC18 and FC2B/0E.
 - Multi-subrequest `readFileRecords`/`writeFileRecords` (FC14/15).
 - `readDeviceIdAll` automatically follows FC2B/0E pages.

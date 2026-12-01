@@ -389,6 +389,59 @@ static void test_client_broadcast_serial() {
     TEST_ASSERT_TRUE(g_called);
 }
 
+
+static void test_server_conformance_boundaries() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(holding(0), 0, 125);
+    Server server(port, bank, 1);
+
+    const uint8_t readMax[] = {0x03, 0x00, 0x00, 0x00, 0x7D};  // 125
+    port.push(request(1, readMax, sizeof(readMax)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(252, port.tx[0].size);
+    TEST_ASSERT_EQUAL_UINT8(250, port.tx[0].pdu[1]);
+
+    const uint8_t readTooMany[] = {0x03, 0x00, 0x00, 0x00, 0x7E};  // 126
+    port.push(request(1, readTooMany, sizeof(readTooMany)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[1].pdu[1]);
+
+    uint8_t writePdu[252] = {0};
+    writePdu[0] = 0x10;
+    writePdu[1] = 0x00; writePdu[2] = 0x00;  // 0
+    writePdu[3] = 0x00; writePdu[4] = 0x7B;  // 123
+    writePdu[5] = 246;
+    port.push(request(1, writePdu, sizeof(writePdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x10, port.tx[2].pdu[0]);
+
+    uint8_t rwPdu[252] = {0};
+    rwPdu[0] = 0x17;
+    rwPdu[1] = 0x00; rwPdu[2] = 0x00;  // read start 0
+    rwPdu[3] = 0x00; rwPdu[4] = 0x7D;  // read 125
+    rwPdu[5] = 0x00; rwPdu[6] = 0x00;  // write start 0
+    rwPdu[7] = 0x00; rwPdu[8] = 0x79;  // write 121
+    rwPdu[9] = 242;
+    port.push(request(1, rwPdu, sizeof(rwPdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x17, port.tx[3].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT16(252, port.tx[3].size);
+}
+
+static void test_server_fc05_invalid_value() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(coil(0), 0);
+    Server server(port, bank, 1);
+    const uint8_t pdu[] = {0x05, 0x00, 0x00, 0x12, 0x34};
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x85, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+}
+
 static void test_server_mask_write() {
     FakePort port;
     RegisterBank bank;
@@ -1004,6 +1057,8 @@ int main(int, char**) {
     RUN_TEST(test_fc17_atomic_on_invalid_read_range);
     RUN_TEST(test_client_exception_and_echo_validation);
     RUN_TEST(test_client_broadcast_serial);
+    RUN_TEST(test_server_conformance_boundaries);
+    RUN_TEST(test_server_fc05_invalid_value);
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);
