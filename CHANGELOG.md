@@ -19,8 +19,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **C5** Server no longer copies a full `Frame` per request and `Pdu` no longer
   uses large temporary arrays for the base functions.  AVR defaults use 32
   registers, 4 pending transactions and file records disabled.  Measured on an
-  Uno: RTU server 1350 B static, worst frame 273 B; RTU client 1564 B,
-  worst task frame 39 B; ASCII server 1114 B, client 1328 B.  See `docs/AVR.md`.
+  Uno: RTU server 1289 B static, worst frame 273 B; RTU client 1466 B,
+  worst task frame 39 B; ASCII server 1053 B, client 1230 B.  See `docs/AVR.md`.
 - **A1** FC18 response uses the two-byte byte count required by APP §6.18:
   `18 00 <byte-count> <fifo-count> ...`; more than 31 values returns exception 03.
 - **A2** FC10 and FC17 validate every address before writing; a rejected request
@@ -107,6 +107,17 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - Root `ModbusForAllMCUs.h` header for Arduino IDE discovery.
 - Nano build in `scripts/build_examples.sh`, `docs/AVR.md`, and this changelog.
 - Official Modbus PDFs and EULA under `docs/modbus/`.
+
+### Re-audit 2026-12-01
+
+- Fixed R1 (ASCII PDU limit), R2 (ASCII AVR memory), R3 (FC08/03 end
+  delimiter), R4 (listen-only), R5 (event counter/log), R6 (counter sync),
+  R7 (broadcast authorization), R8 (broadcast pending/turnaround), R9 (hook
+  exception codes), R10 (strict transport compile), R11 (no-slot Busy).
+- FC2B regular range/extended 0x80, M1 invalid FCs and M5 serial unit filter.
+- Examples now carry educational headers and `USER SETTINGS`; ASCII uses 7E1.
+- Nano path: RTU server 1289 B, client 1466 B, ASCII 1053/1230 B; advanced
+  groups off by default with `#warning` if re-enabled.
 
 ### Known gaps
 
