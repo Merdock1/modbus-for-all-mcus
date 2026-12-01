@@ -18,13 +18,15 @@ struct ServerState {
     uint8_t eventLog[64] = {0};
     uint8_t eventLogLength = 0;
 
+    // Newest event first, as required by APP §6.10.
     void addEvent(uint8_t value) {
         if (eventLogLength < sizeof(eventLog)) {
-            eventLog[eventLogLength++] = value;
+            memmove(eventLog + 1, eventLog, eventLogLength);
+            ++eventLogLength;
         } else {
-            memmove(eventLog, eventLog + 1, sizeof(eventLog) - 1);
-            eventLog[sizeof(eventLog) - 1] = value;
+            memmove(eventLog + 1, eventLog, sizeof(eventLog) - 1);
         }
+        eventLog[0] = value;
     }
 };
 }

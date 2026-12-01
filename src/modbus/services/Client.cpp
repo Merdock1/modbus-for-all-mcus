@@ -19,16 +19,28 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         lastError_ = Result::InvalidArgument;
         return 0;
     }
-    if (port_.isSerialLine() && request.unit == kBroadcastUnit) {
-        if (!isBroadcastWrite(request.pdu[0])) {
-            lastError_ = Result::InvalidArgument;
-            return 0;
-        }
+    if (port_.isSerialLine() && request.unit == kBroadcastUnit &&
+        !isBroadcastWrite(request.pdu[0])) {
+        lastError_ = Result::InvalidArgument;
+        return 0;
+    }
+    if (port_.isSerialLine()) {
         const uint32_t now = clock_ ? static_cast<uint32_t>(clock_()) : 0;
         if (static_cast<int32_t>(turnaroundUntil_ - now) > 0) {
             lastError_ = Result::Busy;
             return 0;
         }
+        if (request.unit == kBroadcastUnit) {
+            for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
+                if (pending_[i].used) {
+                    lastError_ = Result::Busy;
+                    return 0;
+                }
+            }
+        }
+    }
+    if (port_.isSerialLine() && request.unit == kBroadcastUnit) {
+        const uint32_t now = clock_ ? static_cast<uint32_t>(clock_()) : 0;
         request.transactionId = 0;
         if (!port_.send(request)) {
             ++stats_.transportErrors;
@@ -57,7 +69,10 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
     for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
         if (!pending_[i].used) { slot = &pending_[i]; break; }
     }
-    if (!slot) return 0;
+    if (!slot) {
+        lastError_ = Result::Busy;
+        return 0;
+    }
     request.response = false;
     if (port_.usesTransactionIds()) {
         request.transactionId = nextTransactionId_++;

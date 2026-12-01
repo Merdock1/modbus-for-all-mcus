@@ -46,11 +46,34 @@
 #endif
 
 #ifndef MODBUS_ENABLE_DEVICE_ID
-  #define MODBUS_ENABLE_DEVICE_ID 1
+  #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+    #define MODBUS_ENABLE_DEVICE_ID 0
+  #else
+    #define MODBUS_ENABLE_DEVICE_ID 1
+  #endif
 #endif
 
 #ifndef MODBUS_ENABLE_DIAGNOSTICS
-  #define MODBUS_ENABLE_DIAGNOSTICS 1
+  #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+    #define MODBUS_ENABLE_DIAGNOSTICS 0
+  #else
+    #define MODBUS_ENABLE_DIAGNOSTICS 1
+  #endif
+#endif
+
+#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+  #if MODBUS_ENABLE_FILE_RECORDS
+    #warning "MODBUS_ENABLE_FILE_RECORDS consumes AVR stack/RAM; keep it disabled on 2 KB boards"
+  #endif
+  #if MODBUS_ENABLE_DEVICE_ID
+    #warning "MODBUS_ENABLE_DEVICE_ID adds flash/RAM; keep it disabled by default on 2 KB boards"
+  #endif
+  #if MODBUS_ENABLE_DIAGNOSTICS
+    #warning "MODBUS_ENABLE_DIAGNOSTICS adds flash/RAM; keep it disabled by default on 2 KB boards"
+  #endif
+  #if MODBUS_MAX_REGISTERS > 32
+    #warning "MODBUS_MAX_REGISTERS > 32 leaves little RAM for the sketch on ATmega328P"
+  #endif
 #endif
 
 namespace modbus {
