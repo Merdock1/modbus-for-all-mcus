@@ -9,10 +9,10 @@ variants in CI and fails above 1600 B static / 400 B worst frame.
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuServer` equivalent) | 1286 / 2048 |
-| Free RAM for stack | 762 |
+| Static RAM (`RtuServer` equivalent) | 1364 / 2048 |
+| Free RAM for stack | 684 |
 | `Pdu::process` frame | 273 |
-| `Server::task` frame | 34 |
+| `Server::task` frame | 37 |
 | `RtuPort::parse` frame | 11 |
 | Worst call chain | 318 |
 
@@ -20,13 +20,22 @@ The server keeps one `Frame` (260 B) in `Server` and one in `RtuPort`; it does
 not copy a frame per request.  File records are compiled out by default on the
 328P, and the register table is capped at 32 entries (192 B).
 
+## ASCII (one UART)
+
+| Variant | Static RAM |
+|---|---:|
+| ASCII server | 1126 B |
+| ASCII client | 1328 B |
+
+ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
+
 ## Client (RTU, one UART)
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuClient` equivalent) | 1450 / 2048 |
-| Free RAM for stack | 598 |
-| `Client::task` frame | 30 |
+| Static RAM (`RtuClient` equivalent) | 1564 / 2048 |
+| Free RAM for stack | 484 |
+| `Client::task` frame | 39 |
 | `Client::submit` frame | 27 |
 | `RtuPort::parse` frame | 11 |
 

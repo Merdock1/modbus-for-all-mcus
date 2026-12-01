@@ -60,6 +60,43 @@ static void test_ascii_to_ascii_read_holding() {
 }
 
 
+
+static void feedAsciiPdu(FakeStream& stream, uint16_t pduSize) {
+    std::vector<uint8_t> bytes(pduSize + 1, 0);  // address + PDU
+    bytes[0] = 1;
+    bytes[1] = 0x10;
+    uint8_t sum = 0;
+    for (uint8_t b : bytes) sum = static_cast<uint8_t>(sum + b);
+    bytes.push_back(static_cast<uint8_t>(-sum));
+    static const char digits[] = "0123456789ABCDEF";
+    stream.rx.push_back(':');
+    for (uint8_t b : bytes) {
+        stream.rx.push_back(static_cast<uint8_t>(digits[b >> 4]));
+        stream.rx.push_back(static_cast<uint8_t>(digits[b & 15]));
+    }
+    stream.rx.push_back('\r');
+    stream.rx.push_back('\n');
+}
+
+static void test_ascii_pdu_limit() {
+    FakeStream okStream;
+    AsciiPort okPort(okStream);
+    okPort.begin();
+    feedAsciiPdu(okStream, 253);
+    okPort.task();
+    Frame frame;
+    TEST_ASSERT_TRUE(okPort.receive(frame));
+    TEST_ASSERT_EQUAL_UINT16(253, frame.size);
+
+    FakeStream badStream;
+    AsciiPort badPort(badStream);
+    badPort.begin();
+    feedAsciiPdu(badStream, 254);
+    badPort.task();
+    TEST_ASSERT_FALSE(badPort.receive(frame));
+    TEST_ASSERT_TRUE(badPort.stats().framingErrors > 0);
+}
+
 static void test_ascii_delimiter_change() {
     FakeStream masterStream;
     FakeStream slaveStream;
@@ -76,13 +113,14 @@ static void test_ascii_delimiter_change() {
 
     uint16_t result = 0;
     g_called = false;
-    TEST_ASSERT_TRUE(client.diagnostics(1, 3, ';', &result, &onResponse, nullptr));
+    TEST_ASSERT_TRUE(client.diagnostics(1, 3, 0x3B00, &result, &onResponse, nullptr));
     server.task();
     client.task();
     TEST_ASSERT_TRUE(g_called);
     TEST_ASSERT_TRUE(server.state().asciiDelimiter == ';');
 
     masterPort.setAsciiDelimiter(';');
+    slavePort.setAsciiDelimiter(';');
     uint16_t value = 0;
     g_called = false;
     TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
@@ -111,6 +149,7 @@ void loop() {}
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_ascii_to_ascii_read_holding);
+    RUN_TEST(test_ascii_pdu_limit);
     RUN_TEST(test_ascii_delimiter_change);
     RUN_TEST(test_ascii_bad_lrc_is_ignored);
     return UNITY_END();

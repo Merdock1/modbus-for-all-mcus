@@ -1,3 +1,15 @@
+/*
+ * TlsServer — servidor Modbus/TLS con mTLS (ESP8266 BearSSL, experimental).
+ *
+ * Qué hace:
+ *   Escucha TLS en 802, exige certificado de cliente y expone holding 0.
+ *   El servidor presenta su certificado y valida al cliente contra CLIENT_CA.
+ *
+ * USER SETTINGS: WiFi, TLS_PORT, TLS_UNIT, SERVER_CERT, SERVER_KEY, CLIENT_CA.
+ * No commitear la clave privada. Provisionarla en el dispositivo.
+ *
+ * Estado: experimental; falta autorización por rol y prueba OpenSSL.
+ */
 // TLS server (MODBUS/TCP Security server side), ESP8266 BearSSL.
 // Requires a server certificate/key and a client CA for mutual authentication.
 // Replace the placeholders; never commit private keys.
@@ -5,6 +17,7 @@
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 
+// USER SETTINGS: editar los valores siguientes
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 #define TLS_PORT 802

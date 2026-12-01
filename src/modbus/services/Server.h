@@ -19,7 +19,7 @@ class Server {
   public:
     typedef void (*ErrorCallback)(void* context, Result result, const RequestInfo& request);
     typedef bool (*AuthorizeCallback)(void* context, uint32_t peer, uint8_t function, uint16_t address);
-    Server(Port& port, RegisterBank& bank, uint8_t unit = 0, DeviceHooks* hooks = nullptr);
+    Server(Port& port, RegisterBank& bank, uint8_t unit = 1, DeviceHooks* hooks = nullptr);
     bool begin();
     void task();
     void setUnit(uint8_t unit) { unit_ = unit; }
@@ -49,5 +49,7 @@ class Server {
     void* authorizeContext_ = nullptr;
     ServerStats stats_;
     ServerState state_;
+    uint32_t lastRxFrames_ = 0;
+    uint32_t lastPortErrors_ = 0;
 };
 }

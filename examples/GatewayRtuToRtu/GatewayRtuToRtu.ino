@@ -1,3 +1,16 @@
+/*
+ * GatewayRtuToRtu — pasarela entre dos buses RTU.
+ *
+ * Qué hace:
+ *   Serial1 actúa como esclavo RTU; Serial2 como maestro RTU del bus destino.
+ *   Necesita dos UART. En ESP32 se usan Serial1 (16/17) y Serial2 (25/26).
+ *
+ * USER SETTINGS: pines DOWN_* y UP_*, MB_BAUD.
+ * Rutas: addRoute(unidadEntrada, unidadSalida).
+ *
+ * En AVR no hay dos UART hardware: usar SoftwareSerial/AltSoftSerial o una
+ * placa con más recursos; el ejemplo no está pensado para Nano.
+ */
 // Gateway: downstream RTU server <-> upstream RTU client.
 // Requires two UARTs. On ESP32: Serial1 (server) and Serial2 (client).
 // On AVR use AltSoftSerial/SoftwareSerial for the second port.
@@ -15,6 +28,7 @@
   #define DOWN_SERIAL Serial1
   #define UP_SERIAL Serial2
 #endif
+// USER SETTINGS: editar los valores siguientes
 #define MB_BAUD 9600
 
 modbus::RtuPort downstream(DOWN_SERIAL, -1, true, MB_BAUD);

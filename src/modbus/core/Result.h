@@ -13,6 +13,11 @@ enum class Result : uint8_t {
     IllegalAddress = 0x21,
     IllegalValue = 0x22,
     ServerFailure = 0x23,
+    Acknowledge = 0x24,
+    ServerBusy = 0x25,
+    MemoryParity = 0x26,
+    GatewayPathUnavailable = 0x27,
+    GatewayTargetFailed = 0x28,
     NoResponse = 0x10,
     BadFrame = 0x11,
     Timeout = 0xE4,
@@ -31,6 +36,11 @@ inline const char* toString(Result r) {
         case Result::IllegalAddress: return "illegal data address";
         case Result::IllegalValue: return "illegal data value";
         case Result::ServerFailure: return "server device failure";
+        case Result::Acknowledge: return "acknowledge";
+        case Result::ServerBusy: return "server device busy";
+        case Result::MemoryParity: return "memory parity error";
+        case Result::GatewayPathUnavailable: return "gateway path unavailable";
+        case Result::GatewayTargetFailed: return "gateway target failed to respond";
         case Result::NoResponse: return "no response";
         case Result::BadFrame: return "bad frame";
         case Result::Timeout: return "timeout";
@@ -87,6 +97,9 @@ inline const char* toString(Exception e) {
 }
 inline bool isException(Result r) {
     return r == Result::IllegalFunction || r == Result::IllegalAddress ||
-           r == Result::IllegalValue || r == Result::ServerFailure;
+           r == Result::IllegalValue || r == Result::ServerFailure ||
+           r == Result::Acknowledge || r == Result::ServerBusy ||
+           r == Result::MemoryParity || r == Result::GatewayPathUnavailable ||
+           r == Result::GatewayTargetFailed;
 }
 }

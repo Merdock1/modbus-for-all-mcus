@@ -23,7 +23,7 @@ unit id, Wi-Fi credentials and upstream IP. Change those values only.
 
 TCP examples need a network stack. On AVR/STM32, use
 `TcpServerPort<EthernetServer, EthernetClient>` with an Ethernet library, or
-keep the RTU examples. TLS is not implemented yet.
+keep the RTU examples. TLS is experimental and requires a 32-bit target.
 
 ## RTU wiring
 

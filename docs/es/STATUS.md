@@ -4,9 +4,9 @@ Alcance completado: **RTU, ASCII y TCP** servidor/cliente, gateway y agregador,
 desde ATmega328P (Nano/Uno) hasta ESP32. TLS es experimental y no forma parte
 del núcleo listo para producción.
 
-- 59 tests host (47 core + 12 transporte), ASan/UBSan.
+- 65 tests host (52 core + 13 transporte), ASan/UBSan.
 - 19/19 ejemplos compilan.
-- AVR: servidor 1350 B / pila 273 B; cliente 1564 B / pila 39 B.
+- AVR: servidor 1364 B / pila 273 B; cliente 1564 B / pila 39 B.
 - Interoperabilidad externa con cliente Python y pymodbus 3.16.
 - CI: host + AVR budget + transporte + estricto + matriz.
 

@@ -1,7 +1,18 @@
+/*
+ * GatewayTcpToTcp — pasarela entre dos redes Modbus/TCP.
+ *
+ * Qué hace:
+ *   Escucha en 502 y reenvía a un servidor TCP remoto, conservando la
+ *   transacción para devolver cada respuesta por el socket correcto.
+ *
+ * USER SETTINGS: WiFi, UPSTREAM_IP/PORT.
+ * Rutas: addRoute(unidadEntrada, unidadSalida).
+ */
 // Gateway: downstream TCP server <-> upstream TCP client.
 #include <modbus/Modbus.h>
 #include <modbus/TcpPort.h>
 
+// USER SETTINGS: editar los valores siguientes
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 #define UPSTREAM_IP IPAddress(192, 168, 1, 10)

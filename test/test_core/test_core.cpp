@@ -304,6 +304,27 @@ static void test_fc2b_object_ff_does_not_hang() {
     TEST_ASSERT_EQUAL_UINT8(0x02, frame.pdu[1]);
 }
 
+
+static void test_client_broadcast_turnaround_and_pending() {
+    FakePort port(false, true);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    TEST_ASSERT_FALSE(client.writeSingle(0, 0, 1, &onResponse, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::Busy);
+    g_now += 2000;
+    client.task();  // timeout clears the pending read
+    g_now += 1000;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.writeSingle(0, 0, 1, &onResponse, nullptr));
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::Busy);
+    g_now += 200;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+}
+
 static void test_client_file_and_fc17_limits() {
     FakePort port(true);
     Client client(port, &now, 1000);
@@ -510,6 +531,84 @@ static void test_server_fc05_invalid_value() {
 
 
 static bool denyAll(void*, uint32_t, uint8_t, uint16_t) { return false; }
+
+
+class BusyHooks : public DeviceHooks {
+  public:
+    Result serverId(uint8_t*, uint16_t&) override { return Result::ServerBusy; }
+};
+
+static void test_hook_exception_codes_and_invalid_fc() {
+    FakePort port;
+    RegisterBank bank;
+    BusyHooks hooks;
+    Server server(port, bank, 1, &hooks);
+    const uint8_t serverId[] = {0x11};
+    port.push(request(1, serverId, sizeof(serverId)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x91, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x06, port.tx[0].pdu[1]);
+
+    const uint8_t invalidFc[] = {0x83, 0x02};
+    port.push(request(1, invalidFc, sizeof(invalidFc)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());  // no response for FC >= 0x80
+
+    const uint8_t zeroFc[] = {0x00};
+    port.push(request(1, zeroFc, sizeof(zeroFc)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());  // no response for FC 0
+}
+
+static void test_comm_event_counter_counts_success_only() {
+    FakePort port;
+    RegisterBank bank;
+    bank.add(holding(0), 1);
+    Server server(port, bank, 1);
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    for (int i = 0; i < 3; ++i) {
+        port.push(request(1, read, sizeof(read)));
+        server.task();
+    }
+    const uint8_t counter[] = {0x0B};
+    port.push(request(1, counter, sizeof(counter)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(3, readU16(port.tx[3].pdu + 3));
+
+    const uint8_t missing[] = {0x03, 0x00, 0x7F, 0x00, 0x01};
+    port.push(request(1, missing, sizeof(missing)));
+    server.task();
+    port.push(request(1, counter, sizeof(counter)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(4, readU16(port.tx[5].pdu + 3));
+}
+
+static void test_authorization_broadcast_is_silent() {
+    FakePort port(false, true);
+    RegisterBank bank;
+    Server server(port, bank, 1);
+    server.onAuthorize(&denyAll);
+    Frame broadcast = request(0, nullptr, 0);
+    broadcast.size = 5;
+    broadcast.pdu[0] = 0x06;
+    broadcast.pdu[1] = 0; broadcast.pdu[2] = 0;
+    broadcast.pdu[3] = 0; broadcast.pdu[4] = 1;
+    broadcast.broadcast = true;
+    port.push(broadcast);
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+}
+
+static void test_server_serial_unit_filter() {
+    FakePort port(false, true);
+    RegisterBank bank;
+    bank.add(holding(0), 1);
+    Server server(port, bank, 1);
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(77, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+}
 
 static void test_server_authorization_hook() {
     FakePort port;
@@ -721,7 +820,8 @@ static void test_server_comm_event_counter_and_log() {
     port.push(request(1, log, sizeof(log)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x0C, port.tx[1].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT16(8, port.tx[1].size);
+    TEST_ASSERT_EQUAL_UINT8(7, port.tx[1].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x40, port.tx[1].pdu[8]);
 }
 
 static void test_server_device_id_start_object() {
@@ -780,12 +880,12 @@ static void test_server_fc08_listen_only_and_restart() {
     const uint8_t restart[] = {0x08, 0x00, 0x01, 0x00, 0x00};
     port.push(request(1, restart, sizeof(restart)));
     server.task();
-    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());  // restart in listen-only: no response
 
     port.push(request(1, read, sizeof(read)));
     server.task();
-    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
-    TEST_ASSERT_EQUAL_HEX16(0x1234, readU16(port.tx[1].pdu + 2));
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_EQUAL_HEX16(0x1234, readU16(port.tx[0].pdu + 2));
 }
 
 static void test_server_diagnostics_and_server_id() {
@@ -1136,6 +1236,7 @@ int main(int, char**) {
     RUN_TEST(test_gateway_unknown_unit_exception);
     RUN_TEST(test_gateway_tcp_unknown_unit_is_0a);
     RUN_TEST(test_fc2b_object_ff_does_not_hang);
+    RUN_TEST(test_client_broadcast_turnaround_and_pending);
     RUN_TEST(test_client_file_and_fc17_limits);
     RUN_TEST(test_fc10_atomic_on_missing_register);
     RUN_TEST(test_fc17_atomic_on_invalid_read_range);
@@ -1145,6 +1246,10 @@ int main(int, char**) {
     RUN_TEST(test_pdu_fuzz_deterministic);
     RUN_TEST(test_server_conformance_boundaries);
     RUN_TEST(test_server_fc05_invalid_value);
+    RUN_TEST(test_hook_exception_codes_and_invalid_fc);
+    RUN_TEST(test_comm_event_counter_counts_success_only);
+    RUN_TEST(test_authorization_broadcast_is_silent);
+    RUN_TEST(test_server_serial_unit_filter);
     RUN_TEST(test_server_authorization_hook);
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);

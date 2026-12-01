@@ -19,8 +19,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **C5** Server no longer copies a full `Frame` per request and `Pdu` no longer
   uses large temporary arrays for the base functions.  AVR defaults use 32
   registers, 4 pending transactions and file records disabled.  Measured on an
-  Uno: RTU server 1286 B static, worst stack chain 318 B; RTU client 1450 B
-  static, worst task stack 30 B.  See `docs/AVR.md`.
+  Uno: RTU server 1350 B static, worst frame 273 B; RTU client 1564 B,
+  worst task frame 39 B; ASCII server 1114 B, client 1328 B.  See `docs/AVR.md`.
 - **A1** FC18 response uses the two-byte byte count required by APP §6.18:
   `18 00 <byte-count> <fifo-count> ...`; more than 31 values returns exception 03.
 - **A2** FC10 and FC17 validate every address before writing; a rejected request
@@ -47,8 +47,10 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
   the client table is full.
 - **A8** TCP server responses use an opaque slot/generation token instead of
   the remote IP, so two clients behind one NAT cannot receive each other's answers.
-- **A9** FC08 now owns listen-only state and the 0x0B-0x12 counters; FC0B/0C
-  return the server event/message counters and up to 64 event bytes.
+- **A9** FC08 listen-only now suppresses responses and only FC08/01 exits it;
+  event counter counts successful messages, event log is newest-first, and the
+  0C CRC/framing counter is synchronized from `PortStats`.  Full APP event-byte
+  semantics and counters 10/11/12 remain partial.
 
 ### Changed
 
@@ -65,7 +67,7 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 
 - Boundary conformance tests for FC03/FC10/FC17 and FC05 validation.
 - CONF §9 suite: Unit ID 255, first/last address, overflow and max blocks.
-- Deterministic fuzz smoke tests for PDU parsing (20k frames) and RTU
+- Deterministic fuzz smoke tests for PDU parsing (5k frames) and RTU
   framing (5k random byte streams) under ASan/UBSan.
 - POSIX Modbus/TCP interoperability server and external Python client
   (`scripts/interop_test.sh`); validated locally with pymodbus 3.16.
@@ -99,12 +101,14 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - `ServerState` event log for FC0C.
 
 - `MODBUS_ENABLE_FILE_RECORDS`, `MODBUS_ENABLE_DEVICE_ID`,
-  `MODBUS_ENABLE_DIAGNOSTICS`, and memory caps in `Config.h`.
+  `MODBUS_ENABLE_DIAGNOSTICS`, and memory caps in `Config.h`.  On ATmega328P
+  advanced groups default off and re-enabling them emits a `#warning`.
+- `docs/PLATFORMS.md` with the per-platform feature/RAM budget.
 - Root `ModbusForAllMCUs.h` header for Arduino IDE discovery.
 - Nano build in `scripts/build_examples.sh`, `docs/AVR.md`, and this changelog.
 - Official Modbus PDFs and EULA under `docs/modbus/`.
 
 ### Known gaps
 
-- TLS is not implemented yet; FC08 sub 03 (ASCII delimiter change) is still
-  unsupported.  TCP connection identity is an opaque token (A8 fixed).
+- TLS is experimental; OpenSSL handshake and role extraction remain pending.
+  FC08/03 is implemented; TCP connection identity is an opaque token (A8 fixed).

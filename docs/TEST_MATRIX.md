@@ -21,7 +21,7 @@ local transport first, then gateways, then TLS.
 | 13 | **External TCP** | POSIX server + independent Python client (raw; pymodbus verified locally) | done |
 
 CONF §9 checks (Unit ID 255, first/last address, max block, overflow),
-FC03/FC10/FC17 boundaries and a 20k-frame PDU fuzz test are in `test/test_core`.
+FC03/FC10/FC17 boundaries and a 5k-frame PDU fuzz test are in `test/test_core`.
 RTU framing has a 5k random-stream fuzz test in `test/test_rtu`.
 
 Rows 1-4 are host tests in `test/test_core/test_core.cpp`; rows 1-2 also have

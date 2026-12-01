@@ -5,8 +5,10 @@
 #include "Port.h"
 namespace modbus {
 /**
- * MODBUS ASCII transport (SL §2.5.2): ':' + hex ADU + LRC + CR LF.
- * The port is serial-line only and has no transaction ids.
+ * MODBUS ASCII transport (SL §2.5.2): ':' + hex ADU + LRC + CR + end delimiter.
+ * The start character is always ':'; the end delimiter defaults to LF and may
+ * be changed by FC08/03.  Decoding is streamed directly into one Frame, so no
+ * 512+256 byte scratch buffers are needed on ATmega328P.
  */
 class AsciiPort : public Port {
   public:
@@ -18,12 +20,14 @@ class AsciiPort : public Port {
     bool usesTransactionIds() const override { return false; }
     bool isSerialLine() const override { return true; }
     bool isAsciiLine() const override { return true; }
-    void setAsciiDelimiter(uint8_t delimiter) override { delimiter_ = delimiter; }
+    void setAsciiDelimiter(uint8_t delimiter) override { endDelimiter_ = delimiter; }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
     void setInterCharacterTimeout(uint32_t milliseconds) { timeoutMs_ = milliseconds; }
   private:
-    void parse();
+    void resetFrame();
+    void consumeByte(uint8_t value);
+    void finishFrame();
     static uint8_t lrc(const uint8_t* data, uint16_t length);
     static int8_t hexValue(char c);
     static void writeHex(Stream& stream, uint8_t value);
@@ -32,12 +36,15 @@ class AsciiPort : public Port {
     bool deDirect_;
     uint32_t timeoutMs_;
     uint32_t lastCharMs_;
-    uint8_t delimiter_ = ':';
-    char rx_[512];
-    uint16_t rxLength_ = 0;
-    uint8_t decoded_[256];
-    Frame pending_;
-    bool hasPending_ = false;
+    uint8_t endDelimiter_ = '\n';
+    Frame frame_;
+    bool hasFrame_ = false;
+    bool inFrame_ = false;
+    bool highNibble_ = false;
+    uint8_t nibble_ = 0;
+    uint16_t decodedCount_ = 0;
+    uint8_t trailingLrc_ = 0;
+    bool lrcInTrailing_ = false;
     PortStats stats_;
 };
 }

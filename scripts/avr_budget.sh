@@ -52,12 +52,41 @@ void setup() { Serial.begin(9600); port.begin(); }
 void loop() { client.readHolding(1, 0, 1, &value); client.task(); }
 CPP
 }
+ascii_server_main() {
+    cat > "$TMP/$1/src/main.cpp" <<'CPP'
+#include <Arduino.h>
+#include <modbus/Modbus.h>
+#include <modbus/AsciiPort.h>
+modbus::RegisterBank bank;
+modbus::AsciiPort port(Serial, -1, true, 9600);
+modbus::Server server(port, bank, 1);
+void setup() { Serial.begin(9600); bank.add(modbus::holding(0), 1234); server.begin(); }
+void loop() { server.task(); }
+CPP
+}
+ascii_client_main() {
+    cat > "$TMP/$1/src/main.cpp" <<'CPP'
+#include <Arduino.h>
+#include <modbus/Modbus.h>
+#include <modbus/AsciiPort.h>
+modbus::AsciiPort port(Serial, -1, true, 9600);
+modbus::Client client(port, millis, 1000);
+uint16_t value;
+void setup() { Serial.begin(9600); port.begin(); }
+void loop() { client.readHolding(1, 0, 1, &value); client.task(); }
+CPP
+}
 
 build_and_check() {
     local name="$1" static_limit="$2" stack_limit="$3"
     prepare "$name"
     "$name" 2>/dev/null || true
-    if [ "$name" = server ]; then server_main "$name"; else client_main "$name"; fi
+    case "$name" in
+        server) server_main "$name" ;;
+        client) client_main "$name" ;;
+        ascii_server) ascii_server_main "$name" ;;
+        ascii_client) ascii_client_main "$name" ;;
+    esac
     echo "== AVR $name =="
     (cd "$TMP/$name" && "$PIO" run >/dev/null)
     local elf="$TMP/$name/.pio/build/uno/firmware.elf"
@@ -88,4 +117,6 @@ build_and_check() {
 
 build_and_check server 1600 400
 build_and_check client 1600 400
+build_and_check ascii_server 1600 400
+build_and_check ascii_client 1600 400
 echo "AVR budget OK"

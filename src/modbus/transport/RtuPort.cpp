@@ -81,7 +81,7 @@ void RtuPort::task() {
         }
         rx_[rxLen_++] = static_cast<uint8_t>(value);
         ++stats_.rxBytes;
-        lastByteUs_ = micros();
+        lastByteUs_ = static_cast<uint32_t>(micros());
     }
     if (rxLen_ > 0 && (micros() - lastByteUs_) >= interFrameUs_) {
         parse();

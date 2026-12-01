@@ -1,7 +1,20 @@
+/*
+ * TcpServer — servidor Modbus/TCP sobre WiFi (ESP8266/ESP32).
+ *
+ * Qué hace:
+ *   Escucha en el puerto 502 y expone holding 0 y coil 0 a un SCADA.
+ *   MBAP: transaction id, protocolo 0, longitud, unit id.
+ *
+ * USER SETTINGS: WIFI_SSID y WIFI_PASSWORD.
+ * Prueba: un cliente Modbus/TCP apuntando a la IP del ESP, puerto 502.
+ *
+ * Memoria: este ejemplo no está pensado para AVR de 2 KB.
+ */
 // TCP server (slave) on ESP8266/ESP32 WiFi.
 #include <modbus/Modbus.h>
 #include <modbus/TcpPort.h>
 
+// USER SETTINGS: editar los valores siguientes
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 
