@@ -12,6 +12,7 @@ class RtuPort : public Port {
     bool receive(Frame& frame) override;
     bool send(const Frame& frame) override;
     bool usesTransactionIds() const override { return false; }
+    bool isSerialLine() const override { return true; }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
     void setBaudrate(uint32_t baud);
@@ -25,7 +26,7 @@ class RtuPort : public Port {
     uint32_t baud_;
     uint32_t interFrameUs_;
     uint32_t lastByteUs_;
-    uint8_t rx_[kMaxFrame];
+    uint8_t rx_[kMaxRtuAdu];
     uint16_t rxLen_ = 0;
     Frame pending_;
     bool hasPending_ = false;

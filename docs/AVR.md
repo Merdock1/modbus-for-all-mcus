@@ -1,0 +1,48 @@
+# AVR / Arduino Nano memory budget
+
+Target: ATmega328P (Arduino Nano/Uno), 2048 bytes RAM, 32 KB flash.
+Measurements are from `avr-g++ -fstack-usage -fno-lto -Os` with the default
+`Config.h` for `__AVR_ATmega328P__`.
+
+## Server (RTU, one UART)
+
+| Item | Bytes |
+|---|---:|
+| Static RAM (`RtuServer` equivalent) | 1221 / 2048 |
+| Free RAM for stack | 827 |
+| `Pdu::process` frame | 273 |
+| `Server::task` frame | 34 |
+| `RtuPort::parse` frame | 11 |
+| Worst call chain | 318 |
+
+The server keeps one `Frame` (260 B) in `Server` and one in `RtuPort`; it does
+not copy a frame per request.  File records are compiled out by default on the
+328P, and the register table is capped at 32 entries (192 B).
+
+## Client (RTU, one UART)
+
+| Item | Bytes |
+|---|---:|
+| Static RAM (`RtuClient` equivalent) | 1450 / 2048 |
+| Free RAM for stack | 598 |
+| `Client::task` frame | 30 |
+| `Client::submit` frame | 27 |
+| `RtuPort::parse` frame | 11 |
+
+The client keeps one request and one response frame as members.  It fits, but
+the margin is smaller than the server's; do not add large local buffers to the
+client path.
+
+## Configuration
+
+Override in the build or before including the library:
+
+```cpp
+#define MODBUS_MAX_REGISTERS 24
+#define MODBUS_MAX_PENDING 2
+#define MODBUS_ENABLE_FILE_RECORDS 0
+```
+
+Raise the limits on Mega 2560 or 32-bit boards.  TCP examples require a network
+stack and are not targeted at the Nano; TLS is physically out of scope for
+8-bit AVR.

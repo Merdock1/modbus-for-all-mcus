@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to this project are documented here.  The format follows
+Keep a Changelog and Semantic Versioning.  Audit IDs refer to
+`audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
+
+## [Unreleased]
+
+### Fixed (audit 2026-11-30)
+
+- **C1** FC 0x2B/0x0E object 0xFF no longer wraps the object loop; the server
+  returns exception 02 instead of hanging.  Regression test:
+  `test_fc2b_object_ff_does_not_hang`.
+- **C2** RTU ADU is capped at 256 bytes; 257+ byte frames are dropped and
+  counted as framing errors instead of overwriting `Frame::pdu`.
+- **C3/C4** Client file-record limits are 124 read / 122 write words and FC17
+  writes are capped at 121 words; every request is checked against 253 bytes
+  before sending.
+- **C5** Server no longer copies a full `Frame` per request and `Pdu` no longer
+  uses large temporary arrays for the base functions.  AVR defaults use 32
+  registers, 4 pending transactions and file records disabled.  Measured on an
+  Uno: RTU server 1221 B static, worst stack chain 318 B; RTU client 1450 B
+  static, worst task stack 30 B.  See `docs/AVR.md`.
+- **A1** FC18 response uses the two-byte byte count required by APP §6.18:
+  `18 00 <byte-count> <fifo-count> ...`; more than 31 values returns exception 03.
+- **A2** FC10 and FC17 validate every address before writing; a rejected request
+  leaves the bank unchanged.
+- **A3** Gateway: unknown unit is silent on serial and 0x0A on TCP; broadcast is
+  never answered; upstream exceptions are forwarded unchanged; busy is 0x06.
+- **A4** Gateway has a FIFO for TCP-to-serial requests and dispatches the next
+  queued request when the serial transaction completes.
+- **A5** `Client` no longer casts an exception byte to a local `Result`; it
+  reports `Result::ExceptionReceived` and exposes the wire code with
+  `lastException()`.
+- **A6** Client validates the response function code and the echo of writes
+  05/06/0F/10/16 before accepting a response.
+- **A7** Serial broadcast writes are sent without waiting for a response and
+  impose a 100 ms turnaround window; broadcast reads are rejected.
+- **A10** FC15 accepts data lengths up to 251 bytes.
+- **M1** Address+quantity overflow now returns exception 02 before 03.
+- **M7** `Aggregator::addHolding` no longer leaves a slave active when the local
+  bank is full.
+- **M2** RTU malformed/overwritten frames increment `framingErrors`.
+- **A8** TCP server responses use an opaque slot/generation token instead of
+  the remote IP, so two clients behind one NAT cannot receive each other's answers.
+- **A9** FC08 now owns listen-only state and the 0x0B-0x12 counters; FC0B/0C
+  return the server event/message counters.
+
+### Changed
+
+- `Server::onError` now receives `RequestInfo` (unit, function, address) instead
+  of a copy of the full frame.
+- `Result` gained `InvalidArgument` and `ExceptionReceived`; local errors no
+  longer share the numeric space of Modbus exception codes.
+- `Port` exposes `isSerialLine()`, `connected()`, `stats()` and `resetStats()`.
+- `Gateway::addRoute` accepts unit 0 for explicit broadcast forwarding.
+- `Client` keeps its request/response frames as members; high-level methods no
+  longer put two 260-byte frames on the stack.
+
+### Added
+
+- `MODBUS_ENABLE_FILE_RECORDS`, `MODBUS_ENABLE_DEVICE_ID`,
+  `MODBUS_ENABLE_DIAGNOSTICS`, and memory caps in `Config.h`.
+- Root `ModbusForAllMCUs.h` header for Arduino IDE discovery.
+- Nano build in `scripts/build_examples.sh`, `docs/AVR.md`, and this changelog.
+- Official Modbus PDFs and EULA under `docs/modbus/`.
+
+### Known gaps
+
+- FC08 event-log bytes and FC0C event log are partial, FC2B/0E client pagination
+  and client helpers for 07/08/0B/0C/11/18/2B remain, TCP connection identity is
+  now an opaque token (A8 fixed), and TLS/ASCII are not implemented yet.

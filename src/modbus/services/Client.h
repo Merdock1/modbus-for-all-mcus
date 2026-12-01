@@ -48,6 +48,7 @@ class Client {
     void task();
     const ClientStats& stats() const { return stats_; }
     Result lastError() const { return lastError_; }
+    uint8_t lastException() const { return lastException_; }
     void resetStats() { stats_ = ClientStats(); lastError_ = Result::Ok; }
   private:
     enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile };
@@ -61,11 +62,14 @@ class Client {
         Callback callback = nullptr;
         void* context = nullptr;
         Op op = Op::Raw;
+        uint8_t function = 0;
+        uint8_t echo[8] = {0};
+        uint8_t echoLength = 0;
         uint16_t* words = nullptr;
         bool* bits = nullptr;
         uint16_t count = 0;
     };
-    uint16_t submit(const Frame& request, Op op, Callback callback, void* context,
+    uint16_t submit(Op op, Callback callback, void* context,
                     uint16_t* words = nullptr, bool* bits = nullptr, uint16_t count = 0);
     Pending* match(const Frame& response);
     void complete(Pending& pending, Result result, const Frame& response);
@@ -73,8 +77,12 @@ class Client {
     Clock clock_;
     uint32_t timeoutMs_;
     uint16_t nextTransactionId_ = 1;
+    Frame request_;
+    Frame response_;
     Pending pending_[MODBUS_MAX_PENDING];
     ClientStats stats_;
     Result lastError_ = Result::Ok;
+    uint8_t lastException_ = 0;
+    uint32_t turnaroundUntil_ = 0;
 };
 }
