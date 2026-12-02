@@ -13,13 +13,19 @@ namespace modbus {
 class AsciiPort : public Port {
   public:
     AsciiPort(Stream& stream, int16_t dePin = -1, bool deDirect = true, uint32_t baud = 9600);
+#if defined(ARDUINO)
+    AsciiPort(HardwareSerial& stream, int16_t dePin = -1, bool deDirect = true,
+              uint32_t baud = 9600);
+#endif
     bool begin() override;
     void task() override;
-    bool receive(Frame& frame) override;
+    Frame* receive() override;
     bool send(const Frame& frame) override;
     bool usesTransactionIds() const override { return false; }
     bool isSerialLine() const override { return true; }
     bool isAsciiLine() const override { return true; }
+    bool configureSerial(uint32_t baud, uint8_t config) override;
+    void discardInput() override;
     void setAsciiDelimiter(uint8_t delimiter) override { endDelimiter_ = delimiter; }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
@@ -32,6 +38,9 @@ class AsciiPort : public Port {
     static int8_t hexValue(char c);
     static void writeHex(Stream& stream, uint8_t value);
     Stream& stream_;
+#if defined(ARDUINO)
+    HardwareSerial* hardware_ = nullptr;
+#endif
     int16_t dePin_;
     bool deDirect_;
     uint32_t timeoutMs_;

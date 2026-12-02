@@ -11,8 +11,9 @@ retry, raise an alarm or expose a SCADA quality flag.
 | `Ok` | response/operation completed |
 | `IllegalFunction` | FC not supported (server-generated exception 01; local status 0x20) |
 | `IllegalAddress` | register/file/FIFO/object missing (server exception 02; local status 0x21) |
-| `IllegalValue` | quantity, byte count or PDU structure invalid (server exception 03; local status 0x22) |
+| `IllegalValue` | quantity, byte count, PDU structure invalid, or write to a read-only/locked block (server exception 03; local status 0x22) |
 | `ServerFailure` | internal failure while processing (server exception 04; local status 0x23) |
+| `ServerBusy` | application validator rejected the write (server exception 06; local status 0x25) |
 | `BadFrame` | response does not match the request (length/FC/byte count) |
 | `Timeout` | no response within the client timeout |
 | `Busy` | port/transaction table is busy |
@@ -24,6 +25,20 @@ retry, raise an alarm or expose a SCADA quality flag.
 | `ExceptionReceived` | a Modbus exception response arrived; use `lastException()` for 01/02/... |
 
 `toString(Result)` returns a short English description.
+
+## Write policy
+
+`RegisterBank::checkWrite()` decides before any value changes:
+
+- missing address -> `IllegalAddress` (wire 02);
+- block marked `BlockAccess::ReadOnly`, or `bank.setReadOnly(true)` ->
+  `IllegalValue` (wire 03);
+- optional `WriteValidator` -> its own result, for example `ServerBusy`
+  (wire 06) or `ServerFailure` (wire 04).
+
+FC05/06/0F/10/16/17 validate the complete request first, so a rejected write
+never applies a partial map.  Direct `bank.write()` also refuses read-only
+blocks and a locked bank.
 
 ## Port statistics
 
@@ -56,6 +71,7 @@ struct ServerStats { requests, responses, exceptions, ignored; };
 server.stats();
 server.portStats();
 server.onError(callback, context);   // Result + original request
+server.onAuthorizePeer(callback, context); // PeerInfo: IPv4, port, slot, TLS, role
 ```
 
 `Client`:
@@ -79,7 +95,10 @@ RTU (`RtuPort`) and ASCII (`AsciiPort`):
 - RTU: CRC-16/MODBUS (low byte first), 4..256 bytes; ASCII: LRC, 513 chars max;
 - address/unit filtering is done by `Server`/`Gateway`, not by the port;
 - bad CRC and framing errors are counted and the frame is dropped;
-- t3.5 silence delimits frames. t1.5 is not enforced by a polled `task()`;
+- t3.5 silence delimits frames; a gap >1.5 characters inside a frame is
+  counted as a framing error.  `send()` waits for t3.5 silence before driving
+  DE/RE;
+- `discardInput()` drops a late answer before a new serial request;
 - broadcast (address 0) is flagged; `Server` processes it without response.
 - a serial client sends broadcast writes once, waits 100 ms of turnaround, and
   rejects broadcast reads; TCP unit 0 is a normal unit id.
@@ -119,4 +138,5 @@ Diagnostics:
 - Persistent counters: counters live in RAM and reset on reboot.
 - Link-quality estimation (CRC/error rate windows): the raw counters are
   exposed so the application can compute rates.
-- TLS handshake errors: blocked until `TlsPort` exists.
+- TLS handshake errors: `TlsPort` is experimental; OpenSSL peer tests are
+  pending, so handshake failures are not mapped to a stable `Result` yet.

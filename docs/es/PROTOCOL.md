@@ -1,38 +1,113 @@
 # Cobertura del protocolo Modbus
 
-Referencia: MODBUS Application Protocol V1.1b3, MODBUS over Serial Line V1.02
-y MODBUS Messaging on TCP/IP V1.0b, en `docs/modbus/`.
+Referencia: MODBUS Application Protocol V1.1b3, MODBUS over Serial Line V1.02 y
+MODBUS Messaging on TCP/IP V1.0b, en `docs/modbus/`.
 
 ## Servidor
 
 | FC | Función | Implementación |
 |---|---|---|
-| 01/02/03/04 | coils, discrete inputs, holding, input | `RegisterBank` |
-| 05/06 | escritura simple | `RegisterBank` |
-| 07 | exception status | `DeviceHooks` |
-| 08 | diagnóstico | echo, restart, listen-only, contadores 0B–12, clear |
-| 0B/0C | eventos | contadores y log de 64 bytes |
-| 0F/10 | escritura múltiple | límites 1968 bits / 123 registros |
-| 11 | server ID | `DeviceHooks` |
-| 14/15 | file records | hasta 124 lectura / 122 escritura |
-| 16/17 | mask y read/write | FC17: 125 lectura / 121 escritura |
-| 18 | FIFO | hasta 31 valores, byte count de 2 bytes |
-| 2B/0E | device ID | básico/regular/extendido/específico, paginación |
+| 0x01 | Leer bobinas | `RegisterBank` |
+| 0x02 | Leer entradas discretas | `RegisterBank` |
+| 0x03 | Leer holding registers | `RegisterBank` |
+| 0x04 | Leer input registers | `RegisterBank` |
+| 0x05 | Escribir bobina | `RegisterBank`; sólo lectura -> 03 |
+| 0x06 | Escribir registro | `RegisterBank`; sólo lectura -> 03 |
+| 0x07 | Leer estado de excepción | `DeviceHooks::exceptionStatus()`; sin hooks -> 01 |
+| 0x08 | Diagnóstico | 0x00 eco, 0x01 restart, 0x02 registro, 0x03 delimitador ASCII, 0x04 listen-only, 0x0A clear, 0x0B–0x12 contadores (NAK/busy/overrun), 0x14 clear overrun |
+| 0x0B | Contador de eventos | estado + contador de `ServerState` |
+| 0x0C | Registro de eventos | estado, contador, mensajes y hasta 64 bytes de eventos |
+| 0x0F | Escribir varias bobinas | `RegisterBank`, límite 1968; sólo lectura -> 03 |
+| 0x10 | Escribir varios registros | `RegisterBank`, límite 123; validación atómica |
+| 0x11 | Report Server ID | `serverId()` con capacidad, `runIndicator()` y `additionalData()` en el orden de la norma |
+| 0x14 | Leer file record | `readFile()`, archivo 1..0xFFFF y registro 0..0x270F |
+| 0x15 | Escribir file record | `writeFile()`, misma validación de direcciones |
+| 0x16 | Mask write | `RegisterBank`; respeta sólo lectura/validador |
+| 0x17 | Leer/escribir registros | lectura ≤125 / escritura ≤121 |
+| 0x18 | Leer cola FIFO | `readFifo()`, máximo 31 valores; byte count de 2 bytes |
+| 0x2B/0x0E | Identificación de dispositivo | `deviceId()`, conformidad estable y omisión de objetos que no caben |
+
+Un `Server` sin `DeviceHooks` responde `IllegalFunction` a las funciones que
+dependen de hooks. Las funciones 0x0B/0x0C usan los contadores de `ServerState`.
 
 ## Cliente
 
-Métodos de alto nivel para 01, 02, 03, 04, 05, 06, 0F, 10, 14, 15, 16, 17,
-07, 08, 0B, 0C, 11, 18 y 2B/0E. `requestRaw` permite cualquier PDU.
+| FC | Método |
+|---|---|
+| 0x01 | `readCoils` |
+| 0x02 | `readDiscreteInputs` |
+| 0x03 | `readHolding` |
+| 0x04 | `readInputRegisters` |
+| 0x05 | `writeCoil` |
+| 0x06 | `writeSingle` |
+| 0x0F | `writeCoils` |
+| 0x10 | `writeHolding` |
+| 0x14 | `readFileRecord`, `readFileRecords` |
+| 0x15 | `writeFileRecord`, `writeFileRecords` |
+| 0x16 | `maskWrite` |
+| 0x17 | `readWriteHolding` |
+| 0x07 | `readExceptionStatus` |
+| 0x08 | `diagnostics` |
+| 0x0B | `readCommEventCounter` |
+| 0x0C | `readCommEventLog` |
+| 0x11 | `reportServerId` |
+| 0x18 | `readFifo` |
+| 0x2B/0x0E | `readDeviceId`, `readDeviceIdAll` (acumula páginas) |
 
-## Límites
+`requestRaw()` permite cualquier PDU personalizada. `readDeviceIdAll` sigue los
+campos *more follows* / *next object* y acumula todas las páginas en el búfer del
+llamador; `readDeviceId` devuelve una sola página.
 
-PDU ≤ 253; RTU ≤ 256; TCP ≤ 260; ASCII ≤ 513 caracteres. En ATmega328P se
-compilan fuera FC14/15 y el banco por defecto es de 32 registros.
+## Excepciones y límites
+
+- **01 IllegalFunction**: función desconocida o función opcional no soportada.
+- **02 IllegalAddress**: registro, archivo, objeto o FIFO inexistente; archivo 0
+  o registro > 0x270F.
+- **03 IllegalValue**: cantidad, byte count, longitud de PDU o estructura de
+  registro inválidos; escritura en bloque de sólo lectura o banco bloqueado.
+- **04 ServerFailure**: fallo interno o callback; objeto de identificación que no
+  cabe en una PDU.
+- **06 ServerBusy**: validador de escritura que rechaza por equipo ocupado.
+- PDU ≤ 253 bytes; RTU ≤ 256; TCP ≤ 260; MBAP longitud 2..254.
+- FC01/02 ≤ 2000 bits; FC03/04 ≤ 125 palabras; FC0F ≤ 1968 bits;
+  FC10 ≤ 123 palabras; FC17 lectura ≤ 125 / escritura ≤ 121; FC14 lectura ≤ 124
+  palabras; FC15 escritura ≤ 122 palabras y datos ≤ 251 bytes; FIFO ≤ 31;
+  respuesta de device ID ≤ 253. FC14/15 se compilan fuera en ATmega328P.
+- FC2B/0E devuelve el mismo byte de conformidad para todos los read codes
+  (APP §6.21). Un objeto de más de 244 caracteres se omite; si no cabe ninguno,
+  la respuesta es excepción 04, sin bloquear los objetos siguientes.
 
 ## Transportes
 
-- RTU: CRC-16, t3.5.
-- ASCII: `:` + hexadecimal + LRC + CRLF.
-- TCP: MBAP.
-- TLS: cliente ESP32/ESP8266 y servidor ESP8266 BearSSL; servidor ESP32
-  pendiente.
+- RTU y ASCII son líneas serie; 0x0B/0x0C tienen sentido ahí.
+- ASCII empieza por `:` y termina con CR + delimitador final (LF por defecto);
+  máximo 513 caracteres, sin transaction ids. FC08/03 cambia el delimitador
+  final y se rechaza con 01 fuera de ASCII.
+- TCP usa MBAP; el unit id se conserva para las pasarelas.
+- TLS es la misma capa de PDU sobre un `Port` TLS; es experimental y no debe
+  anunciarse como MODBUS/TCP Security.
+- En serie, una escritura broadcast (unidad 0) se envía una vez, no se responde
+  y bloquea nuevas peticiones 100 ms; las lecturas broadcast se rechazan.
+- Las excepciones del cliente se informan como `Result::ExceptionReceived`; el
+  código de cable está en `Client::lastException()`.
+
+## Hooks
+
+```cpp
+class DeviceHooks {
+  virtual Result readFile(uint16_t file, uint16_t record, uint16_t words, uint16_t* out);
+  virtual Result writeFile(uint16_t file, uint16_t record, uint16_t words, const uint16_t* in);
+  virtual Result readFifo(uint16_t address, uint16_t* out, uint16_t& count);
+  virtual uint8_t exceptionStatus();
+  virtual Result diagnostics(uint16_t subfunction, uint16_t data, uint16_t& out);
+  virtual Result serverId(uint8_t* out, uint16_t capacity, uint16_t& length);
+  virtual uint8_t runIndicator();
+  virtual Result additionalData(uint8_t* out, uint16_t capacity, uint16_t& length);
+  virtual const char* deviceId(uint8_t objectId);
+  virtual uint8_t deviceIdConformity();
+};
+```
+
+Los hooks mantienen archivos, FIFOs, contadores e identidad fuera del núcleo,
+mientras el analizador de function codes sigue completo y auditable en un solo
+archivo (`src/modbus/core/Pdu.cpp`).

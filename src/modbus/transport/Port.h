@@ -2,6 +2,19 @@
 #include <stdint.h>
 #include "../core/Frame.h"
 namespace modbus {
+/**
+ * Origin of one request, as much as the transport can prove.  For a TCP/TLS
+ * server, address/port/connection identify the socket; for a TLS session the
+ * application may set role after validating the peer certificate.  Serial
+ * ports leave the structure zeroed and return false from peerInfo().
+ */
+struct PeerInfo {
+    char address[16] = {0};  // dotted IPv4, empty when unknown
+    uint16_t port = 0;
+    uint8_t connection = 0;  // transport slot, stable for the life of a session
+    bool secure = false;
+    uint8_t role = 0;        // application-defined; 0 = unspecified
+};
 struct PortStats {
     uint32_t rxFrames = 0;
     uint32_t txFrames = 0;
@@ -18,13 +31,36 @@ class Port {
     virtual ~Port() = default;
     virtual bool begin() = 0;
     virtual void task() = 0;
-    virtual bool receive(Frame& frame) = 0;
+    /**
+     * Return the next received frame, or nullptr.  The pointer stays valid
+     * until the next call to task()/receive(); services process it in place,
+     * which avoids a 264-byte copy on AVR.
+     */
+    virtual Frame* receive() = 0;
     virtual bool send(const Frame& frame) = 0;
     virtual bool usesTransactionIds() const { return false; }
     virtual bool connected() { return true; }
     virtual bool isSerialLine() const { return false; }
     virtual bool isAsciiLine() const { return false; }
     virtual void setAsciiDelimiter(uint8_t) {}
+    /**
+     * Configure the underlying UART (baud rate and frame format).  Returns
+     * false when the port does not own a HardwareSerial, in which case the
+     * sketch must call Serial.begin() itself.
+     */
+    virtual bool configureSerial(uint32_t, uint8_t) { return false; }
+    /**
+     * Fill PeerInfo for an opaque Frame::peer token.  Return false when the
+     * transport cannot identify the origin (serial line, fake ports).
+     */
+    virtual bool peerInfo(uint32_t peer, PeerInfo& info) {
+        (void)peer;
+        (void)info;
+        return false;
+    }
+    /** Drop bytes already buffered but not yet parsed; used before a new
+     *  serial request so a late answer cannot satisfy the next one. */
+    virtual void discardInput() {}
     virtual const PortStats& stats() const {
         static const PortStats empty;
         return empty;

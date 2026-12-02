@@ -23,6 +23,17 @@ class Client {
     typedef void (*Callback)(void* context, Result result, const Frame& response);
     Client(Port& port, Clock clock, uint32_t timeoutMs = 1000);
     bool begin() { return port_.begin(); }
+    /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
+    bool begin(uint32_t baud, uint8_t config) {
+        return port_.configureSerial(baud, config) && port_.begin();
+    }
+    /** Default timeout for subsequent requests. */
+    void setTimeout(uint32_t timeoutMs) { timeoutMs_ = timeoutMs; }
+    /**
+     * Timeout for the next request only (0 restores the default).  Useful for
+     * a slow device behind a gateway without keeping a per-unit table.
+     */
+    void setNextTimeout(uint32_t timeoutMs) { nextTimeoutMs_ = timeoutMs; }
     uint16_t requestRaw(const Frame& request, Callback callback, void* context);
     bool readHolding(uint8_t unit, uint16_t address, uint16_t count, uint16_t* values,
                      Callback callback = nullptr, void* context = nullptr);
@@ -88,6 +99,7 @@ class Client {
         uint8_t unit = 0;
         uint32_t peer = 0;
         uint32_t started = 0;
+        uint32_t timeoutMs = 0;
         Callback callback = nullptr;
         void* context = nullptr;
         Op op = Op::Raw;
@@ -118,9 +130,9 @@ class Client {
     Port& port_;
     Clock clock_;
     uint32_t timeoutMs_;
+    uint32_t nextTimeoutMs_ = 0;
     uint16_t nextTransactionId_ = 1;
     Frame request_;
-    Frame response_;
     Pending pending_[MODBUS_MAX_PENDING];
     ClientStats stats_;
     Result lastError_ = Result::Ok;

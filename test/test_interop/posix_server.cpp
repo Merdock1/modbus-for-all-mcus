@@ -31,17 +31,18 @@ class PosixTcpPort : public modbus::Port {
         if (client_ >= 0) return;
         client_ = accept(listen_, nullptr, nullptr);
     }
-    bool receive(modbus::Frame& frame) override {
-        if (client_ < 0) return false;
+    modbus::Frame* receive() override {
+        if (client_ < 0) return nullptr;
         uint8_t header[7];
-        if (!readFully(header, 7)) return false;
+        if (!readFully(header, 7)) return nullptr;
         const uint16_t length = static_cast<uint16_t>((header[4] << 8) | header[5]);
-        if (length < 2 || length > 254) return false;
-        frame.unit = header[6];
-        frame.transactionId = static_cast<uint16_t>((header[0] << 8) | header[1]);
-        frame.peer = 1;
-        frame.size = static_cast<uint16_t>(length - 1);
-        return readFully(frame.pdu, frame.size);
+        if (length < 2 || length > 254) return nullptr;
+        scratch_.unit = header[6];
+        scratch_.transactionId = static_cast<uint16_t>((header[0] << 8) | header[1]);
+        scratch_.peer = 1;
+        scratch_.size = static_cast<uint16_t>(length - 1);
+        if (!readFully(scratch_.pdu, scratch_.size)) return nullptr;
+        return &scratch_;
     }
     bool send(const modbus::Frame& frame) override {
         if (client_ < 0) return false;
@@ -78,6 +79,7 @@ class PosixTcpPort : public modbus::Port {
     uint16_t port_;
     int listen_ = -1;
     int client_ = -1;
+    modbus::Frame scratch_;
 };
 
 int main(int argc, char** argv) {

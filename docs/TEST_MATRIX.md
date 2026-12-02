@@ -13,16 +13,22 @@ local transport first, then gateways, then TLS.
 | 6a | **ASCII** | client/server bytes, LRC, bad LRC ignored, delimiter change | done |
 | 6 | **TCP bytes** | MBAP, split header, partial-PDU timeout; split PDU and disconnect pending | partial |
 | 7 | **TLS -> TLS** | TLS port MBAP/transaction host test; real handshake pending | partial |
-| 8 | **RTU -> TLS** | Gateway RTU server to TLS client | blocked by TlsPort |
-| 9 | **TLS -> RTU** | Gateway TLS server to RTU client | blocked by TlsPort |
-| 10 | **TCP -> TLS** | Gateway TCP server to TLS client | blocked by TlsPort |
-| 11 | **TLS -> TCP** | Gateway TLS server to TCP client | blocked by TlsPort |
+| 8 | **RTU -> TLS** | Gateway RTU server to TLS client | port exists; gateway test pending |
+| 9 | **TLS -> RTU** | Gateway TLS server to RTU client | ESP8266 only; test pending |
+| 10 | **TCP -> TLS** | Gateway TCP server to TLS client | port exists; test pending |
+| 11 | **TLS -> TCP** | Gateway TLS server to TCP client | ESP8266 only; test pending |
 | 12 | **Mixed concurrent** | Two gateways (RTU<->TCP and RTU<->TLS) and an aggregator sharing a bank | pending |
 | 13 | **External TCP** | POSIX server + independent Python client (raw; pymodbus verified locally) | done |
 
 CONF §9 checks (Unit ID 255, first/last address, max block, overflow),
 FC03/FC10/FC17 boundaries and a 5k-frame PDU fuzz test are in `test/test_core`.
 RTU framing has a 5k random-stream fuzz test in `test/test_rtu`.
+
+Application-security tests in `test/test_core`: read-only blocks and global
+lock (FC05/06/0F/10), validator mapping to 03/06, atomic multi-register
+rejection, `PeerInfo` authorization, blocked `begin()`, FC11 field order and
+capacity, stable FC2B conformity with an oversized object, FC14/15 file/record
+validation, callback suppression on send failure and per-request timeout.
 
 Rows 1-4 are host tests in `test/test_core/test_core.cpp`; rows 1-2 also have
 byte-level tests in `test/test_rtu` and `test/test_tcp`. Rows 7-11 need the

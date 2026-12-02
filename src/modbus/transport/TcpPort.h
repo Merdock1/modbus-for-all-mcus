@@ -9,13 +9,56 @@
 #include "../core/Frame.h"
 #include "Port.h"
 namespace modbus {
-template <class SERVER, class CLIENT>
+inline void formatPeerAddress(IPAddress ip, char* out) {
+    const uint32_t raw = static_cast<uint32_t>(ip);
+    uint8_t pos = 0;
+    for (uint8_t i = 0; i < 4; ++i) {
+        if (i) out[pos++] = '.';
+        const uint8_t value = static_cast<uint8_t>((raw >> (24 - 8 * i)) & 0xFFU);
+        if (value >= 100) out[pos++] = static_cast<char>('0' + value / 100);
+        if (value >= 10) out[pos++] = static_cast<char>('0' + (value / 10) % 10);
+        out[pos++] = static_cast<char>('0' + value % 10);
+    }
+    out[pos] = 0;
+}
+template <class CLIENT>
+inline auto peerPortOf(const CLIENT& client, int) -> decltype(client.remotePort()) {
+    return client.remotePort();
+}
+template <class CLIENT>
+inline uint16_t peerPortOf(const CLIENT&, long) {
+    return 0;
+}
+template <class CLIENT>
+inline auto peerIpOf(const CLIENT& client, IPAddress& out, int)
+    -> decltype(client.remoteIP(), bool()) {
+    out = client.remoteIP();
+    return true;
+}
+template <class CLIENT>
+inline bool peerIpOf(const CLIENT&, IPAddress&, long) {
+    return false;
+}
+template <class SERVER, class CLIENT, bool SECURE = false>
 class TcpServerPort : public Port {
   public:
     explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000,
                            uint32_t idleTimeoutMs = 0)
         : server_(port), frameTimeoutMs_(frameTimeoutMs), idleTimeoutMs_(idleTimeoutMs) {}
     SERVER& server() { return server_; }
+    typedef void (*AcceptCallback)(void* context, uint8_t slot, CLIENT& client);
+    /** Called after a connection occupies a slot, before any frame is served. */
+    void onAccept(AcceptCallback callback, void* context = nullptr) {
+        acceptCallback_ = callback;
+        acceptContext_ = context;
+    }
+    /** Set the application role used by PeerInfo for one connection slot. */
+    void setPeerRole(uint8_t slot, uint8_t role) {
+        if (slot < kMaxTcpClients) roles_[slot] = role;
+    }
+    CLIENT* clientAt(uint8_t slot) {
+        return (slot < kMaxTcpClients && used_[slot]) ? &clients_[slot] : nullptr;
+    }
     ~TcpServerPort() override = default;
     bool begin() override {
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
@@ -27,6 +70,7 @@ class TcpServerPort : public Port {
             state_[i] = 0;
             need_[i] = 0;
             generation_[i] = 0;
+            roles_[i] = 0;
         }
         hasPending_ = false;
         stats_ = PortStats();
@@ -42,7 +86,8 @@ class TcpServerPort : public Port {
                 drop(i, false);
                 continue;
             }
-            if (idleTimeoutMs_ && static_cast<uint32_t>(millis() - lastActivity_[i]) > idleTimeoutMs_) {
+            if (idleTimeoutMs_ &&
+                static_cast<int32_t>(millis() - lastActivity_[i]) > static_cast<int32_t>(idleTimeoutMs_)) {
                 ++stats_.timeouts;
                 drop(i, false);
                 continue;
@@ -86,11 +131,10 @@ class TcpServerPort : public Port {
             }
         }
     }
-    bool receive(Frame& frame) override {
-        if (!hasPending_) return false;
-        frame = pending_;
+    Frame* receive() override {
+        if (!hasPending_) return nullptr;
         hasPending_ = false;
-        return true;
+        return &pending_;
     }
     bool send(const Frame& frame) override {
         if (frame.size < 1 || frame.size > kMaxPdu) return false;
@@ -111,6 +155,18 @@ class TcpServerPort : public Port {
     }
     bool usesTransactionIds() const override { return true; }
     bool connected() override { return true; }
+    bool peerInfo(uint32_t peer, PeerInfo& info) override {
+        if (peer == 0) return false;
+        const uint8_t slot = static_cast<uint8_t>(peer & 0xFFU);
+        const uint16_t generation = static_cast<uint16_t>(peer >> 8);
+        if (slot >= kMaxTcpClients || !used_[slot] || generation_[slot] != generation) return false;
+        info.connection = slot;
+        info.secure = SECURE;
+        info.role = roles_[slot];
+        info.port = peerPortOf(clients_[slot], 0);
+        formatPeerAddress(clients_[slot].remoteIP(), info.address);
+        return info.address[0] != 0;
+    }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
   private:
@@ -125,10 +181,11 @@ class TcpServerPort : public Port {
             if (slot < 0) {
                 // close the oldest idle connection and reuse its slot
                 uint8_t oldest = 0;
-                uint32_t oldestActivity = lastActivity_[0];
+                int32_t oldestAge = static_cast<int32_t>(millis() - lastActivity_[0]);
                 for (uint8_t i = 1; i < kMaxTcpClients; ++i) {
-                    if (lastActivity_[i] < oldestActivity) {
-                        oldestActivity = lastActivity_[i];
+                    const int32_t age = static_cast<int32_t>(millis() - lastActivity_[i]);
+                    if (age > oldestAge) {
+                        oldestAge = age;
                         oldest = i;
                     }
                 }
@@ -141,7 +198,9 @@ class TcpServerPort : public Port {
             need_[slot] = 0;
             ++generation_[slot];
             if (generation_[slot] == 0) generation_[slot] = 1;
+            roles_[slot] = 0;
             lastActivity_[slot] = millis();
+            if (acceptCallback_) acceptCallback_(acceptContext_, slot, clients_[slot]);
         }
     }
     CLIENT* find(uint32_t peer) {
@@ -175,6 +234,9 @@ class TcpServerPort : public Port {
     uint16_t need_[kMaxTcpClients] = {};
     uint32_t lastActivity_[kMaxTcpClients] = {};
     uint16_t generation_[kMaxTcpClients] = {};
+    uint8_t roles_[kMaxTcpClients] = {};
+    AcceptCallback acceptCallback_ = nullptr;
+    void* acceptContext_ = nullptr;
     uint32_t frameTimeoutMs_;
     uint32_t idleTimeoutMs_;
     Frame pending_;
@@ -189,6 +251,8 @@ class TcpClientPort : public Port {
     bool connect(IPAddress ip, uint16_t port) {
         if (!client_.connect(ip, port)) return false;
         peer_ = static_cast<uint32_t>(ip);
+        peerIp_ = ip;
+        peerPort_ = port;
         state_ = 0;
         need_ = 0;
         hasPending_ = false;
@@ -241,11 +305,10 @@ class TcpClientPort : public Port {
             hasPending_ = true;
         }
     }
-    bool receive(Frame& frame) override {
-        if (!hasPending_) return false;
-        frame = pending_;
+    Frame* receive() override {
+        if (!hasPending_) return nullptr;
         hasPending_ = false;
-        return true;
+        return &pending_;
     }
     bool send(const Frame& frame) override {
         if (!client_.connected() || frame.size < 1 || frame.size > kMaxPdu) return false;
@@ -263,11 +326,22 @@ class TcpClientPort : public Port {
         return ok;
     }
     bool usesTransactionIds() const override { return true; }
+    bool peerInfo(uint32_t, PeerInfo& info) override {
+        if (!client_.connected()) return false;
+        info.connection = 0;
+        info.secure = false;
+        info.role = 0;
+        info.port = peerPort_;
+        formatPeerAddress(peerIp_, info.address);
+        return info.address[0] != 0;
+    }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
   private:
     CLIENT client_;
     uint32_t peer_ = 0;
+    IPAddress peerIp_;
+    uint16_t peerPort_ = 0;
     uint8_t header_[7] = {};
     uint8_t state_ = 0;
     uint16_t need_ = 0;

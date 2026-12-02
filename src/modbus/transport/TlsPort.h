@@ -24,6 +24,8 @@ class TlsClientPort : public Port {
     explicit TlsClientPort(uint32_t frameTimeoutMs = 1000) : frameTimeoutMs_(frameTimeoutMs) {}
     bool begin() override { return true; }
     CLIENT& client() { return client_; }
+    /** Application-defined role (for example parsed from the certificate). */
+    void setRole(uint8_t role) { role_ = role; }
     bool connect(const char* host, uint16_t port = 802) {
         if (!client_.connect(host, port)) return false;
         peer_ = 1;
@@ -80,11 +82,10 @@ class TlsClientPort : public Port {
             hasPending_ = true;
         }
     }
-    bool receive(Frame& frame) override {
-        if (!hasPending_) return false;
-        frame = pending_;
+    Frame* receive() override {
+        if (!hasPending_) return nullptr;
         hasPending_ = false;
-        return true;
+        return &pending_;
     }
     bool send(const Frame& frame) override {
         if (!client_.connected() || frame.size < 1 || frame.size > kMaxPdu) return false;
@@ -102,6 +103,17 @@ class TlsClientPort : public Port {
         return ok;
     }
     bool usesTransactionIds() const override { return true; }
+    bool peerInfo(uint32_t, PeerInfo& info) override {
+        if (!client_.connected()) return false;
+        info.connection = 0;
+        info.secure = true;
+        info.role = role_;
+        info.port = 802;
+        IPAddress ip;
+        if (!peerIpOf(client_, ip, 0)) return false;
+        formatPeerAddress(ip, info.address);
+        return info.address[0] != 0;
+    }
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
   private:
@@ -114,6 +126,7 @@ class TlsClientPort : public Port {
     }
     CLIENT client_;
     uint32_t peer_ = 1;
+    uint8_t role_ = 0;
     uint8_t header_[7] = {};
     uint8_t state_ = 0;
     uint16_t need_ = 0;
@@ -127,6 +140,6 @@ class TlsClientPort : public Port {
 using TlsClient = TlsClientPort<WiFiClientSecure>;
 #elif defined(ESP8266)
 using TlsClient = TlsClientPort<BearSSL::WiFiClientSecure>;
-using TlsServer = TcpServerPort<BearSSL::WiFiServerSecure, BearSSL::WiFiClientSecure>;
+using TlsServer = TcpServerPort<BearSSL::WiFiServerSecure, BearSSL::WiFiClientSecure, true>;
 #endif
 }

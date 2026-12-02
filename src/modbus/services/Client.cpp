@@ -6,6 +6,9 @@ namespace {
 bool isBroadcastWrite(uint8_t fc) {
     return fc == 0x05 || fc == 0x06 || fc == 0x0F || fc == 0x10 || fc == 0x16;
 }
+bool fileRecordOk(uint16_t file, uint16_t record) {
+    return file >= 1 && record <= 0x270F;
+}
 }
 Client::Client(Port& port, Clock clock, uint32_t timeoutMs)
     : port_(port), clock_(clock), timeoutMs_(timeoutMs) {}
@@ -51,9 +54,10 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         lastError_ = Result::Ok;
         turnaroundUntil_ = now + 100;
         if (callback) {
-            response_.unit = request.unit;
-            response_.size = 0;
-            callback(context, Result::Ok, response_);
+            Frame& response = request_;  // no response frame exists for broadcast
+            response.unit = request.unit;
+            response.size = 0;
+            callback(context, Result::Ok, response);
         }
         return 1;
     }
@@ -86,6 +90,8 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
     slot->unit = request.unit;
     slot->peer = request.peer;
     slot->started = clock_ ? static_cast<uint32_t>(clock_()) : 0;
+    slot->timeoutMs = nextTimeoutMs_ ? nextTimeoutMs_ : timeoutMs_;
+    nextTimeoutMs_ = 0;
     slot->callback = callback;
     slot->context = context;
     slot->op = op;
@@ -101,16 +107,15 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
     slot->records = records;
     slot->recordCount = recordCount;
     slot->count = count;
+    // A serial line can still hold a late answer for an earlier request.  Drop
+    // it before sending so it cannot be matched to this request (N1).
+    if (port_.isSerialLine()) port_.discardInput();
     if (!port_.send(request)) {
         slot->used = false;
         ++stats_.transportErrors;
         lastError_ = port_.connected() ? Result::Busy : Result::ConnectionLost;
-        if (callback) {
-            response_.unit = request.unit;
-            response_.transactionId = request.transactionId;
-            response_.size = 0;
-            callback(context, lastError_, response_);
-        }
+        // Return the failure once, through the return value/lastError().  A
+        // callback here would run before the caller even receives this return.
         return 0;
     }
     ++stats_.requests;
@@ -249,7 +254,8 @@ bool Client::readWriteHolding(uint8_t unit, uint16_t readAddress, uint16_t readC
 }
 bool Client::readFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
                             uint16_t* values, Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxFileRecordReadWords) return false;
+    if (!values || !fileRecordOk(file, record) || count < 1 ||
+        count > kMaxFileRecordReadWords) return false;
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = 9;
@@ -263,7 +269,8 @@ bool Client::readFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16
 }
 bool Client::writeFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
                              const uint16_t* values, Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxFileRecordWriteWords) return false;
+    if (!values || !fileRecordOk(file, record) || count < 1 ||
+        count > kMaxFileRecordWriteWords) return false;
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = static_cast<uint16_t>(9 + count * 2);
@@ -362,7 +369,8 @@ bool Client::readFileRecords(uint8_t unit, const FileRecord* records, uint8_t re
     uint16_t words = 0;
     for (uint8_t i = 0; i < recordCount; ++i) {
         const FileRecord& rec = records[i];
-        if (rec.count < 1 || rec.count > kMaxFileRecordReadWords || words + rec.count > totalWords) return false;
+        if (!fileRecordOk(rec.file, rec.record) || rec.count < 1 ||
+            rec.count > kMaxFileRecordReadWords || words + rec.count > totalWords) return false;
         request_.pdu[offset++] = 0x06;
         writeU16(request_.pdu + offset, rec.file); offset += 2;
         writeU16(request_.pdu + offset, rec.record); offset += 2;
@@ -380,7 +388,8 @@ bool Client::writeFileRecords(uint8_t unit, const FileRecord* records, uint8_t r
     uint16_t words = 0;
     for (uint8_t i = 0; i < recordCount; ++i) {
         const FileRecord& rec = records[i];
-        if (rec.count < 1 || rec.count > kMaxFileRecordWriteWords || words + rec.count > totalWords) return false;
+        if (!fileRecordOk(rec.file, rec.record) || rec.count < 1 ||
+            rec.count > kMaxFileRecordWriteWords || words + rec.count > totalWords) return false;
         requestSize += 7U + 2U * rec.count;
         words = static_cast<uint16_t>(words + rec.count);
     }
@@ -474,92 +483,94 @@ void Client::complete(Pending& pending, Result result, const Frame& response) {
 void Client::task() {
     port_.task();
     if (!port_.connected()) {
+        Frame& response = request_;  // synthetic empty response
         for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
             if (!pending_[i].used) continue;
             ++stats_.transportErrors;
             lastError_ = Result::ConnectionLost;
-            response_.unit = pending_[i].unit;
-            response_.transactionId = pending_[i].transactionId;
-            response_.size = 0;
-            complete(pending_[i], Result::ConnectionLost, response_);
+            response.unit = pending_[i].unit;
+            response.transactionId = pending_[i].transactionId;
+            response.size = 0;
+            complete(pending_[i], Result::ConnectionLost, response);
         }
         return;
     }
-    while (port_.receive(response_)) {
-        Pending* pending = match(response_);
+    while (Frame* responsePtr = port_.receive()) {
+        Frame& response = *responsePtr;
+        Pending* pending = match(response);
         if (!pending) continue;
         Result result = Result::Ok;
         lastException_ = 0;
-        if (response_.size == 0) {
+        if (response.size == 0) {
             result = Result::BadFrame;
-        } else if (response_.pdu[0] & 0x80) {
-            if (response_.size < 2 || response_.pdu[0] != static_cast<uint8_t>(pending->function | 0x80U)) {
+        } else if (response.pdu[0] & 0x80) {
+            if (response.size < 2 || response.pdu[0] != static_cast<uint8_t>(pending->function | 0x80U)) {
                 result = Result::BadFrame;
             } else {
-                lastException_ = response_.pdu[1];
+                lastException_ = response.pdu[1];
                 result = Result::ExceptionReceived;
                 ++stats_.exceptions;
             }
-        } else if (response_.pdu[0] != pending->function) {
+        } else if (response.pdu[0] != pending->function) {
             result = Result::BadFrame;
         } else if (pending->op == Op::ReadHolding || pending->op == Op::ReadInputRegs) {
             const uint8_t expectedFc = (pending->op == Op::ReadHolding) ? 0x03 : 0x04;
-            if (response_.size != static_cast<uint16_t>(2 + pending->count * 2) ||
-                response_.pdu[0] != expectedFc || response_.pdu[1] != pending->count * 2) {
+            if (response.size != static_cast<uint16_t>(2 + pending->count * 2) ||
+                response.pdu[0] != expectedFc || response.pdu[1] != pending->count * 2) {
                 result = Result::BadFrame;
             } else {
                 for (uint16_t i = 0; i < pending->count; ++i) {
-                    pending->words[i] = readU16(response_.pdu + 2 + i * 2);
+                    pending->words[i] = readU16(response.pdu + 2 + i * 2);
                 }
             }
         } else if (pending->op == Op::ReadCoils || pending->op == Op::ReadDiscrete) {
             const uint8_t expectedFc = (pending->op == Op::ReadCoils) ? 0x01 : 0x02;
             const uint16_t bytes = static_cast<uint16_t>((pending->count + 7) / 8);
-            if (response_.size != static_cast<uint16_t>(2 + bytes) || response_.pdu[0] != expectedFc ||
-                response_.pdu[1] != bytes) {
+            if (response.size != static_cast<uint16_t>(2 + bytes) || response.pdu[0] != expectedFc ||
+                response.pdu[1] != bytes) {
                 result = Result::BadFrame;
             } else {
                 for (uint16_t i = 0; i < pending->count; ++i) {
-                    pending->bits[i] = (response_.pdu[2 + (i >> 3)] & (1U << (i & 7U))) != 0;
+                    pending->bits[i] = (response.pdu[2 + (i >> 3)] & (1U << (i & 7U))) != 0;
                 }
             }
         } else if (pending->op == Op::WriteSingle) {
-            if (response_.size != 5 || memcmp(response_.pdu + 1, pending->echo + 1, 4) != 0) {
+            if (response.size != 5 || memcmp(response.pdu + 1, pending->echo + 1, 4) != 0) {
                 result = Result::BadFrame;
             }
         } else if (pending->op == Op::WriteCoil || pending->op == Op::WriteCoils ||
                    pending->op == Op::WriteRegs) {
-            if (response_.size != 5 || memcmp(response_.pdu + 1, pending->echo + 1, 4) != 0) {
+            if (response.size != 5 || memcmp(response.pdu + 1, pending->echo + 1, 4) != 0) {
                 result = Result::BadFrame;
             }
         } else if (pending->op == Op::MaskWrite) {
-            if (response_.size != 7 || memcmp(response_.pdu + 1, pending->echo + 1, 6) != 0) {
+            if (response.size != 7 || memcmp(response.pdu + 1, pending->echo + 1, 6) != 0) {
                 result = Result::BadFrame;
             }
         } else if (pending->op == Op::ReadWrite) {
-            if (response_.size != static_cast<uint16_t>(2 + pending->count * 2) ||
-                response_.pdu[0] != 0x17 || response_.pdu[1] != pending->count * 2) {
+            if (response.size != static_cast<uint16_t>(2 + pending->count * 2) ||
+                response.pdu[0] != 0x17 || response.pdu[1] != pending->count * 2) {
                 result = Result::BadFrame;
             } else {
                 for (uint16_t i = 0; i < pending->count; ++i) {
-                    pending->words[i] = readU16(response_.pdu + 2 + i * 2);
+                    pending->words[i] = readU16(response.pdu + 2 + i * 2);
                 }
             }
         } else if (pending->op == Op::ReadFile) {
             const uint16_t expected = static_cast<uint16_t>(4 + pending->count * 2);
-            if (response_.size != expected || response_.pdu[0] != 0x14 ||
-                response_.pdu[2] != static_cast<uint8_t>(pending->count * 2 + 1) ||
-                response_.pdu[3] != 0x06) {
+            if (response.size != expected || response.pdu[0] != 0x14 ||
+                response.pdu[2] != static_cast<uint8_t>(pending->count * 2 + 1) ||
+                response.pdu[3] != 0x06) {
                 result = Result::BadFrame;
             } else {
                 for (uint16_t i = 0; i < pending->count; ++i) {
-                    pending->words[i] = readU16(response_.pdu + 4 + i * 2);
+                    pending->words[i] = readU16(response.pdu + 4 + i * 2);
                 }
             }
         } else if (pending->op == Op::WriteFile) {
-            if (response_.pdu[0] != 0x15) result = Result::BadFrame;
+            if (response.pdu[0] != 0x15) result = Result::BadFrame;
         } else if (pending->op == Op::ReadFileMulti) {
-            if (response_.size < 4 || response_.pdu[0] != 0x14 || !pending->records || !pending->words) {
+            if (response.size < 4 || response.pdu[0] != 0x14 || !pending->records || !pending->words) {
                 result = Result::BadFrame;
             } else {
                 uint16_t offset = 2;
@@ -567,109 +578,109 @@ void Client::task() {
                 for (uint8_t r = 0; r < pending->recordCount; ++r) {
                     const uint16_t words = pending->records[r].count;
                     const uint16_t expectedLength = static_cast<uint16_t>(2 * words + 1);
-                    if (offset + 2 + 2 * words > response_.size ||
-                        response_.pdu[offset] != expectedLength || response_.pdu[offset + 1] != 0x06) {
+                    if (offset + 2 + 2 * words > response.size ||
+                        response.pdu[offset] != expectedLength || response.pdu[offset + 1] != 0x06) {
                         result = Result::BadFrame;
                         break;
                     }
                     offset = static_cast<uint16_t>(offset + 2);
                     for (uint16_t i = 0; i < words; ++i) {
-                        pending->words[valueIndex++] = readU16(response_.pdu + offset);
+                        pending->words[valueIndex++] = readU16(response.pdu + offset);
                         offset = static_cast<uint16_t>(offset + 2);
                     }
                 }
-                if (result == Result::Ok && offset != response_.size) result = Result::BadFrame;
+                if (result == Result::Ok && offset != response.size) result = Result::BadFrame;
             }
         } else if (pending->op == Op::WriteFileMulti) {
-            if (response_.pdu[0] != 0x15 || !pending->records) result = Result::BadFrame;
+            if (response.pdu[0] != 0x15 || !pending->records) result = Result::BadFrame;
         } else if (pending->op == Op::ReadExceptionStatus) {
-            if (response_.size != 2 || !pending->bytes) result = Result::BadFrame;
-            else pending->bytes[0] = response_.pdu[1];
+            if (response.size != 2 || !pending->bytes) result = Result::BadFrame;
+            else pending->bytes[0] = response.pdu[1];
         } else if (pending->op == Op::Diagnostics) {
-            if (response_.size != 5 || !pending->aux) result = Result::BadFrame;
-            else *pending->aux = readU16(response_.pdu + 3);
+            if (response.size != 5 || !pending->aux) result = Result::BadFrame;
+            else *pending->aux = readU16(response.pdu + 3);
         } else if (pending->op == Op::CommEventCounter) {
-            if (response_.size != 5 || !pending->aux || !pending->countOut) result = Result::BadFrame;
+            if (response.size != 5 || !pending->aux || !pending->countOut) result = Result::BadFrame;
             else {
-                *pending->aux = readU16(response_.pdu + 3);
-                *pending->countOut = readU16(response_.pdu + 1);
+                *pending->aux = readU16(response.pdu + 3);
+                *pending->countOut = readU16(response.pdu + 1);
             }
         } else if (pending->op == Op::CommEventLog) {
-            if (response_.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
+            if (response.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
             else {
-                const uint16_t length = response_.pdu[1];
-                if (static_cast<uint32_t>(length) + 2U > response_.size ||
+                const uint16_t length = response.pdu[1];
+                if (static_cast<uint32_t>(length) + 2U > response.size ||
                     length > pending->bytesCapacity) {
                     result = Result::BadFrame;
                 } else {
-                    memcpy(pending->bytes, response_.pdu + 2, length);
+                    memcpy(pending->bytes, response.pdu + 2, length);
                     *pending->countOut = length;
                 }
             }
         } else if (pending->op == Op::ReportServerId) {
-            if (response_.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
+            if (response.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
             else {
-                const uint16_t length = response_.pdu[1];
-                if (static_cast<uint32_t>(length) + 2U > response_.size ||
+                const uint16_t length = response.pdu[1];
+                if (static_cast<uint32_t>(length) + 2U > response.size ||
                     length > pending->bytesCapacity) {
                     result = Result::BadFrame;
                 } else {
-                    memcpy(pending->bytes, response_.pdu + 2, length);
+                    memcpy(pending->bytes, response.pdu + 2, length);
                     *pending->countOut = length;
                 }
             }
         } else if (pending->op == Op::ReadFifo) {
-            if (response_.size < 5 || !pending->words || !pending->countOut) result = Result::BadFrame;
+            if (response.size < 5 || !pending->words || !pending->countOut) result = Result::BadFrame;
             else {
-                const uint16_t count = readU16(response_.pdu + 3);
+                const uint16_t count = readU16(response.pdu + 3);
                 if (count > 31 || count > pending->count ||
-                    static_cast<uint32_t>(5) + 2U * count > response_.size) {
+                    static_cast<uint32_t>(5) + 2U * count > response.size) {
                     result = Result::BadFrame;
                 } else {
-                    for (uint16_t i = 0; i < count; ++i) pending->words[i] = readU16(response_.pdu + 5 + i * 2);
+                    for (uint16_t i = 0; i < count; ++i) pending->words[i] = readU16(response.pdu + 5 + i * 2);
                     *pending->countOut = count;
                 }
             }
         } else if (pending->op == Op::ReadDeviceId) {
-            if (response_.size < 7 || !pending->bytes || !pending->countOut ||
-                response_.pdu[1] != 0x0E) {
+            if (response.size < 7 || !pending->bytes || !pending->countOut ||
+                response.pdu[1] != 0x0E) {
                 result = Result::BadFrame;
             } else {
-                const uint16_t length = static_cast<uint16_t>(response_.size - 7);
+                const uint16_t length = static_cast<uint16_t>(response.size - 7);
                 if (length > pending->bytesCapacity) result = Result::BadFrame;
                 else {
-                    memcpy(pending->bytes, response_.pdu + 7, length);
+                    memcpy(pending->bytes, response.pdu + 7, length);
                     *pending->countOut = length;
                 }
             }
         } else if (pending->op == Op::ReadDeviceIdAll) {
-            if (response_.size < 7 || !pending->bytes || !pending->countOut ||
-                response_.pdu[1] != 0x0E) {
+            if (response.size < 7 || !pending->bytes || !pending->countOut ||
+                response.pdu[1] != 0x0E) {
                 result = Result::BadFrame;
             } else {
-                const uint8_t objects = response_.pdu[6];
+                const uint8_t objects = response.pdu[6];
                 uint16_t offset = 7;
                 bool valid = true;
                 for (uint8_t o = 0; o < objects; ++o) {
-                    if (offset + 2 > response_.size) { valid = false; break; }
-                    const uint8_t length = response_.pdu[offset + 1];
-                    if (offset + 2U + length > response_.size ||
+                    if (offset + 2 > response.size) { valid = false; break; }
+                    const uint8_t length = response.pdu[offset + 1];
+                    if (offset + 2U + length > response.size ||
                         pending->deviceLength + 2U + length > pending->bytesCapacity) {
                         valid = false;
                         break;
                     }
-                    pending->bytes[pending->deviceLength++] = response_.pdu[offset];
+                    pending->bytes[pending->deviceLength++] = response.pdu[offset];
                     pending->bytes[pending->deviceLength++] = length;
                     if (length) {
-                        memcpy(pending->bytes + pending->deviceLength, response_.pdu + offset + 2, length);
+                        memcpy(pending->bytes + pending->deviceLength, response.pdu + offset + 2, length);
                         pending->deviceLength = static_cast<uint16_t>(pending->deviceLength + length);
                     }
                     offset = static_cast<uint16_t>(offset + 2U + length);
                 }
                 if (!valid) {
                     result = Result::BadFrame;
-                } else if (response_.pdu[4] == 0xFF && response_.pdu[5] != 0xFF) {
-                    pending->deviceNext = response_.pdu[5];
+                } else if (response.pdu[4] == 0xFF && response.pdu[5] != 0xFF) {
+                    pending->deviceNext = response.pdu[5];
                     if (!restartDevicePage(*pending)) {
                         result = lastError_;
                     } else {
@@ -686,20 +697,23 @@ void Client::task() {
             ++stats_.responses;
         }
         lastError_ = result;
-        complete(*pending, result, response_);
+        complete(*pending, result, response);
     }
     if (!clock_) return;
     const uint32_t now = static_cast<uint32_t>(clock_());
+    Frame& response = request_;  // synthetic empty response
     for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
         Pending& pending = pending_[i];
         if (!pending.used) continue;
-        if (static_cast<uint32_t>(now - pending.started) <= timeoutMs_) continue;
+        const uint32_t limit = pending.timeoutMs ? pending.timeoutMs : timeoutMs_;
+        if (static_cast<uint32_t>(now - pending.started) <= limit) continue;
         ++stats_.timeouts;
         lastError_ = Result::Timeout;
-        response_.unit = pending.unit;
-        response_.transactionId = pending.transactionId;
-        response_.size = 0;
-        complete(pending, Result::Timeout, response_);
+        response.unit = pending.unit;
+        response.transactionId = pending.transactionId;
+        response.size = 0;
+        complete(pending, Result::Timeout, response);
+        if (port_.isSerialLine()) port_.discardInput();
     }
 }
 }

@@ -1,13 +1,80 @@
-# Plataformas y presupuesto
+# Plataformas y presupuesto de funciones
 
-| Función | Nano/Uno | Mega | STM32/RP2040/SAMD | ESP8266/ESP32 |
+El mismo código compila para todas las placas, pero las funciones opcionales se
+recortan cuando quitarían RAM al sketch. El objetivo es que el protocolo deje
+espacio para la aplicación, sobre todo en AVR de 2 KB.
+
+| Función | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
-| RTU/ASCII | sí | sí | sí | sí |
-| TCP | no | con Ethernet | con Ethernet | sí |
-| TLS | no | no práctico | según pila | cliente; servidor ESP8266 |
-| Holding | 32 | 64 | 128 | 128 |
-| FC14/15, FC08, FC2B | fuera | sí | sí | sí |
+| Servidor/cliente RTU | sí | sí | sí | sí |
+| Servidor/cliente ASCII | sí (663/990 B) | sí | sí | sí |
+| TCP | no (sin pila integrada) | con Ethernet | con pila Ethernet | sí |
+| TLS | **no** (límite físico) | no práctico | según pila | cliente; servidor ESP8266 |
+| Holding registers | bloque del usuario (32) | bloque | bloque | bloque |
+| FC14/15 file records | fuera | sí | sí | sí |
+| FC08 diagnóstico | fuera | sí | sí | sí |
+| FC2B device ID | fuera | sí | sí | sí |
+| Copias de trama | servidor: cero (trama del puerto); cliente: una petición | igual | igual | igual |
+| Memoria dinámica en datos | ninguna | ninguna | ninguna | ninguna |
 
-En 328P se reservan 1144 B para RTU servidor y 1470 B para cliente; ASCII
-908/1234 B. Desactivar funciones avanzadas deja RAM para el sketch; si se
-reactivan, el compilador avisa. Ver [`../PLATFORMS.md`](../PLATFORMS.md).
+## Por qué estos valores
+
+El ATmega328P tiene 2048 B de RAM. `Server` + `RtuPort` + banco de 32 valores
+miden **664 B** estáticos; el cliente RTU mide **979 B** y ASCII **663 B
+servidor / 990 B cliente**. Un banco de 128 valores consumiría 768 B y no dejaría
+espacio para el sketch. Por eso:
+
+- los ejemplos usan un bloque de 32 valores y `MODBUS_MAX_PENDING=2`;
+- `MODBUS_ENABLE_FILE_RECORDS=0`;
+- `MODBUS_ENABLE_DEVICE_ID=0`;
+- `MODBUS_ENABLE_DIAGNOSTICS=0`;
+- el compilador emite `#warning` si la aplicación reactiva esas funciones en un
+  328P (siguen funcionando, pero la RAM es responsabilidad del usuario).
+
+La placa puede sobrescribir cualquiera de esas macros antes de incluir la
+librería. `scripts/avr_budget.sh` falla si el servidor/cliente RTU o ASCII supera
+1600 B estáticos o 400 B de peor marco de pila.
+
+## Qué no está pensado para Nano
+
+- TLS y TCP: necesitan pila de red, certificados y búferes fuera de 2 KB.
+- Diagnóstico avanzado completo: la prioridad son los holding registers y las
+  funciones básicas de lectura/escritura.
+- Tablas grandes de file records: se compilan fuera; usar Mega o 32 bits.
+
+## ESP-IDF y RTOS
+
+El soporte nativo de ESP-IDF **no está implementado**. Los transportes actuales
+dependen de `Stream`, `millis()`/`micros()` y `pinMode()` de Arduino, y no hay
+`CMakeLists.txt` ni `idf_component.yml`.
+
+Dos opciones, por orden de esfuerzo:
+
+1. **Arduino como componente de ESP-IDF** (primera etapa recomendada). Se
+   conserva el núcleo Arduino y sirven los ejemplos actuales; hay que documentar
+   el registro del componente y la configuración de la UART. No añade puertos
+   nativos, pero desbloquea proyectos ESP-IDF hoy.
+2. **Puertos nativos** (proyecto separado). Añadir una capa mínima
+   `modbus::hal` para tiempo, GPIO DE/RE y flujo de bytes; implementar `UartPort`
+   sobre el driver UART de IDF (modo RS-485 y timeout de recepción para t3.5) y
+   `SocketPort`/`TlsPort` sobre LwIP/esp-tls. El núcleo y los servicios no
+   necesitan cambios.
+
+Reglas para RTOS con la librería actual:
+
+- llamar a todos los `task()` de un mismo puerto desde una sola tarea;
+- el banco apunta a variables de la aplicación: proteger los valores de varios
+  registros con el mutex de la aplicación (no hay hooks `lock`/`unlock`);
+- los transportes llaman a `millis()`/`micros()` directamente; todavía no hay
+  reloj inyectable en los puertos;
+- la librería no usa estado global mutable.
+
+## Añadir una plataforma
+
+1. Implementar `Port` en `transport/` usando sólo `Client`/`Server`/`Stream` de
+   Arduino.
+2. Mantener `core/` y `services/` sin encabezados de plataforma.
+3. Añadir la placa a `scripts/build_examples.sh` y medir RAM/flash.
+4. Registrar las cifras en este archivo y en [`AVR.md`](AVR.md).
+5. No anunciar una función para una placa hasta que compile y quepa dejando
+   reserva para la aplicación.

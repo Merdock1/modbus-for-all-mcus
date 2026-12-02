@@ -109,8 +109,8 @@ void Gateway::task() {
     downstream_.task();
     upstreamClient_.task();
     pump();
-    Frame request;
-    while (downstream_.receive(request)) {
+    while (Frame* requestPtr = downstream_.receive()) {
+        Frame& request = *requestPtr;
         if (request.size == 0) continue;
         const int8_t route = routeFor(request.unit);
         if (route < 0) {

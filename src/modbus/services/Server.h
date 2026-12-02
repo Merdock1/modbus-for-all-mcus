@@ -19,8 +19,12 @@ class Server {
   public:
     typedef void (*ErrorCallback)(void* context, Result result, const RequestInfo& request);
     typedef bool (*AuthorizeCallback)(void* context, uint32_t peer, uint8_t function, uint16_t address);
+    typedef bool (*AuthorizePeerCallback)(void* context, const PeerInfo& peer,
+                                          uint8_t function, uint16_t address);
     Server(Port& port, RegisterBank& bank, uint8_t unit = 1, DeviceHooks* hooks = nullptr);
     bool begin();
+    /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
+    bool begin(uint32_t baud, uint8_t config);
     void task();
     void setUnit(uint8_t unit) { unit_ = unit; }
     void setHooks(DeviceHooks* hooks) { hooks_ = hooks; }
@@ -33,6 +37,14 @@ class Server {
         authorizeCallback_ = callback;
         authorizeContext_ = context;
     }
+    /**
+     * Preferred authorization hook: receives the origin IP/port/connection,
+     * TLS flag and application role when the transport can provide them.
+     */
+    void onAuthorizePeer(AuthorizePeerCallback callback, void* context = nullptr) {
+        authorizePeerCallback_ = callback;
+        authorizePeerContext_ = context;
+    }
     const ServerStats& stats() const { return stats_; }
     const ServerState& state() const { return state_; }
     const PortStats& portStats() const { return port_.stats(); }
@@ -42,14 +54,16 @@ class Server {
     RegisterBank& bank_;
     uint8_t unit_ = 0;
     DeviceHooks* hooks_ = nullptr;
-    Frame frame_;
     ErrorCallback errorCallback_ = nullptr;
     void* errorContext_ = nullptr;
     AuthorizeCallback authorizeCallback_ = nullptr;
     void* authorizeContext_ = nullptr;
+    AuthorizePeerCallback authorizePeerCallback_ = nullptr;
+    void* authorizePeerContext_ = nullptr;
     ServerStats stats_;
     ServerState state_;
     uint32_t lastRxFrames_ = 0;
     uint32_t lastPortErrors_ = 0;
+    bool blocked_ = false;
 };
 }

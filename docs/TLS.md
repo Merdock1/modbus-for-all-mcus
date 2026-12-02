@@ -1,7 +1,7 @@
 # TLS / MODBUS/TCP Security — design
 
 Status: **client on ESP32/ESP8266 and server on ESP8266 implemented; ESP32
-server pending; role authorization and OpenSSL peer tests pending**.  The
+server pending; X.509 role extraction and OpenSSL peer tests pending**.  The
 document remains the design gate for the remaining server work and maps every
 MUST of the MODBUS/TCP Security specification (SEC) to a platform and a test.
 
@@ -39,21 +39,33 @@ class TlsClientPort : public Port {
 
 The client exists as `modbus::TlsClient` on ESP32 (`WiFiClientSecure`) and
 ESP8266 (`BearSSL::WiFiClientSecure`).  `modbus::TlsServer` exists on ESP8266
-as `TcpServerPort<BearSSL::WiFiServerSecure, BearSSL::WiFiClientSecure>`; the
+as `TcpServerPort<BearSSL::WiFiServerSecure, BearSSL::WiFiClientSecure, true>`; the
 application configures the server certificate, private key and client CA
 through `server()`.  ESP32 has no secure server in its Arduino core, so it is
 not exposed there.
 
-`Server` has an authorization hook:
+`Server` has two authorization hooks:
 
 ```cpp
 bool onAuthorize(void* ctx, uint32_t peer, uint8_t function, uint16_t address);
+bool onAuthorizePeer(void* ctx, const PeerInfo& peer, uint8_t function, uint16_t address);
 ```
 
-The hook is implemented; if it returns false, `Server` answers exception 01
-before `Pdu::process`.  The default policy is allow-all unless the application
-installs a table.  Extracting the role from the X.509 extension and binding it
-to `peer` is still pending for ESP8266/ESP32.
+If either hook returns false, `Server` answers exception 01 before
+`Pdu::process`.  The default policy is allow-all unless the application installs
+a table.  `PeerInfo` carries the IPv4 text, remote port, connection slot, TLS
+flag and an application role.  `TlsClientPort::setRole()` lets a sketch record a
+role after it validates the certificate.  A TLS server can inspect the accepted
+client in `onAccept()` and call `setPeerRole(slot, role)` before the first
+request is served:
+
+```cpp
+tlsServer.onAccept(validateClient, &app);
+// validateClient(ctx, slot, client) -> tlsServer.setPeerRole(slot, role)
+```
+
+The X.509 role-extension parser itself is still pending; the hook only
+guarantees that the application can bind its own decision to the connection.
 
 ## Platform matrix
 
@@ -97,6 +109,6 @@ TLS is therefore a **level-X** feature; RTU/ASCII remain the 8-bit path.
 - Which Level-X boards are officially tested in CI (D-6).
 - Certificate storage format per platform.
 
-The client is merged experimentally after compiling on ESP32/ESP8266.  The
-server is merged after compiling on ESP8266; the OpenSSL peer test and the
+The client is experimental after compiling on ESP32/ESP8266.  The server is
+experimental after compiling on ESP8266; the OpenSSL peer test and the
 role-authorization policy are still required before calling it production-ready.
