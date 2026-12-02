@@ -33,10 +33,12 @@ server_main() {
 #include <Arduino.h>
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
-modbus::RegisterBank bank;
+uint16_t holdingValues[1] = {1234};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::RtuPort port(Serial, -1, true, 9600);
 modbus::Server server(port, bank, 1);
-void setup() { Serial.begin(9600); bank.add(modbus::holding(0), 1234); server.begin(); }
+void setup() { Serial.begin(9600); bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1); server.begin(); }
 void loop() { server.task(); }
 CPP
 }
@@ -57,10 +59,12 @@ ascii_server_main() {
 #include <Arduino.h>
 #include <modbus/Modbus.h>
 #include <modbus/AsciiPort.h>
-modbus::RegisterBank bank;
+uint16_t holdingValues[1] = {1234};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::AsciiPort port(Serial, -1, true, 9600);
 modbus::Server server(port, bank, 1);
-void setup() { Serial.begin(9600); bank.add(modbus::holding(0), 1234); server.begin(); }
+void setup() { Serial.begin(9600); bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1); server.begin(); }
 void loop() { server.task(); }
 CPP
 }

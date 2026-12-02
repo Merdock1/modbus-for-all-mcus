@@ -5,16 +5,6 @@
 // 2 KB RAM) usable for the RTU server/client base; 32-bit targets get the full
 // feature set.  Override any macro from the build or before including Modbus.h.
 
-#ifndef MODBUS_MAX_REGISTERS
-  #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
-    #define MODBUS_MAX_REGISTERS 32
-  #elif defined(__AVR__)
-    #define MODBUS_MAX_REGISTERS 64
-  #else
-    #define MODBUS_MAX_REGISTERS 128
-  #endif
-#endif
-
 #ifndef MODBUS_MAX_PENDING
   #if defined(__AVR__)
     #define MODBUS_MAX_PENDING 2
@@ -70,9 +60,6 @@
   #endif
   #if MODBUS_ENABLE_DIAGNOSTICS
     #warning "MODBUS_ENABLE_DIAGNOSTICS adds flash/RAM; keep it disabled by default on 2 KB boards"
-  #endif
-  #if MODBUS_MAX_REGISTERS > 32
-    #warning "MODBUS_MAX_REGISTERS > 32 leaves little RAM for the sketch on ATmega328P"
   #endif
 #endif
 

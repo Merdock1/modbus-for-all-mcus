@@ -1,14 +1,13 @@
 /*
- * TlsServer — servidor Modbus/TLS con mTLS (ESP8266 BearSSL, experimental).
+ * TlsServer - Modbus/TLS mTLS server (experimental), ESP8266 BearSSL.
  *
- * Qué hace:
- *   Escucha TLS en 802, exige certificado de cliente y expone holding 0.
- *   El servidor presenta su certificado y valida al cliente contra CLIENT_CA.
+ * What it does:
+ *   Listens on 802, requires a client certificate and exposes one register.
  *
  * USER SETTINGS: WiFi, TLS_PORT, TLS_UNIT, SERVER_CERT, SERVER_KEY, CLIENT_CA.
- * No commitear la clave privada. Provisionarla en el dispositivo.
+ * Never commit the private key. Provision it on the device.
  *
- * Estado: experimental; falta autorización por rol y prueba OpenSSL.
+ * Experimental: role authorization and an OpenSSL peer test are pending.
  */
 // TLS server (MODBUS/TCP Security server side), ESP8266 BearSSL.
 // Requires a server certificate/key and a client CA for mutual authentication.
@@ -17,7 +16,7 @@
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 #define TLS_PORT 802
@@ -32,7 +31,9 @@ BearSSL::PrivateKey serverKey(SERVER_KEY);
 BearSSL::X509List clientCA(CLIENT_CA);
 
 modbus::TlsServer tlsServer(TLS_PORT);
-modbus::RegisterBank bank;
+uint16_t holdingValues[1] = {1234};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::Server server(tlsServer, bank, TLS_UNIT);
 
 void setup() {
@@ -41,7 +42,7 @@ void setup() {
     tlsServer.server().setRSACert(&serverCert, &serverKey);
     tlsServer.server().setClientTrustAnchor(&clientCA);
     tlsServer.server().setSSLVersion(BR_TLS12, BR_TLS12);
-    bank.add(modbus::holding(0), 1234);
+    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1);
     server.begin();
 }
 

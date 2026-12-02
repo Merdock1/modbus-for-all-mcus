@@ -1,16 +1,16 @@
 /*
- * AsciiServer — servidor Modbus ASCII educativo.
+ * AsciiServer - educational Modbus ASCII server.
  *
- * Qué hace:
- *   Responde a un maestro ASCII con un registro holding.
- *   Trama: ':' + hexadecimal + LRC + CR + delimitador final (LF por defecto).
+ * What it does:
+ *   Answers an ASCII master with one holding register.
+ *   Frame: ':' + hex ADU + LRC + CR + end delimiter (LF by default).
  *
- * Cableado: MAX485 o UART directa; ASCII clásico usa 7E1, 19200 o 9600.
- * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_UNIT.
+ * Wiring: MAX485 or direct UART; classic ASCII uses 7E1.
+ * USER SETTINGS: MB_SERIAL, MB_BAUD and MB_UNIT.
  *
  * Nano/Uno:
- *   AsciiPort decodifica en streaming, sin buffers de 512/256 B.
- *   Medido: ~1114 B estáticos en el servidor; entra en 2 KB.
+ *   AsciiPort streams into one Frame (no 512/256 B scratch buffers).
+ *   Measured: about 908 B static for the server.
  */
 // ASCII server (slave). AVR: Serial; ESP32/STM32: Serial1.
 #include <modbus/Modbus.h>
@@ -25,11 +25,13 @@
 #else
   #define MB_SERIAL Serial
 #endif
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_UNIT 1
 
-modbus::RegisterBank bank;
+uint16_t holdingValues[1] = {1234};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::AsciiPort port(MB_SERIAL, -1, true, MB_BAUD);
 modbus::Server server(port, bank, MB_UNIT);
 
@@ -39,7 +41,7 @@ void setup() {
 #else
     MB_SERIAL.begin(MB_BAUD, SERIAL_7E1);
 #endif
-    bank.add(modbus::holding(0), 1234);
+    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1);
     server.begin();
 }
 void loop() { server.task(); }

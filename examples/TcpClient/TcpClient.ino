@@ -1,17 +1,17 @@
 /*
- * TcpClient — maestro Modbus/TCP sobre WiFi (ESP8266/ESP32).
+ * TcpClient - Modbus/TCP master over WiFi (ESP8266/ESP32).
  *
- * Qué hace:
- *   Se conecta a un servidor TCP, lee holding 0 y reintenta la conexión.
+ * What it does:
+ *   Connects to a TCP server, reads holding register 0 and reconnects on loss.
  *
- * USER SETTINGS: WIFI_SSID, WIFI_PASSWORD, SERVER_IP, SERVER_PORT, SERVER_UNIT.
- * El puerto estándar Modbus/TCP es 502.
+ * USER SETTINGS: WiFi credentials, SERVER_IP, SERVER_PORT and SERVER_UNIT.
+ * The standard Modbus/TCP port is 502.
  */
 // TCP client (master) on ESP8266/ESP32 WiFi.
 #include <modbus/Modbus.h>
 #include <modbus/TcpPort.h>
 
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 #define SERVER_IP IPAddress(192, 168, 1, 10)

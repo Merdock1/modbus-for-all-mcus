@@ -7,10 +7,10 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 | Feature | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | RTU server/client | yes | yes | yes | yes |
-| ASCII server/client | yes (1057/1234 B static) | yes | yes | yes |
+| ASCII server/client | yes (908/1234 B static) | yes | yes | yes |
 | TCP | no (no integrated stack) | with Ethernet shield | with Ethernet stack | yes |
 | TLS | **no** (physical RAM limit) | no practical | depends on TLS stack | client; server ESP8266 |
-| Holding registers | 32 default | 64 default | 128 default | 128 default |
+| Holding registers | user block (example 32) | user block | user block | user block |
 | FC14/15 file records | compiled out | on | on | on |
 | FC08 diagnostics | compiled out | on | on | on |
 | FC2B device ID | compiled out | on | on | on |
@@ -20,11 +20,11 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 ## Why these defaults
 
 ATmega328P has 2048 B RAM.  `Server` + `RtuPort` + a 32-entry bank measured
-**1293 B** static, with a **273 B** worst frame; ASCII measured 1057 B server
+**1144 B** static, with a **273 B** worst frame; ASCII measured 908 B server
 and 1234 B client.  A 128-entry bank alone would consume 768 B and leave no
 room for the sketch.  Therefore:
 
-- `MODBUS_MAX_REGISTERS=32` and `MODBUS_MAX_PENDING=2`;
+- examples use a 32-value holding block and `MODBUS_MAX_PENDING=2`;
 - `MODBUS_ENABLE_FILE_RECORDS=0`;
 - `MODBUS_ENABLE_DEVICE_ID=0`;
 - `MODBUS_ENABLE_DIAGNOSTICS=0`;

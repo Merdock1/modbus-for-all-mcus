@@ -1,4 +1,4 @@
-# Status — core candidate (audit not closed)
+# Status — 5.0.0-beta.1 core candidate (no critical/high open)
 
 Scope of the completed core: **RTU, ASCII and TCP** server/client, gateway and
 aggregator, from ATmega328P (Nano/Uno) to ESP32.  TLS is present as an
@@ -10,7 +10,7 @@ experimental `Port` and is not part of the production-ready core.
 |---|---|
 | Host tests | **68** (54 core/services + 14 transport), ASan/UBSan |
 | Example builds | **19/19** (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR budget | RTU server 1293 B / 273 B; RTU client 1470 B / 39 B; ASCII server 1057 B; ASCII client 1234 B |
+| AVR budget | RTU server 1144 B / 273 B; RTU client 1470 B / 39 B; ASCII server 908 B; ASCII client 1234 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
 

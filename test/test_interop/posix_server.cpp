@@ -82,12 +82,12 @@ class PosixTcpPort : public modbus::Port {
 
 int main(int argc, char** argv) {
     const uint16_t port = (argc > 1) ? static_cast<uint16_t>(std::atoi(argv[1])) : 15020;
-    modbus::RegisterBank bank;
-    bank.add(modbus::holding(0), 1234);
-    bank.add(modbus::holding(1), 0);
-    bank.add(modbus::holding(2), 0);
-    bank.add(modbus::holding(3), 0);
-    bank.add(modbus::coil(0), 0, 8);
+    uint16_t holdingValues[4] = {1234, 0, 0, 0};
+    uint16_t coilValues[8] = {0};
+    modbus::RegisterBank::Block blocks[2];
+    modbus::RegisterBank bank(blocks, 2);
+    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 4);
+    bank.addBlock(modbus::Area::Coil, 0, coilValues, 8);
     PosixTcpPort port_(port);
     modbus::Server server(port_, bank, 0);
     if (!server.begin()) return 1;

@@ -112,7 +112,7 @@ void tearDown() {}
 static void test_tcp_to_tcp_read_holding() {
     TestTcpServer serverPort(502);
     TestTcpClient clientPort;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0xCAFE);
     Server server(serverPort, bank, 1);
     Client client(clientPort, &clockNow, 1000);
@@ -133,7 +133,7 @@ static void test_tcp_to_tcp_read_holding() {
 static void test_tcp_partial_header_waits() {
     TestTcpServer serverPort(502);
     TestTcpClient clientPort;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     Server server(serverPort, bank, 1);
     serverPort.begin();
@@ -159,7 +159,7 @@ static void test_tcp_partial_header_waits() {
 static void test_tcp_idle_timeout_closes_connection() {
     TestTcpServer serverPort(502, 1000, 100);
     TestTcpClient clientPort;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     Server server(serverPort, bank, 1);
     serverPort.begin();
     clientPort.begin();
@@ -176,7 +176,7 @@ static void test_tcp_idle_timeout_closes_connection() {
 static void test_tcp_partial_pdu_times_out() {
     TestTcpServer serverPort(502, 100);
     TestTcpClient clientPort;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     Server server(serverPort, bank, 1);
     serverPort.begin();

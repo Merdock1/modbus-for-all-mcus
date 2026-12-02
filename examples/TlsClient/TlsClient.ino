@@ -1,15 +1,14 @@
 /*
- * TlsClient — cliente Modbus sobre TLS (MODBUS/TCP Security, experimental).
+ * TlsClient - Modbus over TLS (experimental), ESP32.
  *
- * Qué hace:
- *   Abre TLS en el puerto 802, se autentica con CA y certificado de cliente,
- *   y lee holding 0. NO usa setInsecure(): las credenciales son obligatorias.
+ * What it does:
+ *   Opens TLS on port 802, authenticates with a CA and a client certificate,
+ *   then reads holding register 0. It never calls setInsecure().
  *
- * USER SETTINGS: WiFi, TLS_HOST, TLS_PORT, TLS_UNIT y los tres certificados.
- * IMPORTANTE: no commitear claves privadas; provisionarlas en el dispositivo.
+ * USER SETTINGS: WiFi, TLS_HOST, TLS_PORT, TLS_UNIT and the three certificates.
+ * NEVER commit a private key; provision it on the device.
  *
- * Estado: experimental. El handshake real con OpenSSL y la autorización por
- * rol X.509 todavía no están validados; no usar en producción.
+ * Experimental: no OpenSSL handshake or X.509 role authorization is validated.
  */
 // TLS client (MODBUS/TCP Security client side), ESP32.
 // Port 802; replace the certificate placeholders with the provisioned CA and
@@ -18,7 +17,7 @@
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 #define TLS_HOST "modbus.example.local"

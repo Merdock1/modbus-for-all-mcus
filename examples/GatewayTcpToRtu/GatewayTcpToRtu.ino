@@ -1,14 +1,12 @@
 /*
- * GatewayTcpToRtu — pasarela TCP -> RTU (SCADA hacia esclavos serie).
+ * GatewayTcpToRtu - TCP to RTU gateway.
  *
- * Qué hace:
- *   Escucha Modbus/TCP en 502, reenvía al bus RTU y devuelve la respuesta.
- *   Las peticiones TCP concurrentes se serializan en una cola FIFO.
+ * What it does:
+ *   Listens for Modbus/TCP on 502, forwards to the RTU bus and serializes
+ *   concurrent TCP requests in a FIFO.
  *
- * USER SETTINGS: WiFi, MB_SERIAL, MB_BAUD.
- * Ruta: gateway.addRoute(unidadTCP, unidadRTU).
- *
- * Si la unidad no tiene ruta: silencio en serie y 0A en TCP (según el maestro).
+ * USER SETTINGS: WiFi, MB_SERIAL and MB_BAUD.
+ * Route: gateway.addRoute(TCP unit, RTU unit).
  */
 // Gateway: downstream TCP server <-> upstream RTU client.
 // A SCADA TCP master reaches RTU slaves through this device.
@@ -16,7 +14,7 @@
 #include <modbus/RtuPort.h>
 #include <modbus/TcpPort.h>
 
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 

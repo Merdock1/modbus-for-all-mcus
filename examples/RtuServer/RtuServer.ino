@@ -1,23 +1,19 @@
 /*
- * RtuServer — servidor Modbus RTU mínimo, pensado para aprender.
+ * RtuServer - minimal Modbus RTU server for learning.
  *
- * Qué hace:
- *   Expone dos registros de retención (holding) y una bobina a un maestro RTU.
- *   El maestro puede leer/escribir con FC03/06/01/05/0F/10.
+ * What it does:
+ *   Exposes two holding registers and one coil to an RTU master.
+ *   Supports FC03/06, FC01/05 and the usual read/write functions.
  *
- * Cableado típico (MAX485):
- *   Arduino/ESP32 TX -> DI, RX -> RO, DE/RE -> GPIO (MB_DE_PIN), A/B -> bus.
- *   Todos los equipos del bus deben compartir GND y terminación 120 ohm.
+ * Wiring (MAX485):
+ *   MCU TX -> DI, RX -> RO, DE/RE -> GPIO (MB_DE_PIN), A/B -> bus.
+ *   All bus devices share GND and 120 ohm termination.
  *
- * USER SETTINGS (editar antes de flashear):
- *   MB_SERIAL, MB_BAUD, MB_UNIT y MB_DE_PIN.
+ * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_UNIT and MB_DE_PIN below.
  *
  * Nano/Uno:
- *   El banco usa 32 registros por defecto para dejar RAM al sketch.
- *   FC14/FC15 se compilan fuera en ATmega328P. Medido: ~1350 B estáticos
- *   para RTU; el resto queda para la lógica de usuario.
- *
- * Prueba: un maestro Modbus RTU en 9600 8N1, unidad 1, lee holding 0.
+ *   32 holding registers by default; FC14/15 are compiled out on ATmega328P.
+ *   Measured RTU server: about 1155 B static, leaving room for the sketch.
  */
 // RTU server (slave) with two holding registers and one coil.
 // AVR: Serial (pins 0/1). ESP32: Serial1 (16/17 by default). STM32: Serial1.
@@ -25,7 +21,7 @@
 #include <modbus/RtuPort.h>
 
 #if defined(ESP32)
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
   #define MB_SERIAL Serial1
   #define MB_RX 16
   #define MB_TX 17
@@ -39,7 +35,10 @@
 #define MB_UNIT 1
 #define MB_DE_PIN -1
 
-modbus::RegisterBank bank;
+uint16_t holdingValues[2] = {1234, 5678};
+uint16_t coilValues[1] = {0};
+modbus::RegisterBank::Block blocks[2];
+modbus::RegisterBank bank(blocks, 2);
 modbus::RtuPort port(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
 modbus::Server server(port, bank, MB_UNIT);
 
@@ -49,9 +48,8 @@ void setup() {
 #else
     MB_SERIAL.begin(MB_BAUD);
 #endif
-    bank.add(modbus::holding(0), 1234);
-    bank.add(modbus::holding(1), 5678);
-    bank.add(modbus::coil(0), 0);
+    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 2);
+    bank.addBlock(modbus::Area::Coil, 0, coilValues, 1);
     server.begin();
 }
 
