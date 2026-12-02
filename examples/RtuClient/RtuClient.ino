@@ -9,7 +9,7 @@
  * Cableado: igual que RtuServer (MAX485, DE/RE, A/B, GND).
  * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_SLAVE, MB_DE_PIN.
  *
- * Nano: ~1564 B estáticos con RTU; el sketch de usuario debe ser pequeño.
+ * Nano: ~1470 B estáticos con RTU; el sketch de usuario debe ser pequeño.
  * Añadir impresión por Serial consume RAM/flash adicional.
  */
 // RTU client (master) for one holding register.

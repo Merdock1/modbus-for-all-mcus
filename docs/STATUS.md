@@ -8,13 +8,13 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **66** (53 core/services + 13 transport), ASan/UBSan |
+| Host tests | **68** (54 core/services + 14 transport), ASan/UBSan |
 | Example builds | **19/19** (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR budget | RTU server 1293 B / 273 B; RTU client 1470 B / 39 B; ASCII server 1057 B; ASCII client 1234 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
 
-## Audit closure (2026-11-30)
+## Audit status (reports in audits/)
 
 - **C1–C5**: fixed (FC2B loop, RTU 256-byte ADU, file/FC17 limits, stack/Frame
   copies).
