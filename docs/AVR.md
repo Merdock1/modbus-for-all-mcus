@@ -9,24 +9,25 @@ variants in CI and fails above 1600 B static / 400 B worst frame.
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuServer` equivalent) | 1144 / 2048 |
-| Free RAM for stack | 904 |
-| `Pdu::process` frame | 273 |
-| `Server::task` frame | 37 |
-| `RtuPort::parse` frame | 11 |
-| Worst call chain | 318 |
+| Static RAM (`RtuServer` equivalent) | 652 / 2048 |
+| Free RAM for stack | 1396 |
+| `Pdu::process` frame | 90 |
+| `Server::task` frame | 45 |
+| `RtuPort::parse` frame | 7 |
+| Worst call chain | 90 |
 
-The server keeps one `Frame` (260 B) in `Server` and one in `RtuPort`; it does
-not copy a frame per request.  File records are compiled out by default on the
-328P.  `RegisterBank` stores only user block descriptors; this example uses a
-32-value holding array.
+The server keeps no request frame of its own: `RtuPort` receives directly into
+its single `Frame` and `Server` processes it in place.  File records are
+compiled out by default on the 328P.  `RegisterBank` stores only user block
+descriptors; this example uses a 32-value holding array.  The `RtuServer`
+example with 2 holding + 1 coil measures 664 B.
 
 ## ASCII (one UART)
 
 | Variant | Static RAM |
 |---|---:|
-| ASCII server | 908 B |
-| ASCII client | 1234 B |
+| ASCII server | 663 B |
+| ASCII client | 990 B |
 
 ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
@@ -34,15 +35,15 @@ ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuClient` equivalent) | 1470 / 2048 |
-| Free RAM for stack | 578 |
-| `Client::task` frame | 39 |
+| Static RAM (`RtuClient` equivalent) | 979 / 2048 |
+| Free RAM for stack | 1069 |
+| `Client::task` frame | 36 |
 | `Client::submit` frame | 27 |
-| `RtuPort::parse` frame | 11 |
+| `RtuPort::parse` frame | 7 |
 
-The client keeps one request and one response frame as members.  It fits, but
-the margin is smaller than the server's; do not add large local buffers to the
-client path.
+The client keeps only a request frame; responses are processed in the port's
+frame.  It fits with more margin than before, but do not add large local
+buffers to the client path.
 
 ## Configuration
 

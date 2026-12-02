@@ -35,9 +35,9 @@ modbus::Gateway gateway(tcpServer, rtu, millis, 1000);
 
 void setup() {
 #if defined(ESP32)
-    MB_SERIAL.begin(MB_BAUD, SERIAL_8N1, MB_RX, MB_TX);
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
 #else
-    MB_SERIAL.begin(MB_BAUD);
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
 #endif
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     while (WiFi.status() != WL_CONNECTED) delay(200);

@@ -9,7 +9,7 @@
  * Wiring: RS-485 MAX485, DE/RE, A/B and GND.
  * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_SLAVE and MB_DE_PIN.
  *
- * Nano: about 1470 B static; keep application code small.
+ * Nano: about 979 B static; keep application code small.
  */
 // RTU client (master) for one holding register.
 // AVR: Serial (pins 0/1) or any Stream. ESP32: Serial1. STM32: Serial1.
@@ -37,9 +37,9 @@ uint16_t value = 0;
 
 void setup() {
 #if defined(ESP32)
-    MB_SERIAL.begin(MB_BAUD, SERIAL_8N1, MB_RX, MB_TX);
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
 #else
-    MB_SERIAL.begin(MB_BAUD);
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
 #endif
     port.begin();
 }

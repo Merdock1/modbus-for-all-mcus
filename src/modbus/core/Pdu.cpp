@@ -26,11 +26,24 @@ Result exception(Frame& frame, uint8_t fc, Result code) {
 bool rangeOk(uint16_t start, uint16_t count) {
     return static_cast<uint32_t>(start) + count <= 0x10000UL;
 }
+#if MODBUS_ENABLE_FILE_RECORDS
+bool fileOk(uint16_t file) {
+    return file >= 1;  // APP §6.14: file number 1..0xFFFF
+}
+bool recordOk(uint16_t record) {
+    return record <= 0x270F;  // APP §6.14: record number 0..9999
+}
+#endif
 bool allPresent(const RegisterBank& bank, Area area, uint16_t start, uint16_t count) {
     for (uint16_t i = 0; i < count; ++i) {
         if (!bank.contains(Address{area, static_cast<uint16_t>(start + i)})) return false;
     }
     return true;
+}
+Result applyWrite(RegisterBank& bank, Address address, uint16_t value) {
+    const Result policy = bank.checkWrite(address, value);
+    if (policy != Result::Ok) return policy;
+    return bank.write(address, value) ? Result::Ok : Result::ServerFailure;
 }
 }
 Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, ServerState* state) {
@@ -84,21 +97,23 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             const uint16_t address = readU16(frame.pdu + 1);
             const uint16_t value = readU16(frame.pdu + 3);
             if (value != 0xFF00 && value != 0x0000) return exception(frame, fc, Result::IllegalValue);
-            if (!bank.write(coil(address), value == 0xFF00 ? 1 : 0)) return exception(frame, fc, Result::IllegalAddress);
+            const Result result = applyWrite(bank, coil(address), value == 0xFF00 ? 1 : 0);
+            if (result != Result::Ok) return exception(frame, fc, result);
             frame.size = 5;
             return Result::Ok;
         }
         case 0x06: {
             if (frame.size != 5) return exception(frame, fc, Result::IllegalValue);
-            if (!bank.write(holding(readU16(frame.pdu + 1)), readU16(frame.pdu + 3))) {
-                return exception(frame, fc, Result::IllegalAddress);
-            }
+            const Result result = applyWrite(bank, holding(readU16(frame.pdu + 1)),
+                                             readU16(frame.pdu + 3));
+            if (result != Result::Ok) return exception(frame, fc, result);
             frame.size = 5;
             return Result::Ok;
         }
         case 0x07: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
-            frame.pdu[1] = hooks ? hooks->exceptionStatus() : 0;
+            if (!hooks) return exception(frame, fc, Result::IllegalFunction);
+            frame.pdu[1] = hooks->exceptionStatus();
             frame.size = 2;
             return Result::Ok;
         }
@@ -202,7 +217,15 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             if (!allPresent(bank, Area::Coil, start, count)) return exception(frame, fc, Result::IllegalAddress);
             for (uint16_t i = 0; i < count; ++i) {
                 const bool value = (frame.pdu[6 + (i >> 3)] & (1U << (i & 7U))) != 0;
-                bank.write(coil(static_cast<uint16_t>(start + i)), value ? 1 : 0);
+                const Result result = bank.checkWrite(coil(static_cast<uint16_t>(start + i)),
+                                                      value ? 1 : 0);
+                if (result != Result::Ok) return exception(frame, fc, result);
+            }
+            for (uint16_t i = 0; i < count; ++i) {
+                const bool value = (frame.pdu[6 + (i >> 3)] & (1U << (i & 7U))) != 0;
+                if (!bank.write(coil(static_cast<uint16_t>(start + i)), value ? 1 : 0)) {
+                    return exception(frame, fc, Result::ServerFailure);
+                }
             }
             frame.size = 5;
             return Result::Ok;
@@ -219,6 +242,11 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             if (!rangeOk(start, count)) return exception(frame, fc, Result::IllegalAddress);
             if (!allPresent(bank, Area::Holding, start, count)) return exception(frame, fc, Result::IllegalAddress);
             for (uint16_t i = 0; i < count; ++i) {
+                const Result result = bank.checkWrite(holding(static_cast<uint16_t>(start + i)),
+                                                      readU16(frame.pdu + 6 + i * 2));
+                if (result != Result::Ok) return exception(frame, fc, result);
+            }
+            for (uint16_t i = 0; i < count; ++i) {
                 if (!bank.write(holding(static_cast<uint16_t>(start + i)), readU16(frame.pdu + 6 + i * 2))) {
                     return exception(frame, fc, Result::ServerFailure);
                 }
@@ -229,15 +257,22 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
         case 0x11: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
             if (!hooks) return exception(frame, fc, Result::IllegalFunction);
-            uint8_t data[kMaxPdu - 4] = {0};
+            // Write straight into the response PDU: the old implementation
+            // reserved a 249-byte stack buffer on every FC11 request.
             uint16_t length = 0;
-            Result result = hooks->serverId(data, length);
+            Result result = hooks->serverId(frame.pdu + 2, static_cast<uint16_t>(kMaxPdu - 4),
+                                            length);
             if (result != Result::Ok) return exception(frame, fc, result);
             if (length > kMaxPdu - 4) return exception(frame, fc, Result::ServerFailure);
-            frame.pdu[1] = static_cast<uint8_t>(length + 1);
-            if (length) memcpy(frame.pdu + 2, data, length);
-            frame.pdu[2 + length] = 0xFF;
-            frame.size = static_cast<uint16_t>(3 + length);
+            frame.pdu[2 + length] = hooks->runIndicator();
+            uint16_t extra = 0;
+            const uint16_t extraCapacity =
+                static_cast<uint16_t>(kMaxPdu - (3 + length));
+            result = hooks->additionalData(frame.pdu + 3 + length, extraCapacity, extra);
+            if (result != Result::Ok) return exception(frame, fc, result);
+            if (extra > extraCapacity) return exception(frame, fc, Result::ServerFailure);
+            frame.pdu[1] = static_cast<uint8_t>(length + 1 + extra);
+            frame.size = static_cast<uint16_t>(3 + length + extra);
             return Result::Ok;
         }
         case 0x14:
@@ -254,9 +289,14 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             uint32_t responseSize = 2;
             for (uint8_t r = 0; r < records; ++r) {
                 const uint8_t* rec = frame.pdu + 2 + r * 7;
+                const uint16_t file = readU16(rec + 1);
+                const uint16_t record = readU16(rec + 3);
                 const uint16_t length = readU16(rec + 5);
                 if (rec[0] != 0x06 || length < 1 || length > kMaxFileRecordReadWords) {
                     return exception(frame, fc, Result::IllegalValue);
+                }
+                if (!fileOk(file) || !recordOk(record)) {
+                    return exception(frame, fc, Result::IllegalAddress);
                 }
                 responseSize += 2U + 2U * length;
                 if (responseSize > kMaxPdu) return exception(frame, fc, Result::IllegalValue);
@@ -301,14 +341,19 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             while (offset < end) {
                 if (end - offset < 7) return exception(frame, fc, Result::IllegalValue);
                 const uint8_t* rec = frame.pdu + offset;
+                const uint16_t file = readU16(rec + 1);
+                const uint16_t record = readU16(rec + 3);
                 const uint16_t length = readU16(rec + 5);
                 if (rec[0] != 0x06 || length < 1 || length > kMaxFileRecordReadWords ||
                     (end - offset) < static_cast<uint16_t>(7 + 2 * length)) {
                     return exception(frame, fc, Result::IllegalValue);
                 }
+                if (!fileOk(file) || !recordOk(record)) {
+                    return exception(frame, fc, Result::IllegalAddress);
+                }
                 uint16_t words[kMaxFileRecordReadWords];
                 for (uint16_t i = 0; i < length; ++i) words[i] = readU16(rec + 7 + i * 2);
-                Result result = hooks->writeFile(readU16(rec + 1), readU16(rec + 3), length, words);
+                Result result = hooks->writeFile(file, record, length, words);
                 if (result != Result::Ok) return exception(frame, fc, result);
                 offset = static_cast<uint16_t>(offset + 7 + 2 * length);
             }
@@ -326,7 +371,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             uint16_t value = 0;
             if (!bank.read(holding(address), value)) return exception(frame, fc, Result::IllegalAddress);
             value = static_cast<uint16_t>((value & andMask) | (orMask & static_cast<uint16_t>(~andMask)));
-            if (!bank.write(holding(address), value)) return exception(frame, fc, Result::IllegalAddress);
+            const Result result = applyWrite(bank, holding(address), value);
+            if (result != Result::Ok) return exception(frame, fc, result);
             frame.size = 7;
             return Result::Ok;
         }
@@ -350,7 +396,15 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                 return exception(frame, fc, Result::IllegalAddress);
             }
             for (uint16_t i = 0; i < writeCount; ++i) {
-                bank.write(holding(static_cast<uint16_t>(writeStart + i)), readU16(frame.pdu + 10 + i * 2));
+                const Result result = bank.checkWrite(holding(static_cast<uint16_t>(writeStart + i)),
+                                                      readU16(frame.pdu + 10 + i * 2));
+                if (result != Result::Ok) return exception(frame, fc, result);
+            }
+            for (uint16_t i = 0; i < writeCount; ++i) {
+                if (!bank.write(holding(static_cast<uint16_t>(writeStart + i)),
+                                readU16(frame.pdu + 10 + i * 2))) {
+                    return exception(frame, fc, Result::ServerFailure);
+                }
             }
             frame.pdu[0] = 0x17;
             frame.pdu[1] = static_cast<uint8_t>(readCount * 2);
@@ -385,11 +439,10 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             const uint8_t readCode = frame.pdu[2];
             const uint8_t requested = frame.pdu[3];
             if (readCode < 1 || readCode > 4) return exception(frame, fc, Result::IllegalValue);
-            uint8_t conformity = 0x81;
-            if (readCode == 2) conformity = 0x82;
-            else if (readCode == 3) conformity = 0x83;
-            else if (readCode == 4 && requested >= 0x80) conformity = 0x83;
-            else if (readCode == 4 && requested >= 0x03) conformity = 0x82;
+            // APP §6.21: conformity is a device property, not a function of
+            // the read code.  Reporting 0x82 for one request and 0x83 for the
+            // next made the same device look like two different devices.
+            const uint8_t conformity = hooks->deviceIdConformity();
             uint8_t first = 0;
             uint8_t last = 6;
             if (readCode == 1) last = 0x02;
@@ -410,15 +463,24 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             uint8_t objects = 0;
             uint16_t offset = 7;
             uint8_t next = 0;
+            bool more = false;
+            bool tooLong = false;
             for (uint16_t id = first; id <= last; ++id) {
                 if (id > 0xFF) break;
                 const char* value = hooks->deviceId(static_cast<uint8_t>(id));
                 const uint16_t length = value ? static_cast<uint16_t>(strlen(value)) : 0;
                 if (value && length > 0 && length <= 255) {
+                    // An object longer than one PDU can never be returned in a
+                    // single response.  Skip it instead of announcing a next
+                    // page that would immediately fail with exception 02 and
+                    // hide every later object.
+                    if (length > static_cast<uint16_t>(kMaxPdu - 9)) {
+                        tooLong = true;
+                        continue;
+                    }
                     if (offset + 2 + length > kMaxPdu) {
-                        frame.pdu[4] = 0xFF;  // more follows
                         next = static_cast<uint8_t>(id);
-                        frame.pdu[5] = next;
+                        more = true;
                         break;
                     }
                     frame.pdu[offset++] = static_cast<uint8_t>(id);
@@ -429,7 +491,12 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                 }
                 if (readCode == 4) break;
             }
-            if (objects == 0) return exception(frame, fc, Result::IllegalAddress);
+            if (objects == 0) {
+                return exception(frame, fc, tooLong ? Result::ServerFailure
+                                                    : Result::IllegalAddress);
+            }
+            frame.pdu[4] = more ? 0xFF : 0x00;  // more follows
+            frame.pdu[5] = more ? next : 0x00;
             frame.pdu[6] = objects;
             frame.size = offset;
             return Result::Ok;

@@ -23,6 +23,10 @@ const RegisterBank::Block* RegisterBank::findBlock(Address address) const {
     return nullptr;
 }
 bool RegisterBank::addBlock(Area area, uint16_t start, uint16_t* values, uint16_t count) {
+    return addBlock(area, start, values, count, BlockAccess::ReadWrite);
+}
+bool RegisterBank::addBlock(Area area, uint16_t start, uint16_t* values, uint16_t count,
+                            BlockAccess access) {
     if (!values || count == 0 || !blocks_ || used_ >= capacity_) return false;
     if (static_cast<uint32_t>(start) + count > 0x10000UL) return false;
     for (uint8_t i = 0; i < used_; ++i) {
@@ -32,7 +36,7 @@ bool RegisterBank::addBlock(Area area, uint16_t start, uint16_t* values, uint16_
         const uint32_t bend = static_cast<uint32_t>(b.start) + b.count;
         if (start < bend && b.start < end) return false;  // overlap
     }
-    blocks_[used_++] = Block{area, start, values, count};
+    blocks_[used_++] = Block{area, start, values, count, access};
     return true;
 }
 bool RegisterBank::removeBlock(Area area, uint16_t start) {
@@ -45,16 +49,44 @@ bool RegisterBank::removeBlock(Area area, uint16_t start) {
     }
     return false;
 }
+bool RegisterBank::setBlockAccess(Area area, uint16_t start, BlockAccess access) {
+    for (uint8_t i = 0; i < used_; ++i) {
+        if (blocks_[i].area == area && blocks_[i].start == start) {
+            blocks_[i].access = access;
+            return true;
+        }
+    }
+    return false;
+}
+BlockAccess RegisterBank::access(Address address) const {
+    const Block* b = findBlock(address);
+    return (b && b->access == BlockAccess::ReadOnly) ? BlockAccess::ReadOnly
+                                                     : BlockAccess::ReadWrite;
+}
+Result RegisterBank::checkWrite(Address address, uint16_t value) const {
+    const Block* b = findBlock(address);
+    if (!b) return Result::IllegalAddress;
+    if (readOnly_ || b->access == BlockAccess::ReadOnly) return Result::IllegalValue;
+    if (writeValidator_) {
+        const Result result = writeValidator_(writeValidatorContext_, address.area,
+                                              address.offset, value);
+        if (result != Result::Ok) return result;
+    }
+    return Result::Ok;
+}
 bool RegisterBank::write(Address address, uint16_t value) {
     Block* b = findBlock(address);
     if (!b) return false;
+    if (readOnly_ || b->access == BlockAccess::ReadOnly) return false;
     b->values[address.offset - b->start] = value;
     return true;
 }
 bool RegisterBank::write(Address address, const uint16_t* values, uint16_t count) {
     if (!values || count == 0) return false;
     for (uint16_t i = 0; i < count; ++i) {
-        if (!contains(Address{address.area, static_cast<uint16_t>(address.offset + i)})) return false;
+        const Address current{address.area, static_cast<uint16_t>(address.offset + i)};
+        const Block* b = findBlock(current);
+        if (!b || readOnly_ || b->access == BlockAccess::ReadOnly) return false;
     }
     for (uint16_t i = 0; i < count; ++i) {
         write(Address{address.area, static_cast<uint16_t>(address.offset + i)}, values[i]);

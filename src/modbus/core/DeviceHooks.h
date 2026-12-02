@@ -19,14 +19,41 @@ class DeviceHooks {
     }
     virtual uint8_t exceptionStatus() { return 0; }
     virtual Result diagnostics(uint16_t, uint16_t, uint16_t&) { return Result::IllegalFunction; }
+    /**
+     * Legacy two-argument form.  It is still called by the capacity-aware
+     * overload below, so existing applications keep working.
+     */
     virtual Result serverId(uint8_t* data, uint16_t& length) {
         (void)data;
         length = 0;
         return Result::IllegalFunction;
     }
+    /**
+     * Server ID field of FC11 (device specific, may be several bytes).
+     * `capacity` is the space available in `data`; never write past it.
+     */
+    virtual Result serverId(uint8_t* data, uint16_t capacity, uint16_t& length) {
+        (void)capacity;
+        return serverId(data, length);
+    }
+    /** Run Indicator Status field: 0x00 = OFF, 0xFF = ON. */
+    virtual uint8_t runIndicator() { return 0xFF; }
+    /** Optional Additional Data field after the run indicator. */
+    virtual Result additionalData(uint8_t* data, uint16_t capacity, uint16_t& length) {
+        (void)data;
+        (void)capacity;
+        length = 0;
+        return Result::Ok;
+    }
     virtual const char* deviceId(uint8_t objectId) {
         (void)objectId;
         return nullptr;
     }
+    /**
+     * Conformity level of the device identification objects: 0x81 basic,
+     * 0x82 regular, 0x83 extended (stream + individual access).  This is a
+     * property of the device, so every response must report the same value.
+     */
+    virtual uint8_t deviceIdConformity() { return 0x83; }
 };
 }

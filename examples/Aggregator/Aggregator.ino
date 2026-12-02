@@ -28,7 +28,7 @@ modbus::Aggregator aggregator(local, millis);
 
 void setup() {
     Serial.begin(115200);
-    Serial1.begin(9600, SERIAL_8N1);
+    Serial1.begin(9600, SERIAL_8E1);
 
     WiFi.begin("SSID", "PASSWORD");
     while (WiFi.status() != WL_CONNECTED) delay(200);

@@ -84,16 +84,16 @@ static void test_ascii_pdu_limit() {
     okPort.begin();
     feedAsciiPdu(okStream, 253);
     okPort.task();
-    Frame frame;
-    TEST_ASSERT_TRUE(okPort.receive(frame));
-    TEST_ASSERT_EQUAL_UINT16(253, frame.size);
+    Frame* frame = okPort.receive();
+    TEST_ASSERT_NOT_NULL(frame);
+    TEST_ASSERT_EQUAL_UINT16(253, frame->size);
 
     FakeStream badStream;
     AsciiPort badPort(badStream);
     badPort.begin();
     feedAsciiPdu(badStream, 254);
     badPort.task();
-    TEST_ASSERT_FALSE(badPort.receive(frame));
+    TEST_ASSERT_NULL(badPort.receive());
     TEST_ASSERT_TRUE(badPort.stats().framingErrors > 0);
 }
 
@@ -105,11 +105,11 @@ static void test_ascii_two_frames_one_task_keeps_first() {
     feedAsciiPdu(stream, 1);
     feedAsciiPdu(stream, 1);
     port.task();
-    Frame frame;
-    TEST_ASSERT_TRUE(port.receive(frame));
-    TEST_ASSERT_EQUAL_UINT16(1, frame.size);
+    Frame* frame = port.receive();
+    TEST_ASSERT_NOT_NULL(frame);
+    TEST_ASSERT_EQUAL_UINT16(1, frame->size);
     TEST_ASSERT_TRUE(port.stats().overrunErrors > 0);
-    TEST_ASSERT_FALSE(port.receive(frame));
+    TEST_ASSERT_NULL(port.receive());
 }
 
 static void test_ascii_delimiter_change() {
@@ -152,8 +152,7 @@ static void test_ascii_bad_lrc_is_ignored() {
     const char bad[] = ":01030000000100\r\n";
     for (const char* p = bad; *p; ++p) stream.rx.push_back(static_cast<uint8_t>(*p));
     port.task();
-    Frame frame;
-    TEST_ASSERT_FALSE(port.receive(frame));
+    TEST_ASSERT_NULL(port.receive());
     TEST_ASSERT_TRUE(port.stats().crcErrors > 0);
 }
 

@@ -13,6 +13,7 @@
 // Requires a server certificate/key and a client CA for mutual authentication.
 // Replace the placeholders; never commit private keys.
 #include <ESP8266WiFi.h>
+#include <time.h>
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 
@@ -39,6 +40,9 @@ modbus::Server server(tlsServer, bank, TLS_UNIT);
 void setup() {
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     while (WiFi.status() != WL_CONNECTED) delay(200);
+    // Mutual TLS validates the client certificate dates; sync the clock first.
+    configTime(0, 0, "pool.ntp.org");
+    for (uint8_t i = 0; i < 20 && time(nullptr) < 1600000000; ++i) delay(500);
     tlsServer.server().setRSACert(&serverCert, &serverKey);
     tlsServer.server().setClientTrustAnchor(&clientCA);
     tlsServer.server().setSSLVersion(BR_TLS12, BR_TLS12);

@@ -16,13 +16,14 @@ class FakePort : public Port {
         : transactional_(transactional), serial_(serial) {}
     bool begin() override { return true; }
     void task() override {}
-    bool receive(Frame& frame) override {
-        if (rx.empty()) return false;
-        frame = rx.front();
+    Frame* receive() override {
+        if (rx.empty()) return nullptr;
+        current_ = rx.front();
         rx.erase(rx.begin());
-        return true;
+        return &current_;
     }
     bool send(const Frame& frame) override {
+        if (failSend) return false;
         tx.push_back(frame);
         return true;
     }
@@ -31,6 +32,7 @@ class FakePort : public Port {
     bool isSerialLine() const override { return serial_; }
     void setSerial(bool serial) { serial_ = serial; }
     void setConnected(bool value) { connected_ = value; }
+    void setFailSend(bool value) { failSend = value; }
     void push(const Frame& frame) { rx.push_back(frame); }
     std::vector<Frame> rx;
     std::vector<Frame> tx;
@@ -38,6 +40,27 @@ class FakePort : public Port {
     bool transactional_;
     bool serial_ = false;
     bool connected_ = true;
+    bool failSend = false;
+    Frame current_;
+};
+
+class PeerPort : public FakePort {
+  public:
+    PeerPort() : FakePort(false, true) {}
+    bool peerInfo(uint32_t, PeerInfo& info) override {
+        strcpy(info.address, "192.168.1.9");
+        info.port = 1502;
+        info.connection = 3;
+        info.secure = true;
+        info.role = 7;
+        return true;
+    }
+};
+
+class FailingPort : public FakePort {
+  public:
+    FailingPort() : FakePort(true) {}
+    bool send(const Frame&) override { return false; }
 };
 
 
@@ -46,11 +69,11 @@ class LoopbackPort : public Port {
     explicit LoopbackPort(bool transactional = false) : transactional_(transactional) {}
     bool begin() override { return true; }
     void task() override {}
-    bool receive(Frame& frame) override {
-        if (queue.empty()) return false;
-        frame = queue.front();
+    Frame* receive() override {
+        if (queue.empty()) return nullptr;
+        current_ = queue.front();
         queue.pop_front();
-        return true;
+        return &current_;
     }
     bool send(const Frame& frame) override {
         if (!peer) return false;
@@ -65,6 +88,7 @@ class LoopbackPort : public Port {
     bool transactional_;
     bool serial_ = false;
     bool connected_ = true;
+    Frame current_;
 };
 
 static Frame request(uint8_t unit, const uint8_t* pdu, uint16_t size) {
@@ -1249,6 +1273,249 @@ static void test_aggregator_multi_slave_into_server_bank() {
     TEST_ASSERT_EQUAL_HEX16(0x3333, v);
 }
 
+static void test_write_protection_and_global_lock() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111, 2);
+    bank.add(holding(20), 0x2222, 2, BlockAccess::ReadOnly);
+    bank.add(coil(0), 1, 2, BlockAccess::ReadOnly);
+    Server server(port, bank, 1);
+
+    const uint8_t single[] = {0x06, 0x00, 0x14, 0xBE, 0xEF};
+    port.push(request(1, single, sizeof(single)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x86, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(20), value));
+    TEST_ASSERT_EQUAL_HEX16(0x2222, value);
+
+    const uint8_t multi[] = {0x10, 0x00, 0x14, 0x00, 0x02, 0x04, 0x11, 0x11, 0x22, 0x22};
+    port.push(request(1, multi, sizeof(multi)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x90, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[1].pdu[1]);
+    TEST_ASSERT_TRUE(bank.read(holding(21), value));
+    TEST_ASSERT_EQUAL_HEX16(0x2222, value);  // atomic rejection
+
+    const uint8_t coil[] = {0x05, 0x00, 0x00, 0xFF, 0x00};
+    port.push(request(1, coil, sizeof(coil)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x85, port.tx[2].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[2].pdu[1]);
+
+    bank.setReadOnly(true);
+    const uint8_t write[] = {0x06, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, write, sizeof(write)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x86, port.tx[3].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[3].pdu[1]);
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[4].pdu[0]);
+}
+
+static Result rejectOverLimit(void*, Area, uint16_t, uint16_t value) {
+    if (value == 0x00FF) return Result::ServerBusy;
+    return value > 0x0100 ? Result::IllegalValue : Result::Ok;
+}
+
+static void test_write_validator_maps_exceptions() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0);
+    bank.setWriteValidator(&rejectOverLimit);
+    Server server(port, bank, 1);
+
+    const uint8_t invalid[] = {0x06, 0x00, 0x00, 0x01, 0x01};
+    port.push(request(1, invalid, sizeof(invalid)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x86, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+
+    const uint8_t busy[] = {0x06, 0x00, 0x00, 0x00, 0xFF};
+    port.push(request(1, busy, sizeof(busy)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x86, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x06, port.tx[1].pdu[1]);
+
+    const uint8_t ok[] = {0x06, 0x00, 0x00, 0x00, 0x10};
+    port.push(request(1, ok, sizeof(ok)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x06, port.tx[2].pdu[0]);
+}
+
+static bool g_peerSeen = false;
+static bool authPeer(void*, const PeerInfo& peer, uint8_t function, uint16_t address) {
+    g_peerSeen = (strcmp(peer.address, "192.168.1.9") == 0 && peer.port == 1502 &&
+                  peer.connection == 3 && peer.secure && peer.role == 7 &&
+                  function == 0x03 && address == 0);
+    return g_peerSeen;
+}
+
+static void test_authorization_receives_peer_info() {
+    PeerPort port;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1234);
+    Server server(port, bank, 1);
+    server.onAuthorizePeer(&authPeer);
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_TRUE(g_peerSeen);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[0]);
+}
+
+static void test_rejected_begin_keeps_server_blocked() {
+    FakePort port(false, true);
+    StaticBank<128, 32> bank;
+    Server server(port, bank, 0);
+    TEST_ASSERT_FALSE(server.begin());
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(77, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+}
+
+static void test_fc07_without_hooks_is_illegal_function() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    Server server(port, bank, 1);
+    const uint8_t status[] = {0x07};
+    port.push(request(1, status, sizeof(status)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x87, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[0].pdu[1]);
+}
+
+class IdOrderHooks : public DeviceHooks {
+  public:
+    Result serverId(uint8_t* data, uint16_t capacity, uint16_t& length) override {
+        if (capacity < 3) return Result::ServerFailure;
+        memcpy(data, "DEV", 3);
+        length = 3;
+        return Result::Ok;
+    }
+    uint8_t runIndicator() override { return 0x00; }
+    Result additionalData(uint8_t* data, uint16_t capacity, uint16_t& length) override {
+        if (capacity < 2) return Result::ServerFailure;
+        memcpy(data, "XY", 2);
+        length = 2;
+        return Result::Ok;
+    }
+};
+
+static void test_fc11_field_order_and_capacity() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    IdOrderHooks hooks;
+    Server server(port, bank, 1, &hooks);
+    const uint8_t id[] = {0x11};
+    port.push(request(1, id, sizeof(id)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x11, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(6, port.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8('D', port.tx[0].pdu[2]);
+    TEST_ASSERT_EQUAL_UINT8('E', port.tx[0].pdu[3]);
+    TEST_ASSERT_EQUAL_UINT8('V', port.tx[0].pdu[4]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, port.tx[0].pdu[5]);
+    TEST_ASSERT_EQUAL_UINT8('X', port.tx[0].pdu[6]);
+    TEST_ASSERT_EQUAL_UINT8('Y', port.tx[0].pdu[7]);
+    TEST_ASSERT_EQUAL_UINT16(8, port.tx[0].size);
+}
+
+class LongIdHooks : public DeviceHooks {
+  public:
+    const char* deviceId(uint8_t objectId) override {
+        if (objectId == 0) return longName_;
+        if (objectId == 1) return "P1";
+        return nullptr;
+    }
+    char longName_[251] = {0};
+    LongIdHooks() {
+        for (uint16_t i = 0; i < 250; ++i) longName_[i] = 'A';
+    }
+};
+
+static void test_fc2b_conformity_stable_and_long_object() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    LongIdHooks hooks;
+    Server server(port, bank, 1, &hooks);
+
+    const uint8_t basic[] = {0x2B, 0x0E, 0x01, 0x00};
+    port.push(request(1, basic, sizeof(basic)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[0].pdu[3]);
+    TEST_ASSERT_EQUAL_UINT8(1, port.tx[0].pdu[6]);  // object 0 skipped, object 1 returned
+    TEST_ASSERT_EQUAL_UINT8(1, port.tx[0].pdu[7]);
+
+    const uint8_t regular[] = {0x2B, 0x0E, 0x02, 0x00};
+    port.push(request(1, regular, sizeof(regular)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[1].pdu[3]);
+
+    const uint8_t specific[] = {0x2B, 0x0E, 0x04, 0x00};
+    port.push(request(1, specific, sizeof(specific)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0xAB, port.tx[2].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x04, port.tx[2].pdu[1]);
+}
+
+static void test_file_record_address_validation() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    TestHooks hooks;
+    Server server(port, bank, 1, &hooks);
+
+    const uint8_t badFile[] = {0x14, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, badFile, sizeof(badFile)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x94, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[1]);
+
+    const uint8_t badRecord[] = {0x15, 0x09, 0x06, 0x00, 0x01, 0x27, 0x10,
+                                 0x00, 0x01, 0x12, 0x34};
+    port.push(request(1, badRecord, sizeof(badRecord)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x95, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[1].pdu[1]);
+}
+
+static void test_client_send_failure_does_not_callback() {
+    FailingPort port;
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    TEST_ASSERT_FALSE(g_called);
+    TEST_ASSERT_TRUE(client.lastError() == Result::Busy);
+}
+
+static void test_client_next_request_timeout() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    client.setNextTimeout(100);
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    g_now += 150;
+    g_called = false;
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Timeout);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    g_now += 150;
+    client.task();
+    TEST_ASSERT_FALSE(g_called);  // default 1000 ms still pending
+    g_now += 1000;
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Timeout);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -1309,6 +1576,16 @@ int main(int, char**) {
     RUN_TEST(test_integration_tcp_to_tcp);
     RUN_TEST(test_gateway_forwards_tcp_to_rtu);
     RUN_TEST(test_aggregator_multi_slave_into_server_bank);
+    RUN_TEST(test_write_protection_and_global_lock);
+    RUN_TEST(test_write_validator_maps_exceptions);
+    RUN_TEST(test_authorization_receives_peer_info);
+    RUN_TEST(test_rejected_begin_keeps_server_blocked);
+    RUN_TEST(test_fc07_without_hooks_is_illegal_function);
+    RUN_TEST(test_fc11_field_order_and_capacity);
+    RUN_TEST(test_fc2b_conformity_stable_and_long_object);
+    RUN_TEST(test_file_record_address_validation);
+    RUN_TEST(test_client_send_failure_does_not_callback);
+    RUN_TEST(test_client_next_request_timeout);
     return UNITY_END();
 }
 #endif

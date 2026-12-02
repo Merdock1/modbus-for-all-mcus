@@ -7,21 +7,22 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 | Feature | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | RTU server/client | yes | yes | yes | yes |
-| ASCII server/client | yes (908/1234 B static) | yes | yes | yes |
+| ASCII server/client | yes (663/990 B static) | yes | yes | yes |
 | TCP | no (no integrated stack) | with Ethernet shield | with Ethernet stack | yes |
 | TLS | **no** (physical RAM limit) | no practical | depends on TLS stack | client; server ESP8266 |
 | Holding registers | user block (example 32) | user block | user block | user block |
 | FC14/15 file records | compiled out | on | on | on |
 | FC08 diagnostics | compiled out | on | on | on |
 | FC2B device ID | compiled out | on | on | on |
-| Request/response frames | one each, member storage | same | same | same |
+| Frame copies | server: zero (port frame in place); client: one request | same | same | same |
 | Dynamic allocation in data path | none | none | none | none |
 
 ## Why these defaults
 
 ATmega328P has 2048 B RAM.  `Server` + `RtuPort` + a 32-entry bank measured
-**1144 B** static, with a **273 B** worst frame; ASCII measured 908 B server
-and 1234 B client.  A 128-entry bank alone would consume 768 B and leave no
+**664 B** static, with a smaller worst frame; the RTU client measured **979 B**
+and ASCII **663 B server / 990 B client**.  A 128-entry bank alone would consume
+768 B and leave no
 room for the sketch.  Therefore:
 
 - examples use a 32-value holding block and `MODBUS_MAX_PENDING=2`;
@@ -34,6 +35,32 @@ room for the sketch.  Therefore:
 The board can override any of these macros before including the library.  The
 CI `scripts/avr_budget.sh` fails if the RTU/ASCII server/client crosses
 1600 B static or 400 B worst stack frame.
+
+## ESP-IDF and RTOS
+
+Native ESP-IDF support is **not implemented**.  The current transports depend on
+Arduino `Stream`, `millis()`/`micros()` and `pinMode()`, and do not ship
+`CMakeLists.txt` or `idf_component.yml`.
+
+Two options, in order of effort:
+
+1. **Arduino as an ESP-IDF component** (recommended first step).  Keep the
+   Arduino core and use the existing examples; document the component
+   registration and the UART configuration.  This does not add native IDF
+   ports but unblocks ESP-IDF projects today.
+2. **Native ports** (a separate project).  Add a small `modbus::hal` layer for
+   time, DE/RE GPIO and byte streams; implement `UartPort` over the IDF UART
+   driver (RS-485 mode, RX timeout for t3.5) and `SocketPort`/`TlsPort` over
+   LwIP/esp-tls.  The core and services do not need to change.
+
+RTOS rules for the current library:
+
+- call every `task()` for one port from a single task;
+- the register bank points at application variables: protect multi-register
+  values with the application's mutex (`lock`/`unlock` hooks are not built in);
+- the transports call `millis()`/`micros()` directly; there is no injectable
+  clock in the ports yet;
+- no global mutable state is used by the library.
 
 ## What is intentionally not on Nano
 

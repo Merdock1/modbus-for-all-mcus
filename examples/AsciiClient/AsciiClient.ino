@@ -7,7 +7,7 @@
  * Wiring: MAX485/UART; use 7E1 if the remote device requires it.
  * USER SETTINGS: MB_SERIAL, MB_BAUD and MB_SLAVE.
  *
- * Nano: about 1234 B static; the sketch must stay small.
+ * Nano: about 990 B static; the sketch must stay small.
  */
 // ASCII client (master). AVR: Serial; ESP32/STM32: Serial1.
 #include <modbus/Modbus.h>

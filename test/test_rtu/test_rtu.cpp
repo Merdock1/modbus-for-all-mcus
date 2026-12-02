@@ -98,8 +98,7 @@ static void test_rtu_oversize_frame_is_rejected() {
     slavePort.task();
     advance(5000);
     server.task();
-    Frame frame;
-    TEST_ASSERT_FALSE(slavePort.receive(frame));
+    TEST_ASSERT_NULL(slavePort.receive());
     TEST_ASSERT_TRUE(slavePort.stats().framingErrors > 0);
     TEST_ASSERT_TRUE(slavePort.stats().overrunErrors > 0);
 }
@@ -120,8 +119,7 @@ static void test_rtu_random_bytes_do_not_crash() {
         port.task();
         advance(5000);
         port.task();
-        Frame frame;
-        while (port.receive(frame)) { }
+        while (port.receive()) { }
         stream.rx.clear();
         stream.pos = 0;
     }

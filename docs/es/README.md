@@ -1,6 +1,7 @@
 # Documentación en español
 
 - [Protocolo](PROTOCOL.md)
+- [Referencia de API](API.md)
 - [Errores](ERRORS.md)
 - [AVR/Nano](AVR.md)
 - [Arquitectura](ARCHITECTURE.md)

@@ -1,6 +1,6 @@
 {
   "name": "Modbus for All MCUs",
-  "version": "5.0.0-beta.1",
+  "version": "5.0.0-beta.2",
   "description": "Composition-based Modbus RTU/TCP library: server, client, gateway and aggregator for Arduino-class MCUs (TLS in development).",
   "keywords": ["modbus", "rtu", "tcp", "gateway", "aggregator", "arduino", "esp8266", "esp32", "stm32", "rp2040"],
   "authors": [

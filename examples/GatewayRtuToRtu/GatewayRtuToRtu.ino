@@ -36,11 +36,11 @@ modbus::Gateway gateway(downstream, upstream, millis, 1000);
 
 void setup() {
 #if defined(ESP32)
-    DOWN_SERIAL.begin(MB_BAUD, SERIAL_8N1, DOWN_RX, DOWN_TX);
-    UP_SERIAL.begin(MB_BAUD, SERIAL_8N1, UP_RX, UP_TX);
+    DOWN_SERIAL.begin(MB_BAUD, SERIAL_8E1, DOWN_RX, DOWN_TX);
+    UP_SERIAL.begin(MB_BAUD, SERIAL_8E1, UP_RX, UP_TX);
 #else
-    DOWN_SERIAL.begin(MB_BAUD);
-    UP_SERIAL.begin(MB_BAUD);
+    DOWN_SERIAL.begin(MB_BAUD, SERIAL_8E1);
+    UP_SERIAL.begin(MB_BAUD, SERIAL_8E1);
 #endif
     gateway.begin();
     gateway.addRoute(/*downstream unit=*/1, /*upstream unit=*/1);
