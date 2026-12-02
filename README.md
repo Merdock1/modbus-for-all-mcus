@@ -4,8 +4,11 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 (later) **Modbus/TCP Security**, with **server**, **client**, **gateway** and
 **aggregator** built from small modules.
 
-> Status: **5.0.0-beta.1**. Core, services, RTU and TCP transports are
-> implemented; **68 host tests** cover RTU/ASCII/TCP byte-level transports, server, client, gateway, aggregator, error handling and the base function-code set.  The base RTU server/client now fits an Arduino Nano (see [docs/AVR.md](docs/AVR.md)).
+> Status: **5.0.0-beta.2**. Core, services, RTU and TCP transports are
+> implemented; **79 host tests** cover RTU/ASCII/TCP byte-level transports,
+> server, client, gateway, aggregator, application write policy, authorization
+> and the function-code set.  The base RTU server/client now fits an Arduino
+> Nano: 664 B server, 979 B client (see [docs/AVR.md](docs/AVR.md)).
 > TLS client and ESP8266 BearSSL server are experimental; role authorization
 > and OpenSSL peer testing are still pending. The stable 4.x line
 > remains at [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266)
@@ -15,7 +18,7 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 
 ```
 core/        Frame, RegisterBank, Pdu, Result, Address   (no network, host-testable)
-transport/   Port interface + RtuPort, TcpPort
+transport/   Port interface + RtuPort, AsciiPort, TcpPort, TlsPort (experimental)
 services/    Server, Client, Gateway, Aggregator
 ```
 
@@ -25,6 +28,7 @@ forwards raw PDUs between two ports. An `Aggregator` polls slaves into a local
 server map. No CRTP, no inheritance hierarchy, no `onRaw` spaghetti.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The complete public API is in [docs/API.md](docs/API.md).
 
 ## Implemented API
 
@@ -41,8 +45,9 @@ modbus::RtuPort port(Serial, /*dePin=*/-1);
 modbus::Server server(port, bank, /*unit=*/1);
 
 void setup() {
+    Serial.begin(9600, SERIAL_8E1);  // Modbus RTU default: 8E1
     bank.addBlock(modbus::Area::Holding, 0, holding, 32);
-    port.begin();
+    server.begin();  // validates the unit and starts the port
 }
 void loop() { server.task(); }
 ```
@@ -126,7 +131,7 @@ wiring and routing rules.
 - For AVR + W5x00, include `Ethernet.h` and instantiate
   `TcpServerPort<EthernetServer, EthernetClient>` /
   `TcpClientPort<EthernetClient>`.
-- TLS: planned as another `Port` adapter, not a change to the core.
+- TLS: an experimental `Port` adapter, not a change to the core.
 
 ## Compatibility line
 

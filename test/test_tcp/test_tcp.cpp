@@ -96,6 +96,8 @@ static uint32_t g_now = 1000;
 static unsigned long clockNow() { return g_now; }
 static bool g_called = false;
 static Result g_result = Result::Ok;
+static bool g_accepted = false;
+static void onAccept(void*, uint8_t, FakeClient&) { g_accepted = true; }
 static void onResponse(void*, Result result, const Frame&) {
     g_called = true;
     g_result = result;
@@ -105,6 +107,7 @@ void setUp() {
     g_now = 1000;
     g_called = false;
     g_result = Result::Ok;
+    g_accepted = false;
     pendingLinks().clear();
 }
 void tearDown() {}
@@ -173,6 +176,26 @@ static void test_tcp_idle_timeout_closes_connection() {
     TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().timeouts);
 }
 
+static void test_tcp_peer_info_and_role() {
+    TestTcpServer serverPort(502);
+    serverPort.onAccept(&onAccept);
+    serverPort.begin();
+    TestTcpClient clientPort;
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 3), 502));
+    serverPort.task();
+    TEST_ASSERT_TRUE(g_accepted);
+    PeerInfo info;
+    TEST_ASSERT_TRUE(serverPort.peerInfo(0x100, info));  // slot 0, generation 1
+    TEST_ASSERT_EQUAL_STRING("127.0.0.3", info.address);
+    TEST_ASSERT_EQUAL_UINT8(0, info.connection);
+    TEST_ASSERT_FALSE(info.secure);
+    serverPort.setPeerRole(0, 5);
+    TEST_ASSERT_TRUE(serverPort.peerInfo(0x100, info));
+    TEST_ASSERT_EQUAL_UINT8(5, info.role);
+    TEST_ASSERT_NOT_NULL(serverPort.clientAt(0));
+}
+
 static void test_tcp_partial_pdu_times_out() {
     TestTcpServer serverPort(502, 100);
     TestTcpClient clientPort;
@@ -205,6 +228,7 @@ int main(int, char**) {
     RUN_TEST(test_tcp_partial_header_waits);
     RUN_TEST(test_tcp_partial_pdu_times_out);
     RUN_TEST(test_tcp_idle_timeout_closes_connection);
+    RUN_TEST(test_tcp_peer_info_and_role);
     return UNITY_END();
 }
 #endif

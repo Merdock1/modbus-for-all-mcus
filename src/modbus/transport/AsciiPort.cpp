@@ -4,6 +4,35 @@ AsciiPort::AsciiPort(Stream& stream, int16_t dePin, bool deDirect, uint32_t baud
     : stream_(stream), dePin_(dePin), deDirect_(deDirect), timeoutMs_(1000) {
     (void)baud;
 }
+#if defined(ARDUINO)
+AsciiPort::AsciiPort(HardwareSerial& stream, int16_t dePin, bool deDirect, uint32_t baud)
+    : stream_(stream), hardware_(&stream), dePin_(dePin), deDirect_(deDirect),
+      timeoutMs_(1000) {
+    (void)baud;
+}
+#endif
+bool AsciiPort::configureSerial(uint32_t baud, uint8_t config) {
+#if defined(ARDUINO)
+    if (!hardware_) return false;
+#if defined(ESP8266)
+    hardware_->begin(baud, static_cast<SerialConfig>(config));
+#else
+    hardware_->begin(baud, config);
+#endif
+    return true;
+#else
+    (void)baud;
+    (void)config;
+    return false;
+#endif
+}
+void AsciiPort::discardInput() {
+    while (stream_.available() > 0) stream_.read();
+    hasFrame_ = false;
+    inFrame_ = false;
+    resetFrame();
+    lastCharMs_ = static_cast<uint32_t>(millis());
+}
 uint8_t AsciiPort::lrc(const uint8_t* data, uint16_t length) {
     uint8_t sum = 0;
     for (uint16_t i = 0; i < length; ++i) sum = static_cast<uint8_t>(sum + data[i]);
@@ -104,11 +133,10 @@ void AsciiPort::finishFrame() {
     hasFrame_ = true;
     ++stats_.rxFrames;
 }
-bool AsciiPort::receive(Frame& frame) {
-    if (!hasFrame_) return false;
-    frame = frame_;
+Frame* AsciiPort::receive() {
+    if (!hasFrame_) return nullptr;
     hasFrame_ = false;
-    return true;
+    return &frame_;
 }
 void AsciiPort::task() {
     while (stream_.available() > 0) {

@@ -13,19 +13,19 @@ Serial Line V1.02.
 | 0x04 | Read Input Registers | RegisterBank |
 | 0x05 | Write Single Coil | RegisterBank |
 | 0x06 | Write Single Register | RegisterBank |
-| 0x07 | Read Exception Status | `DeviceHooks::exceptionStatus()` |
+| 0x07 | Read Exception Status | `DeviceHooks::exceptionStatus()`; exception 01 without hooks |
 | 0x08 | Diagnostics | 0x00 echo, 0x01 restart (no response in listen-only), 0x02 register, 0x03 ASCII end delimiter, 0x04 listen-only, 0x0A clear, 0x0B-0x12 counters (NAK/busy/overrun included), 0x14 clear overrun |
 | 0x0B | Get Comm Event Counter | status word + event count from `ServerState` |
 | 0x0C | Get Comm Event Log | status, event count, message count and up to 64 event bytes |
 | 0x0F | Write Multiple Coils | RegisterBank, limit 1968 |
 | 0x10 | Write Multiple Registers | RegisterBank, limit 123 |
-| 0x11 | Report Server ID | `DeviceHooks::serverId()`, run indicator 0xFF |
-| 0x14 | Read File Record | `DeviceHooks::readFile()` |
-| 0x15 | Write File Record | `DeviceHooks::writeFile()` |
+| 0x11 | Report Server ID | `serverId()` (capacity-aware), `runIndicator()` and `additionalData()` in APP field order |
+| 0x14 | Read File Record | `DeviceHooks::readFile()`, file 1..0xFFFF / record 0..0x270F |
+| 0x15 | Write File Record | `DeviceHooks::writeFile()`, same address validation |
 | 0x16 | Mask Write Register | RegisterBank |
 | 0x17 | Read/Write Multiple Registers | RegisterBank, read <=125 / write <=121 |
 | 0x18 | Read FIFO Queue | `DeviceHooks::readFifo()`, max 31 values; two-byte byte count (APP §6.18) |
-| 0x2B/0x0E | Read Device Identification | `DeviceHooks::deviceId()` basic/regular/extended/specific |
+| 0x2B/0x0E | Read Device Identification | `deviceId()`, stable `deviceIdConformity()`, skip objects that cannot fit a PDU |
 
 A `Server` without `DeviceHooks` returns IllegalFunction for the hook-based
 codes. 0x0B/0x0C return the `ServerState` event and message counters; their
@@ -64,13 +64,17 @@ buffer; `readDeviceId` returns a single page.
 
 - 01 IllegalFunction: unknown function code or unsupported optional code.
 - 02 IllegalAddress: missing register, file, object or FIFO.
-- 03 IllegalValue: bad quantity, byte count, PDU length or record structure.
+- 03 IllegalValue: bad quantity, byte count, PDU length, record structure, or
+  a write to a read-only/locked block.
 - 04 ServerFailure: allocation/internal callback failure.
 - PDU <= 253 bytes; RTU ADU <= 256; TCP ADU <= 260; MBAP length 2..254.
 - FC01/02 <= 2000 bits; FC03/04 <= 125 words; FC0F <= 1968 bits;
   FC10 <= 123 words; FC17 read <= 125 / write <= 121; FC14 read <= 124
   words; FC15 write <= 122 words and data length <= 251; FIFO <= 31;
   device ID response <= 253.  File records are compiled out on ATmega328P.
+- FC2B/0E reports the same conformity byte for every read code (APP §6.21);
+  an object longer than 244 characters is skipped and, if no object fits,
+  the response is exception 04.
 
 ## Transport notes
 
@@ -79,7 +83,8 @@ buffer; `readDeviceId` returns a single page.
   max 513 characters, no transaction ids. FC08/03 changes the **end**
   delimiter (`CHAR 00`) and is rejected with exception 01 on non-ASCII.
 - TCP uses MBAP; unit id is preserved for gateways.
-- TLS is the same PDU layer over a TLS `Port`; it is not implemented yet.
+- TLS is the same PDU layer over a TLS `Port`; experimental, not certified as
+  MODBUS/TCP Security.
 - On serial lines a broadcast write (unit 0) is sent once, never answered, and
   blocks new requests for 100 ms; broadcast reads are rejected.
 - Client exception responses are reported as `Result::ExceptionReceived`; the
@@ -94,8 +99,11 @@ class DeviceHooks {
   virtual Result readFifo(uint16_t address, uint16_t* out, uint16_t& count);
   virtual uint8_t exceptionStatus();
   virtual Result diagnostics(uint16_t subfunction, uint16_t data, uint16_t& out);
-  virtual Result serverId(uint8_t* out, uint16_t& length);
+  virtual Result serverId(uint8_t* out, uint16_t capacity, uint16_t& length);
+  virtual uint8_t runIndicator();
+  virtual Result additionalData(uint8_t* out, uint16_t capacity, uint16_t& length);
   virtual const char* deviceId(uint8_t objectId);
+  virtual uint8_t deviceIdConformity();
 };
 ```
 

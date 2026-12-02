@@ -4,9 +4,33 @@ RtuPort::RtuPort(Stream& stream, int16_t dePin, bool deDirect, uint32_t baud)
     : stream_(stream), dePin_(dePin), deDirect_(deDirect), baud_(baud), interFrameUs_(1750) {
     setBaudrate(baud);
 }
+#if defined(ARDUINO)
+RtuPort::RtuPort(HardwareSerial& stream, int16_t dePin, bool deDirect, uint32_t baud)
+    : stream_(stream), dePin_(dePin), deDirect_(deDirect), baud_(baud), interFrameUs_(1750),
+      hardware_(&stream) {
+    setBaudrate(baud);
+}
+#endif
 void RtuPort::setBaudrate(uint32_t baud) {
     baud_ = baud ? baud : 9600;
     interFrameUs_ = (baud_ > 19200) ? 1750UL : (38500000UL / baud_);
+    charUs_ = 11000000UL / baud_;  // 11 bits per character
+}
+bool RtuPort::configureSerial(uint32_t baud, uint8_t config) {
+#if defined(ARDUINO)
+    if (!hardware_) return false;
+#if defined(ESP8266)
+    hardware_->begin(baud, static_cast<SerialConfig>(config));
+#else
+    hardware_->begin(baud, config);
+#endif
+    setBaudrate(baud);
+    return true;
+#else
+    (void)baud;
+    (void)config;
+    return false;
+#endif
 }
 bool RtuPort::begin() {
     if (dePin_ >= 0) {
@@ -14,7 +38,10 @@ bool RtuPort::begin() {
         digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);
     }
     rxLen_ = 0;
+    pduLen_ = 0;
+    tailLen_ = 0;
     hasPending_ = false;
+    lastByteUs_ = static_cast<uint32_t>(micros());
     resetStats();
     return true;
 }
@@ -32,27 +59,24 @@ uint16_t RtuPort::crc16(uint8_t address, const uint8_t* data, uint16_t length) c
     }
     return crc;
 }
-bool RtuPort::receive(Frame& frame) {
-    if (!hasPending_) return false;
-    frame = pending_;
+Frame* RtuPort::receive() {
+    if (!hasPending_) return nullptr;
     hasPending_ = false;
-    return true;
+    return &pending_;
 }
 void RtuPort::parse() {
-    if (rxLen_ < 4 || rxLen_ > kMaxRtuAdu) {
+    if (rxLen_ < 4 || rxLen_ > kMaxRtuAdu || pduLen_ < 1 || tailLen_ != 2) {
         ++stats_.framingErrors;
         return;
     }
-    const uint8_t address = rx_[0];
-    const uint16_t received = static_cast<uint16_t>(rx_[rxLen_ - 2]) |
-                              static_cast<uint16_t>(static_cast<uint16_t>(rx_[rxLen_ - 1]) << 8);
-    const uint16_t computed = crc16(address, rx_ + 1, static_cast<uint16_t>(rxLen_ - 3));
+    const uint16_t received = static_cast<uint16_t>(tail_[0]) |
+                              static_cast<uint16_t>(static_cast<uint16_t>(tail_[1]) << 8);
+    const uint16_t computed = crc16(pending_.unit, pending_.pdu, pduLen_);
     if (received != computed) {
         ++stats_.crcErrors;
         return;
     }
-    const uint16_t pduSize = static_cast<uint16_t>(rxLen_ - 3);
-    if (pduSize < 1 || pduSize > kMaxPdu) {
+    if (pduLen_ > kMaxPdu) {
         ++stats_.framingErrors;
         return;
     }
@@ -60,37 +84,83 @@ void RtuPort::parse() {
         ++stats_.framingErrors;
         return;
     }
-    pending_.unit = address;
-    pending_.size = pduSize;
-    pending_.broadcast = (address == 0);
+    pending_.size = pduLen_;
+    pending_.broadcast = (pending_.unit == 0);
     pending_.response = false;
-    memcpy(pending_.pdu, rx_ + 1, pduSize);
     hasPending_ = true;
     ++stats_.rxFrames;
 }
 void RtuPort::task() {
     if (!stream_.available() && rxLen_ == 0) return;
     while (stream_.available() > 0) {
+        const uint32_t now = static_cast<uint32_t>(micros());
+        if (rxLen_ > 0) {
+            const uint32_t gap = now - lastByteUs_;
+            if (gap >= interFrameUs_) {
+                parse();
+                rxLen_ = 0;
+                pduLen_ = 0;
+                tailLen_ = 0;
+            } else if (gap > (charUs_ + (charUs_ >> 1))) {
+                // Gap longer than 1.5 characters inside a frame: SL §2.5.1.1.
+                rxLen_ = 0;
+                pduLen_ = 0;
+                tailLen_ = 0;
+                ++stats_.framingErrors;
+            }
+        }
         const int value = stream_.read();
         if (value < 0) break;
         if (rxLen_ >= kMaxRtuAdu) {
             rxLen_ = 0;
+            pduLen_ = 0;
+            tailLen_ = 0;
             ++stats_.framingErrors;
             ++stats_.overrunErrors;
             while (stream_.available() > 0) stream_.read();
             return;
         }
-        rx_[rxLen_++] = static_cast<uint8_t>(value);
+        const uint8_t byte = static_cast<uint8_t>(value);
+        if (rxLen_ == 0) {
+            pending_.unit = byte;
+            pduLen_ = 0;
+            tailLen_ = 0;
+        } else if (tailLen_ < 2) {
+            tail_[tailLen_++] = byte;
+        } else {
+            if (pduLen_ >= kMaxPdu) {
+                rxLen_ = 0;
+                pduLen_ = 0;
+                tailLen_ = 0;
+                ++stats_.framingErrors;
+                ++stats_.overrunErrors;
+                while (stream_.available() > 0) stream_.read();
+                return;
+            }
+            pending_.pdu[pduLen_++] = tail_[0];
+            tail_[0] = tail_[1];
+            tail_[1] = byte;
+        }
+        ++rxLen_;
         ++stats_.rxBytes;
-        lastByteUs_ = static_cast<uint32_t>(micros());
+        lastByteUs_ = now;
     }
-    if (rxLen_ > 0 && (micros() - lastByteUs_) >= interFrameUs_) {
+    if (rxLen_ > 0 && (static_cast<uint32_t>(micros()) - lastByteUs_) >= interFrameUs_) {
         parse();
         rxLen_ = 0;
+        pduLen_ = 0;
+        tailLen_ = 0;
     }
 }
 bool RtuPort::send(const Frame& frame) {
     if (frame.size < 1 || frame.size > kMaxPdu) return false;
+    // SL §2.5.1.1: keep the line silent for t3.5 before driving the driver
+    // enable.  Without this a fast reply can collide with the last request
+    // byte (M3).
+    if (lastByteUs_ != 0) {
+        const uint32_t elapsed = static_cast<uint32_t>(micros()) - lastByteUs_;
+        if (elapsed < interFrameUs_) delayMicroseconds(interFrameUs_ - elapsed);
+    }
     const uint8_t address = frame.unit;
     const uint16_t crc = crc16(address, frame.pdu, frame.size);
     if (dePin_ >= 0) digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? HIGH : LOW);
@@ -109,5 +179,13 @@ bool RtuPort::send(const Frame& frame) {
         stats_.txBytes += static_cast<uint32_t>(frame.size) + 3U;
     }
     return ok;
+}
+void RtuPort::discardInput() {
+    while (stream_.available() > 0) stream_.read();
+    rxLen_ = 0;
+    pduLen_ = 0;
+    tailLen_ = 0;
+    hasPending_ = false;
+    lastByteUs_ = static_cast<uint32_t>(micros());
 }
 }

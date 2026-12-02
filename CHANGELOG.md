@@ -4,6 +4,56 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 `audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
+## [5.0.0-beta.2] — audit 2026-12-02
+
+### Added
+
+- **T1/G2** `Server::onAuthorizePeer` receives `PeerInfo` (dotted IPv4, remote
+  port, connection slot, TLS flag and application role).  TCP/TLS ports
+  implement `Port::peerInfo`; `TlsClientPort::setRole` records an
+  application-defined role after certificate validation.
+- **T2/G1** `BlockAccess::ReadOnly`, `RegisterBank::setReadOnly()` and a
+  `WriteValidator` callback.  FC05/06/0F/10/16/17 answer 03/04/06 before
+  changing the bank; multi-register writes are validated atomically.
+- **M8** capacity-aware `DeviceHooks::serverId(data, capacity, length)`;
+  `runIndicator()` and `additionalData()` separate the FC11 fields.
+- **T5** `deviceIdConformity()` is a device property (same byte for every read
+  code); oversized identification objects are skipped instead of generating an
+  unreachable page.
+- **N6** `Client::setNextTimeout(ms)` for one request; `setTimeout(ms)` for the
+  default.
+- **O1/O2/O3** memory: RTU receives directly into its `Frame`; `Server` no
+  longer owns a request frame; `Client` keeps only the request frame.
+
+### Changed
+
+- **API** `Port::receive()` now returns `Frame*` (the port-owned frame) instead
+  of copying into a caller frame.  Services process it in place.  Custom ports
+  must update the signature.
+- **T4** a rejected `Server::begin()` (unit 0/out of range or port failure)
+  blocks `task()` until a successful begin.
+- **M4** examples use 8E1 for RTU; `Server::begin(baud, config)` and
+  `Client::begin(baud, config)` configure a `HardwareSerial` when available.
+- **T6** TLS examples sync the clock before the handshake; README server
+  example calls `server.begin()` (T7).
+
+### Fixed
+
+- **N1** serial input is discarded before a new request, so a late answer
+  cannot satisfy the next one.
+- **N3** FC14/15 validate file 1..0xFFFF and record 0..0x270F (exception 02).
+- **N5** a send failure is returned once and does not invoke the callback.
+- **N7** FC11 writes Server ID, run indicator and additional data in APP order;
+  the 249-byte stack buffer is gone.
+- **M2/M3** t1.5 intra-frame guard and t3.5 silence before DE/RE.
+- **M8/FC07** without hooks the server answers exception 01 instead of 0.
+
+### Measured
+
+- Arduino Nano: RTU server **664 B** (was 1155), RTU client **979 B** (was
+  1470), ASCII server **663 B**, ASCII client **990 B**; `Pdu::process` stack
+  **90 B** (was 273).  Host tests: **79**.
+
 ## [5.0.0-beta.1]
 
 ### Fixed (audit 2026-11-30)

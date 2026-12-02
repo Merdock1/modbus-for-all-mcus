@@ -13,7 +13,7 @@
  *
  * Nano/Uno:
  *   32 holding registers by default; FC14/15 are compiled out on ATmega328P.
- *   Measured RTU server: about 1155 B static, leaving room for the sketch.
+ *   Measured RTU server: about 664 B static, leaving room for the sketch.
  */
 // RTU server (slave) with two holding registers and one coil.
 // AVR: Serial (pins 0/1). ESP32: Serial1 (16/17 by default). STM32: Serial1.
@@ -44,9 +44,10 @@ modbus::Server server(port, bank, MB_UNIT);
 
 void setup() {
 #if defined(ESP32)
-    MB_SERIAL.begin(MB_BAUD, SERIAL_8N1, MB_RX, MB_TX);
+    // Modbus RTU uses 8 data bits, even parity, 1 stop bit (SL §2.5.1).
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
 #else
-    MB_SERIAL.begin(MB_BAUD);
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
 #endif
     bank.addBlock(modbus::Area::Holding, 0, holdingValues, 2);
     bank.addBlock(modbus::Area::Coil, 0, coilValues, 1);

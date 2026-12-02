@@ -14,6 +14,7 @@
 // Port 802; replace the certificate placeholders with the provisioned CA and
 // the client certificate/key. Never commit private keys.
 #include <WiFi.h>
+#include <time.h>
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 
@@ -35,6 +36,10 @@ uint16_t value = 0;
 void setup() {
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     while (WiFi.status() != WL_CONNECTED) delay(200);
+    // Certificate validity is checked against the real clock.  A board that
+    // boots at 1970 cannot validate the server certificate.
+    configTime(0, 0, "pool.ntp.org");
+    for (uint8_t i = 0; i < 20 && time(nullptr) < 1600000000; ++i) delay(500);
     tls.client().setCACert(CA_CERT);
     tls.client().setCertificate(CLIENT_CERT);
     tls.client().setPrivateKey(CLIENT_KEY);
