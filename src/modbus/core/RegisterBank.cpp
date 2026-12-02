@@ -1,39 +1,54 @@
 #include "RegisterBank.h"
 namespace modbus {
-int16_t RegisterBank::find(Address address) const {
-    for (uint16_t i = 0; i < count_; ++i) {
-        if (entries_[i].address == address) return static_cast<int16_t>(i);
+RegisterBank::RegisterBank(Block* blocks, uint8_t capacity)
+    : blocks_(blocks), capacity_(capacity) {}
+RegisterBank::Block* RegisterBank::findBlock(Address address) {
+    for (uint8_t i = 0; i < used_; ++i) {
+        Block& b = blocks_[i];
+        if (b.area != address.area) continue;
+        if (address.offset < b.start) continue;
+        if (static_cast<uint32_t>(address.offset) >= static_cast<uint32_t>(b.start) + b.count) continue;
+        return &b;
     }
-    return -1;
+    return nullptr;
 }
-bool RegisterBank::add(Address address, uint16_t value, uint16_t count) {
-    if (count == 0 || static_cast<uint32_t>(address.offset) + count > 0x10000UL) return false;
-    for (uint16_t i = 0; i < count; ++i) {
-        Address current{address.area, static_cast<uint16_t>(address.offset + i)};
-        if (!contains(current)) {
-            if (count_ >= MODBUS_MAX_REGISTERS) return false;
-            entries_[count_++] = Entry{current, value};
-        }
+const RegisterBank::Block* RegisterBank::findBlock(Address address) const {
+    for (uint8_t i = 0; i < used_; ++i) {
+        const Block& b = blocks_[i];
+        if (b.area != address.area) continue;
+        if (address.offset < b.start) continue;
+        if (static_cast<uint32_t>(address.offset) >= static_cast<uint32_t>(b.start) + b.count) continue;
+        return &b;
     }
+    return nullptr;
+}
+bool RegisterBank::addBlock(Area area, uint16_t start, uint16_t* values, uint16_t count) {
+    if (!values || count == 0 || !blocks_ || used_ >= capacity_) return false;
+    if (static_cast<uint32_t>(start) + count > 0x10000UL) return false;
+    for (uint8_t i = 0; i < used_; ++i) {
+        const Block& b = blocks_[i];
+        if (b.area != area) continue;
+        const uint32_t end = static_cast<uint32_t>(start) + count;
+        const uint32_t bend = static_cast<uint32_t>(b.start) + b.count;
+        if (start < bend && b.start < end) return false;  // overlap
+    }
+    blocks_[used_++] = Block{area, start, values, count};
     return true;
 }
-bool RegisterBank::remove(Address address, uint16_t count) {
-    if (count == 0) return false;
-    bool any = false;
-    for (uint16_t i = 0; i < count; ++i) {
-        Address current{address.area, static_cast<uint16_t>(address.offset + i)};
-        int16_t at = find(current);
-        if (at < 0) continue;
-        entries_[at] = entries_[count_ - 1];
-        --count_;
-        any = true;
+bool RegisterBank::removeBlock(Area area, uint16_t start) {
+    for (uint8_t i = 0; i < used_; ++i) {
+        if (blocks_[i].area == area && blocks_[i].start == start) {
+            blocks_[i] = blocks_[used_ - 1];
+            --used_;
+            return true;
+        }
     }
-    return any;
+    return false;
 }
 bool RegisterBank::write(Address address, uint16_t value) {
-    int16_t at = find(address);
-    if (at < 0) return false;
-    entries_[at].value = value;
+    Block* b = findBlock(address);
+    if (!b) return false;
+    b->values[address.offset - b->start] = value;
     return true;
 }
 bool RegisterBank::write(Address address, const uint16_t* values, uint16_t count) {
@@ -47,9 +62,9 @@ bool RegisterBank::write(Address address, const uint16_t* values, uint16_t count
     return true;
 }
 bool RegisterBank::read(Address address, uint16_t& value) const {
-    int16_t at = find(address);
-    if (at < 0) return false;
-    value = entries_[at].value;
+    const Block* b = findBlock(address);
+    if (!b) return false;
+    value = b->values[address.offset - b->start];
     return true;
 }
 bool RegisterBank::read(Address address, uint16_t* values, uint16_t count) const {
@@ -59,5 +74,10 @@ bool RegisterBank::read(Address address, uint16_t* values, uint16_t count) const
     }
     return true;
 }
-bool RegisterBank::contains(Address address) const { return find(address) >= 0; }
+bool RegisterBank::contains(Address address) const { return findBlock(address) != nullptr; }
+uint16_t RegisterBank::count() const {
+    uint32_t total = 0;
+    for (uint8_t i = 0; i < used_; ++i) total += blocks_[i].count;
+    return static_cast<uint16_t>(total);
+}
 }

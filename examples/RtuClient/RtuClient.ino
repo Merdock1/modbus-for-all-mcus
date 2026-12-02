@@ -1,16 +1,15 @@
 /*
- * RtuClient — maestro Modbus RTU mínimo.
+ * RtuClient - minimal Modbus RTU master.
  *
- * Qué hace:
- *   Lee el registro holding 0 de la unidad 1 y lo deja en `value`.
- *   El resultado real se consulta con el callback o client.lastError();
- *   este ejemplo prioriza que se vea el flujo, no imprimir por Serial.
+ * What it does:
+ *   Reads holding register 0 from unit 1 into `value`.
+ *   Inspect client.lastError()/callback for the result; this example keeps the
+ *   loop small and does not print from the Modbus UART.
  *
- * Cableado: igual que RtuServer (MAX485, DE/RE, A/B, GND).
- * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_SLAVE, MB_DE_PIN.
+ * Wiring: RS-485 MAX485, DE/RE, A/B and GND.
+ * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_SLAVE and MB_DE_PIN.
  *
- * Nano: ~1470 B estáticos con RTU; el sketch de usuario debe ser pequeño.
- * Añadir impresión por Serial consume RAM/flash adicional.
+ * Nano: about 1470 B static; keep application code small.
  */
 // RTU client (master) for one holding register.
 // AVR: Serial (pins 0/1) or any Stream. ESP32: Serial1. STM32: Serial1.
@@ -27,7 +26,7 @@
   #define MB_SERIAL Serial
 #endif
 
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_SLAVE 1
 #define MB_DE_PIN -1

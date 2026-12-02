@@ -43,7 +43,7 @@ static void test_ascii_to_ascii_read_holding() {
     slaveStream.peer = &masterStream;
     AsciiPort masterPort(masterStream);
     AsciiPort slavePort(slaveStream);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(slavePort, bank, 1);
     Client client(masterPort, &clockNow, 1000);
@@ -119,7 +119,7 @@ static void test_ascii_delimiter_change() {
     slaveStream.peer = &masterStream;
     AsciiPort masterPort(masterStream);
     AsciiPort slavePort(slaveStream);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x4321);
     Server server(slavePort, bank, 1);
     Client client(masterPort, &clockNow, 1000);

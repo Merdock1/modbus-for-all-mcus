@@ -17,7 +17,7 @@ services/    Server, Client, Gateway, Aggregator
 ## Memoria
 
 - ATmega328P: 32 registros, 2 pendientes, FC14/15/08/2B desactivadas por defecto.
-- RTU: servidor 1293 B, cliente 1470 B; ASCII: 1057/1234 B.
+- RTU: servidor 1144 B, cliente 1470 B; ASCII: 908/1234 B.
 - `scripts/avr_budget.sh` verifica RAM y pila en CI.
 
 El documento completo en inglés está en [`../ARCHITECTURE.md`](../ARCHITECTURE.md).

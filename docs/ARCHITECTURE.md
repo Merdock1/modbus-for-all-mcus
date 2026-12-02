@@ -22,12 +22,14 @@ services/    Server, Client, Gateway, Aggregator
 ## Server
 
 ```cpp
-modbus::RegisterBank bank;
+uint16_t holding[32] = {0};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::RtuPort port(Serial, /*dePin=*/-1);
 modbus::Server server(port, bank, /*unit=*/1);
 
 void setup() {
-    bank.add(modbus::holding(0), 1234);
+    bank.addBlock(modbus::Area::Holding, 0, holding, 32);
     server.begin();
 }
 void loop() { server.task(); }
@@ -70,9 +72,12 @@ gateway.addRoute(/*downstream*/ 1, /*upstream*/ 7);
 
 ```cpp
 modbus::TcpServer localPort(502);
-modbus::RegisterBank bank;
+uint16_t map[32] = {0};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::Server local(localPort, bank, 0);
 modbus::Aggregator agg(local, millis);
+bank.addBlock(modbus::Area::Holding, 10, map, 2);
 agg.addHolding(client, 1, /*from*/ 0, /*to*/ 10, /*count*/ 2, 1000);
 ```
 

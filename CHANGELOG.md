@@ -4,7 +4,7 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 `audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
-## [Unreleased]
+## [5.0.0-beta.1]
 
 ### Fixed (audit 2026-11-30)
 
@@ -19,8 +19,8 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **C5** Server no longer copies a full `Frame` per request and `Pdu` no longer
   uses large temporary arrays for the base functions.  AVR defaults use 32
   registers, 4 pending transactions and file records disabled.  Measured on an
-  Uno: RTU server 1293 B static, worst frame 273 B; RTU client 1470 B,
-  worst task frame 39 B; ASCII server 1057 B, client 1234 B.  See `docs/AVR.md`.
+  Uno: RTU server 1144 B static, worst frame 273 B; RTU client 1470 B,
+  worst task frame 39 B; ASCII server 908 B, client 1234 B.  See `docs/AVR.md`.
 - **A1** FC18 response uses the two-byte byte count required by APP §6.18:
   `18 00 <byte-count> <fifo-count> ...`; more than 31 values returns exception 03.
 - **A2** FC10 and FC17 validate every address before writing; a rejected request
@@ -64,6 +64,11 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
   longer put two 260-byte frames on the stack.
 
 ### Added
+
+- D-2: `RegisterBank` now uses contiguous application-owned blocks (`Block`,
+  `addBlock`); `StaticBank<N,B>` is a test/sketch convenience.
+- D-7: example code comments are English; documentation stays Spanish.
+
 
 - Boundary conformance tests for FC03/FC10/FC17 and FC05 validation.
 - CONF §9 suite: Unit ID 255, first/last address, overflow and max blocks.

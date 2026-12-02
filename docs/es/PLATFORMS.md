@@ -8,6 +8,6 @@
 | Holding | 32 | 64 | 128 | 128 |
 | FC14/15, FC08, FC2B | fuera | sí | sí | sí |
 
-En 328P se reservan 1293 B para RTU servidor y 1470 B para cliente; ASCII
-1057/1234 B. Desactivar funciones avanzadas deja RAM para el sketch; si se
+En 328P se reservan 1144 B para RTU servidor y 1470 B para cliente; ASCII
+908/1234 B. Desactivar funciones avanzadas deja RAM para el sketch; si se
 reactivan, el compilador avisa. Ver [`../PLATFORMS.md`](../PLATFORMS.md).

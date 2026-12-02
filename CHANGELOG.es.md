@@ -1,6 +1,12 @@
 # Registro de cambios
 
-## [Unreleased]
+## [5.0.0-beta.1]
+
+### Añadido
+
+- D-2: `RegisterBank` usa bloques contiguos sobre arreglos del usuario;
+  `StaticBank<N,B>` queda como comodidad para tests/sketches.
+- D-7: comentarios del código y ejemplos en inglés; documentación en español.
 
 ### Corregido
 
