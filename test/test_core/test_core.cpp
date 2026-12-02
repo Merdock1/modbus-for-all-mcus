@@ -539,19 +539,19 @@ class BusyHooks : public DeviceHooks {
 };
 
 
-static void test_counters_nak_busy_overrun() {
+static void test_counters_busy_overrun() {
     FakePort port;
     RegisterBank bank;
     struct H : DeviceHooks {
-        Result serverId(uint8_t*, uint16_t&) override { return Result::ServerNak; }
+        Result serverId(uint8_t*, uint16_t&) override { return Result::ServerBusy; }
     } hooks;
     Server server(port, bank, 1, &hooks);
     const uint8_t id[] = {0x11};
     port.push(request(1, id, sizeof(id)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x91, port.tx[0].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x07, port.tx[0].pdu[1]);
-    const uint8_t counter[] = {0x08, 0x00, 0x10, 0x00, 0x00};
+    TEST_ASSERT_EQUAL_UINT8(0x06, port.tx[0].pdu[1]);
+    const uint8_t counter[] = {0x08, 0x00, 0x11, 0x00, 0x00};
     port.push(request(1, counter, sizeof(counter)));
     server.task();
     TEST_ASSERT_EQUAL_UINT16(1, readU16(port.tx[1].pdu + 3));
@@ -599,7 +599,7 @@ static void test_comm_event_counter_counts_success_only() {
     server.task();
     port.push(request(1, counter, sizeof(counter)));
     server.task();
-    TEST_ASSERT_EQUAL_UINT16(4, readU16(port.tx[5].pdu + 3));
+    TEST_ASSERT_EQUAL_UINT16(3, readU16(port.tx[5].pdu + 3));
 }
 
 static void test_authorization_broadcast_is_silent() {
@@ -616,6 +616,14 @@ static void test_authorization_broadcast_is_silent() {
     port.push(broadcast);
     server.task();
     TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+}
+
+
+static void test_serial_server_rejects_unit_zero() {
+    FakePort port(false, true);
+    RegisterBank bank;
+    Server server(port, bank, 0);
+    TEST_ASSERT_FALSE(server.begin());
 }
 
 static void test_server_serial_unit_filter() {
@@ -901,6 +909,10 @@ static void test_server_fc08_listen_only_and_restart() {
     port.push(request(1, restart, sizeof(restart)));
     server.task();
     TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());  // restart in listen-only: no response
+
+    TEST_ASSERT_EQUAL_UINT16(0, server.state().eventCount);
+    TEST_ASSERT_EQUAL_UINT8(1, server.state().eventLogLength);
+    TEST_ASSERT_EQUAL_UINT8(0x00, server.state().eventLog[0]);
 
     port.push(request(1, read, sizeof(read)));
     server.task();
@@ -1266,10 +1278,11 @@ int main(int, char**) {
     RUN_TEST(test_pdu_fuzz_deterministic);
     RUN_TEST(test_server_conformance_boundaries);
     RUN_TEST(test_server_fc05_invalid_value);
-    RUN_TEST(test_counters_nak_busy_overrun);
+    RUN_TEST(test_counters_busy_overrun);
     RUN_TEST(test_hook_exception_codes_and_invalid_fc);
     RUN_TEST(test_comm_event_counter_counts_success_only);
     RUN_TEST(test_authorization_broadcast_is_silent);
+    RUN_TEST(test_serial_server_rejects_unit_zero);
     RUN_TEST(test_server_serial_unit_filter);
     RUN_TEST(test_server_authorization_hook);
     RUN_TEST(test_server_mask_write);

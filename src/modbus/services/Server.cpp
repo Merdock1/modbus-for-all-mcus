@@ -19,7 +19,10 @@ Server::Server(Port& port, RegisterBank& bank, uint8_t unit, DeviceHooks* hooks)
     : port_(port), bank_(bank), unit_(unit), hooks_(hooks) {
     state_.isAscii = port_.isAsciiLine();
 }
-bool Server::begin() { return port_.begin(); }
+bool Server::begin() {
+    if (unit_ == 0 && port_.isSerialLine()) return false;  // 0 is not a slave address
+    return port_.begin();
+}
 void Server::task() {
     port_.task();
     const PortStats& portStats = port_.stats();
@@ -93,7 +96,6 @@ void Server::task() {
         if (result != Result::Ok && result != Result::NoResponse) {
             ++stats_.exceptions;
             ++state_.counters[2];  // bus exception error count
-            if (result == Result::ServerNak) ++state_.counters[5];
             if (result == Result::ServerBusy) ++state_.counters[6];
 #if MODBUS_ENABLE_DIAGNOSTICS
             state_.addEvent(sendEventFor(result));
@@ -101,8 +103,11 @@ void Server::task() {
             if (errorCallback_) errorCallback_(errorContext_, result, info);
         } else if (result == Result::Ok) {
 #if MODBUS_ENABLE_DIAGNOSTICS
-            ++state_.eventCount;
-            state_.addEvent(0x40);  // normal send event
+            const uint16_t sub = (frame_.size >= 3) ? readU16(frame_.pdu + 1) : 0;
+            const bool eventFetch = (function == 0x0B || function == 0x0C);
+            const bool restart = (function == 0x08 && sub == 0x0001);
+            if (!eventFetch && !restart) ++state_.eventCount;
+            if (!restart) state_.addEvent(0x40);  // normal send event
 #endif
         } else {
 #if MODBUS_ENABLE_DIAGNOSTICS

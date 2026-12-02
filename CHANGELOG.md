@@ -115,7 +115,12 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
   R7 (broadcast authorization), R8 (broadcast pending/turnaround), R9 (hook
   exception codes), R10 (strict transport compile), R11 (no-slot Busy).
 - FC2B regular range/extended 0x80, M1 invalid FCs and M5 serial unit filter.
-- `Result::ServerNak` (wire 07) and NAK/busy/overrun counters.
+- `Result::ServerNak` removed from the standard wire path (legacy code 07);
+  NAK/busy/overrun counters remain where applicable.
+- S1: ASCII keeps the first frame when two complete frames arrive in one task;
+  later bytes are drained and counted as overrun.
+- S2/S3/S4/S6: FC0B/0C are not self-counted; FC2B conformity is 81/82/83;
+  serial Server rejects unit 0; restart clears the event log.
 - Examples now carry educational headers and `USER SETTINGS`; ASCII uses 7E1.
 - Nano path: RTU server 1289 B, client 1466 B, ASCII 1053/1230 B; advanced
   groups off by default with `#warning` if re-enabled.

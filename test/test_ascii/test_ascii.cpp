@@ -97,6 +97,21 @@ static void test_ascii_pdu_limit() {
     TEST_ASSERT_TRUE(badPort.stats().framingErrors > 0);
 }
 
+
+static void test_ascii_two_frames_one_task_keeps_first() {
+    FakeStream stream;
+    AsciiPort port(stream);
+    port.begin();
+    feedAsciiPdu(stream, 1);
+    feedAsciiPdu(stream, 1);
+    port.task();
+    Frame frame;
+    TEST_ASSERT_TRUE(port.receive(frame));
+    TEST_ASSERT_EQUAL_UINT16(1, frame.size);
+    TEST_ASSERT_TRUE(port.stats().overrunErrors > 0);
+    TEST_ASSERT_FALSE(port.receive(frame));
+}
+
 static void test_ascii_delimiter_change() {
     FakeStream masterStream;
     FakeStream slaveStream;
@@ -150,6 +165,7 @@ int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_ascii_to_ascii_read_holding);
     RUN_TEST(test_ascii_pdu_limit);
+    RUN_TEST(test_ascii_two_frames_one_task_keeps_first);
     RUN_TEST(test_ascii_delimiter_change);
     RUN_TEST(test_ascii_bad_lrc_is_ignored);
     return UNITY_END();

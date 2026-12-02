@@ -14,7 +14,6 @@ uint8_t wireException(Result code) {
         case Result::MemoryParity: return 0x08;
         case Result::GatewayPathUnavailable: return 0x0A;
         case Result::GatewayTargetFailed: return 0x0B;
-        case Result::ServerNak: return 0x07;
         default: return 0x04;
     }
 }
@@ -118,6 +117,9 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                     state->listenOnly = false;
                     for (uint8_t i = 0; i < 8; ++i) state->counters[i] = 0;
                     state->diagnosticRegister = 0;
+                    state->eventCount = 0;
+                    state->eventLogLength = 0;
+                    state->addEvent(0x00);
                 }
                 return Result::Ok;
             }
@@ -383,6 +385,11 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             const uint8_t readCode = frame.pdu[2];
             const uint8_t requested = frame.pdu[3];
             if (readCode < 1 || readCode > 4) return exception(frame, fc, Result::IllegalValue);
+            uint8_t conformity = 0x81;
+            if (readCode == 2) conformity = 0x82;
+            else if (readCode == 3) conformity = 0x83;
+            else if (readCode == 4 && requested >= 0x80) conformity = 0x83;
+            else if (readCode == 4 && requested >= 0x03) conformity = 0x82;
             uint8_t first = 0;
             uint8_t last = 6;
             if (readCode == 1) last = 0x02;
@@ -397,7 +404,7 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.pdu[0] = 0x2B;
             frame.pdu[1] = 0x0E;
             frame.pdu[2] = readCode;
-            frame.pdu[3] = 0x81;  // stream + individual access
+            frame.pdu[3] = conformity;  // stream + individual access
             frame.pdu[4] = 0x00;
             frame.pdu[5] = 0x00;
             uint8_t objects = 0;
