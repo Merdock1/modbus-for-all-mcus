@@ -4,7 +4,7 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 (later) **Modbus/TCP Security**, with **server**, **client**, **gateway** and
 **aggregator** built from small modules.
 
-> Status: **5.0.0-alpha.2**. Core, services, RTU and TCP transports are
+> Status: **5.0.0-beta.1**. Core, services, RTU and TCP transports are
 > implemented; **68 host tests** cover RTU/ASCII/TCP byte-level transports, server, client, gateway, aggregator, error handling and the base function-code set.  The base RTU server/client now fits an Arduino Nano (see [docs/AVR.md](docs/AVR.md)).
 > TLS client and ESP8266 BearSSL server are experimental; role authorization
 > and OpenSSL peer testing are still pending. The stable 4.x line
@@ -34,12 +34,14 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 #include <ModbusForAllMCUs.h>
 #include <modbus/RtuPort.h>
 
-modbus::RegisterBank bank;
+uint16_t holding[32] = {0};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::RtuPort port(Serial, /*dePin=*/-1);
 modbus::Server server(port, bank, /*unit=*/1);
 
 void setup() {
-    bank.add(modbus::holding(0), 1234);
+    bank.addBlock(modbus::Area::Holding, 0, holding, 32);
     port.begin();
 }
 void loop() { server.task(); }
@@ -79,7 +81,9 @@ void loop() { gateway.task(); }
 
 ```cpp
 modbus::TcpServer tcpServer(502);
-modbus::RegisterBank bank;
+uint16_t localMap[32] = {0};
+modbus::RegisterBank::Block blocks[1];
+modbus::RegisterBank bank(blocks, 1);
 modbus::Server local(tcpServer, bank, 0);
 
 modbus::RtuPort rtu(Serial1, -1);
@@ -87,6 +91,7 @@ modbus::Client slave(rtu, millis);
 modbus::Aggregator agg(local, millis);
 
 void setup() {
+    bank.addBlock(modbus::Area::Holding, 10, localMap, 2);
     agg.addHolding(slave, /*unit=*/1, /*from=*/0, /*to=*/10, /*count=*/2, 1000);
     agg.begin();
 }

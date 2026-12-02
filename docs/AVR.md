@@ -9,8 +9,8 @@ variants in CI and fails above 1600 B static / 400 B worst frame.
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuServer` equivalent) | 1293 / 2048 |
-| Free RAM for stack | 755 |
+| Static RAM (`RtuServer` equivalent) | 1144 / 2048 |
+| Free RAM for stack | 904 |
 | `Pdu::process` frame | 273 |
 | `Server::task` frame | 37 |
 | `RtuPort::parse` frame | 11 |
@@ -18,13 +18,14 @@ variants in CI and fails above 1600 B static / 400 B worst frame.
 
 The server keeps one `Frame` (260 B) in `Server` and one in `RtuPort`; it does
 not copy a frame per request.  File records are compiled out by default on the
-328P, and the register table is capped at 32 entries (192 B).
+328P.  `RegisterBank` stores only user block descriptors; this example uses a
+32-value holding array.
 
 ## ASCII (one UART)
 
 | Variant | Static RAM |
 |---|---:|
-| ASCII server | 1057 B |
+| ASCII server | 908 B |
 | ASCII client | 1234 B |
 
 ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
@@ -48,7 +49,6 @@ client path.
 Override in the build or before including the library:
 
 ```cpp
-#define MODBUS_MAX_REGISTERS 24
 #define MODBUS_MAX_PENDING 2
 #define MODBUS_ENABLE_FILE_RECORDS 0
 ```

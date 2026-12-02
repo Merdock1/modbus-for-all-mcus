@@ -23,9 +23,11 @@ bool Aggregator::addHolding(Client& client, uint8_t unit, uint16_t from, uint16_
             slave.count = count;
             slave.interval = intervalMs;
             slave.next = clock_ ? static_cast<uint32_t>(clock_()) : 0;
-            if (!local_.bank().add(holding(to), 0, count)) {
-                slave.used = false;
-                return false;
+            for (uint16_t j = 0; j < count; ++j) {
+                if (!local_.bank().contains(holding(static_cast<uint16_t>(to + j)))) {
+                    slave.used = false;
+                    return false;
+                }
             }
             return true;
         }

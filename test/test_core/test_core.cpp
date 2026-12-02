@@ -147,7 +147,7 @@ void tearDown() {}
 
 static void test_server_read_holding() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(port, bank, 1);
     const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
@@ -162,7 +162,7 @@ static void test_server_read_holding() {
 
 static void test_server_write_single() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(5), 0);
     Server server(port, bank, 1);
     const uint8_t pdu[] = {0x06, 0x00, 0x05, 0xBE, 0xEF};
@@ -177,7 +177,7 @@ static void test_server_write_single() {
 
 static void test_server_read_coils() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     for (uint16_t i = 0; i < 10; ++i) bank.add(coil(i), (i % 3 == 0) ? 1 : 0);
     Server server(port, bank, 1);
     const uint8_t pdu[] = {0x01, 0x00, 0x00, 0x00, 0x0A};
@@ -191,7 +191,7 @@ static void test_server_read_coils() {
 
 static void test_server_write_multiple_registers() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0, 2);
     Server server(port, bank, 1);
     const uint8_t pdu[] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x04, 0x11, 0x11, 0x22, 0x22};
@@ -236,7 +236,7 @@ static void test_client_write_single() {
 
 static void test_server_missing_register_is_exception() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     Server server(port, bank, 1);
     server.onError(&onServerError);
     const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
@@ -295,7 +295,7 @@ static void test_client_timeout() {
 
 
 static void test_fc2b_object_ff_does_not_hang() {
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     TestHooks hooks;
     const uint8_t pdu[] = {0x2B, 0x0E, 0x04, 0xFF};
     Frame frame = request(1, pdu, sizeof(pdu));
@@ -339,7 +339,7 @@ static void test_client_file_and_fc17_limits() {
 
 static void test_fc10_atomic_on_missing_register() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     Server server(port, bank, 1);
     const uint8_t pdu[] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x04, 0xAA, 0xAA, 0xBB, 0xBB};
@@ -354,7 +354,7 @@ static void test_fc10_atomic_on_missing_register() {
 
 static void test_fc17_atomic_on_invalid_read_range() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     bank.add(holding(2), 0x2222);
     Server server(port, bank, 1);
@@ -415,7 +415,7 @@ static void test_client_broadcast_serial() {
 
 static void test_conf_section9_tcp_unit_255() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0, 128);
     Server server(port, bank, 1);
 
@@ -457,7 +457,7 @@ static void test_conf_section9_tcp_unit_255() {
 
 
 static void test_pdu_fuzz_deterministic() {
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111, 8);
     bank.add(coil(0), 0, 16);
     ServerState state;
@@ -479,7 +479,7 @@ static void test_pdu_fuzz_deterministic() {
 
 static void test_server_conformance_boundaries() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0, 125);
     Server server(port, bank, 1);
 
@@ -519,7 +519,7 @@ static void test_server_conformance_boundaries() {
 
 static void test_server_fc05_invalid_value() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(coil(0), 0);
     Server server(port, bank, 1);
     const uint8_t pdu[] = {0x05, 0x00, 0x00, 0x12, 0x34};
@@ -541,7 +541,7 @@ class BusyHooks : public DeviceHooks {
 
 static void test_counters_busy_overrun() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     struct H : DeviceHooks {
         Result serverId(uint8_t*, uint16_t&) override { return Result::ServerBusy; }
     } hooks;
@@ -559,7 +559,7 @@ static void test_counters_busy_overrun() {
 
 static void test_hook_exception_codes_and_invalid_fc() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     BusyHooks hooks;
     Server server(port, bank, 1, &hooks);
     const uint8_t serverId[] = {0x11};
@@ -581,7 +581,7 @@ static void test_hook_exception_codes_and_invalid_fc() {
 
 static void test_comm_event_counter_counts_success_only() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 1);
     Server server(port, bank, 1);
     const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
@@ -604,7 +604,7 @@ static void test_comm_event_counter_counts_success_only() {
 
 static void test_authorization_broadcast_is_silent() {
     FakePort port(false, true);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     Server server(port, bank, 1);
     server.onAuthorize(&denyAll);
     Frame broadcast = request(0, nullptr, 0);
@@ -621,14 +621,14 @@ static void test_authorization_broadcast_is_silent() {
 
 static void test_serial_server_rejects_unit_zero() {
     FakePort port(false, true);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     Server server(port, bank, 0);
     TEST_ASSERT_FALSE(server.begin());
 }
 
 static void test_server_serial_unit_filter() {
     FakePort port(false, true);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 1);
     Server server(port, bank, 1);
     const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
@@ -639,7 +639,7 @@ static void test_server_serial_unit_filter() {
 
 static void test_server_authorization_hook() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(port, bank, 1);
     server.onAuthorize(&denyAll);
@@ -654,7 +654,7 @@ static void test_server_authorization_hook() {
 
 static void test_server_mask_write() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(port, bank, 1);
     const uint8_t pdu[] = {0x16, 0x00, 0x00, 0x00, 0xFF, 0x0F, 0x00};
@@ -668,7 +668,7 @@ static void test_server_mask_write() {
 
 static void test_server_read_write_registers() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     bank.add(holding(1), 0x2222);
     bank.add(holding(2), 0);
@@ -685,7 +685,7 @@ static void test_server_read_write_registers() {
 
 static void test_server_file_records() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     TestHooks hooks;
     Server server(port, bank, 1, &hooks);
     const uint8_t read[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02};
@@ -835,7 +835,7 @@ static void test_client_diagnostic_and_device_helpers() {
 
 static void test_server_comm_event_counter_and_log() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     Server server(port, bank, 1);
     const uint8_t counter[] = {0x0B};
     port.push(request(1, counter, sizeof(counter)));
@@ -854,7 +854,7 @@ static void test_server_comm_event_counter_and_log() {
 
 static void test_server_device_id_start_object() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     TestHooks hooks;
     Server server(port, bank, 1, &hooks);
     const uint8_t pdu[] = {0x2B, 0x0E, 0x01, 0x02};
@@ -867,7 +867,7 @@ static void test_server_device_id_start_object() {
 
 static void test_server_fifo_and_device_id() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     TestHooks hooks;
     Server server(port, bank, 1, &hooks);
     const uint8_t fifo[] = {0x18, 0x00, 0x00};
@@ -892,7 +892,7 @@ static void test_server_fifo_and_device_id() {
 
 static void test_server_fc08_listen_only_and_restart() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(port, bank, 1);
     const uint8_t listen[] = {0x08, 0x00, 0x04, 0x00, 0x00};
@@ -922,7 +922,7 @@ static void test_server_fc08_listen_only_and_restart() {
 
 static void test_server_diagnostics_and_server_id() {
     FakePort port;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     TestHooks hooks;
     Server server(port, bank, 1, &hooks);
     const uint8_t status[] = {0x07};
@@ -1119,7 +1119,7 @@ static void test_integration_rtu_to_rtu() {
     master.peer = &slave;
     slave.peer = &master;
 
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(slave, bank, 1);
     Client client(master, &now, 1000);
@@ -1139,7 +1139,7 @@ static void test_integration_tcp_to_tcp() {
     master.peer = &slave;
     slave.peer = &master;
 
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(7), 0xBEEF);
     Server server(slave, bank, 1);
     Client client(master, &now, 1000);
@@ -1222,12 +1222,14 @@ static void test_gateway_tcp_unknown_unit_is_0a() {
 
 static void test_aggregator_multi_slave_into_server_bank() {
     FakePort localPort;
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     Server local(localPort, bank, 0);
     FakePort up1(true), up2(true);
     Client c1(up1, &now, 1000);
     Client c2(up2, &now, 1000);
     Aggregator agg(local, &now);
+    bank.add(holding(10), 0, 2);
+    bank.add(holding(20), 0, 1);
     TEST_ASSERT_TRUE(agg.addHolding(c1, 1, 0, 10, 2, 1000));
     TEST_ASSERT_TRUE(agg.addHolding(c2, 7, 0, 20, 1, 1000));
     agg.task();

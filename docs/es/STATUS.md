@@ -6,7 +6,7 @@ del núcleo listo para producción.
 
 - 68 tests host (54 core + 14 transporte), ASan/UBSan.
 - 19/19 ejemplos compilan.
-- AVR: servidor 1293 B / pila 273 B; cliente 1470 B / pila 39 B.
+- AVR: servidor 1144 B / pila 273 B; cliente 1470 B / pila 39 B.
 - Interoperabilidad externa con cliente Python y pymodbus 3.16.
 - CI: host + AVR budget + transporte + estricto + matriz.
 

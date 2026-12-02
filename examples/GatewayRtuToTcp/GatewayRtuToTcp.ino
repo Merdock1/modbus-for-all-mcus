@@ -1,15 +1,12 @@
 /*
- * GatewayRtuToTcp — pasarela RTU -> TCP.
+ * GatewayRtuToTcp - RTU to TCP gateway.
  *
- * Qué hace:
- *   Un maestro RTU entra por Serial1 (unidad 1) y la petición se reenvía a un
- *   servidor TCP. La respuesta vuelve al maestro RTU.
+ * What it does:
+ *   An RTU master on Serial1 (unit 1) is forwarded to a TCP server; the answer
+ *   returns to the RTU master.
  *
- * USER SETTINGS: WiFi, UPSTREAM_IP/PORT, MB_SERIAL, MB_BAUD.
- * Ruta: gateway.addRoute(unidadRTU, unidadTCP).
- *
- * Interfaz: el bus RTU y el socket TCP son independientes; el gateway conserva
- * el transaction id/peer del lado TCP y la unidad del lado RTU.
+ * USER SETTINGS: WiFi, UPSTREAM_IP/PORT, MB_SERIAL and MB_BAUD.
+ * Route: gateway.addRoute(RTU unit, TCP unit).
  */
 // Gateway: downstream RTU server <-> upstream TCP client.
 // A Modbus RTU master talks to this device; requests are forwarded to a TCP server.
@@ -17,7 +14,7 @@
 #include <modbus/RtuPort.h>
 #include <modbus/TcpPort.h>
 
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"
 #define UPSTREAM_IP IPAddress(192, 168, 1, 10)

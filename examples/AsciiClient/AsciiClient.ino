@@ -1,14 +1,13 @@
 /*
- * AsciiClient — maestro Modbus ASCII educativo.
+ * AsciiClient - educational Modbus ASCII master.
  *
- * Qué hace:
- *   Lee el registro holding 0 de la unidad 1.
- *   Sirve para comparar ASCII con RTU: mismo PDU, distinto framing.
+ * What it does:
+ *   Reads holding register 0 from unit 1, showing the ASCII framing.
  *
- * Cableado: MAX485/UART; usar 7E1 si el equipo remoto lo exige.
- * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_SLAVE.
+ * Wiring: MAX485/UART; use 7E1 if the remote device requires it.
+ * USER SETTINGS: MB_SERIAL, MB_BAUD and MB_SLAVE.
  *
- * Nano: ~1328 B estáticos; queda poco margen, mantener el sketch simple.
+ * Nano: about 1234 B static; the sketch must stay small.
  */
 // ASCII client (master). AVR: Serial; ESP32/STM32: Serial1.
 #include <modbus/Modbus.h>
@@ -23,7 +22,7 @@
 #else
   #define MB_SERIAL Serial
 #endif
-// USER SETTINGS: editar los valores siguientes
+// USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_SLAVE 1
 

@@ -4,7 +4,7 @@ Librería Modbus modular para MCU del ecosistema Arduino: **RTU**, **ASCII**, **
 más adelante, **TLS**, con **servidor**, **cliente**, **gateway** y
 **agregador** construidos sobre módulos pequeños.
 
-> Estado: **5.0.0-alpha.2**. El servidor y el cliente RTU base entran en un
+> Estado: **5.0.0-beta.1**. El servidor y el cliente RTU base entran en un
 > Arduino Nano (2 KB RAM); ver [docs/AVR.md](docs/AVR.md).  TLS cliente y servidor ESP8266 están en fase experimental; ASCII ya está
 > implementado.  La línea estable 4.x sigue en
 > [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266).

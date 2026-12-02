@@ -58,7 +58,7 @@ static void test_rtu_to_rtu_read_holding() {
 
     RtuPort masterPort(masterStream, -1, true, 9600);
     RtuPort slavePort(slaveStream, -1, true, 9600);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(slavePort, bank, 1);
     Client client(masterPort, &clockNow, 1000);
@@ -88,7 +88,7 @@ static void test_rtu_oversize_frame_is_rejected() {
     masterStream.peer = &slaveStream;
     slaveStream.peer = &masterStream;
     RtuPort slavePort(slaveStream, -1, true, 9600);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(slavePort, bank, 1);
     slavePort.begin();
@@ -134,7 +134,7 @@ static void test_rtu_bad_crc_is_ignored() {
     masterStream.peer = &slaveStream;
     slaveStream.peer = &masterStream;
     RtuPort slavePort(slaveStream, -1, true, 9600);
-    RegisterBank bank;
+    StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(slavePort, bank, 1);
     slavePort.begin();
