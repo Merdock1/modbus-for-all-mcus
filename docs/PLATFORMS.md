@@ -24,7 +24,7 @@ ATmega328P has 2048 B RAM.  `Server` + `RtuPort` + a 32-entry bank measured
 and 1234 B client.  A 128-entry bank alone would consume 768 B and leave no
 room for the sketch.  Therefore:
 
-- `MODBUS_MAX_REGISTERS=32` and `MODBUS_MAX_PENDING=4`;
+- `MODBUS_MAX_REGISTERS=32` and `MODBUS_MAX_PENDING=2`;
 - `MODBUS_ENABLE_FILE_RECORDS=0`;
 - `MODBUS_ENABLE_DEVICE_ID=0`;
 - `MODBUS_ENABLE_DIAGNOSTICS=0`;
