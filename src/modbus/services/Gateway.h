@@ -47,7 +47,7 @@ class Gateway {
     Port& downstream_;
     Client upstreamClient_;
     Route routes_[MODBUS_MAX_ROUTES] = {};
-    Context contexts_[MODBUS_MAX_ROUTES] = {};
+    Context contexts_[MODBUS_GATEWAY_PENDING] = {};
     QueueItem queue_[kGatewayQueue];
     uint8_t queueHead_ = 0;
     uint8_t queueCount_ = 0;
