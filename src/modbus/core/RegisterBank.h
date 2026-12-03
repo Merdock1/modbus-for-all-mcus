@@ -35,9 +35,27 @@ class RegisterBank {
      */
     typedef Result (*WriteValidator)(void* context, Area area, uint16_t address, uint16_t value);
     RegisterBank(Block* blocks = nullptr, uint8_t capacity = 0);
+    /** Map a contiguous block of any area (D-2 API). */
     bool addBlock(Area area, uint16_t start, uint16_t* values, uint16_t count);
     bool addBlock(Area area, uint16_t start, uint16_t* values, uint16_t count,
                   BlockAccess access);
+    /** Shortcuts for the four areas; they only forward to addBlock(). */
+    bool addHolding(uint16_t first, uint16_t* values, uint16_t count,
+                    BlockAccess access = BlockAccess::ReadWrite) {
+        return addBlock(Area::Holding, first, values, count, access);
+    }
+    bool addCoils(uint16_t first, uint16_t* values, uint16_t count,
+                  BlockAccess access = BlockAccess::ReadWrite) {
+        return addBlock(Area::Coil, first, values, count, access);
+    }
+    /** Input registers are answered by FC04 and never written by the master. */
+    bool addInputs(uint16_t first, uint16_t* values, uint16_t count) {
+        return addBlock(Area::Input, first, values, count, BlockAccess::ReadWrite);
+    }
+    /** Discrete inputs are answered by FC02 and never written by the master. */
+    bool addDiscretes(uint16_t first, uint16_t* values, uint16_t count) {
+        return addBlock(Area::DiscreteInput, first, values, count, BlockAccess::ReadWrite);
+    }
     bool removeBlock(Area area, uint16_t start);
     bool setBlockAccess(Area area, uint16_t start, BlockAccess access);
     BlockAccess access(Address address) const;
@@ -57,6 +75,13 @@ class RegisterBank {
      * for a read-only/locked block, or the validator's own result.
      */
     Result checkWrite(Address address, uint16_t value) const;
+    /**
+     * Storage of a mapped address, or nullptr when it is not mapped.
+     * Owner-side access: like update(), it bypasses ReadOnly and the validator.
+     * The pointer stays valid while the block exists; removeBlock() and
+     * clear() invalidate it.
+     */
+    uint16_t* pointer(Address address);
     /**
      * Application-side update.  It validates that the address is mapped but
      * intentionally ignores BlockAccess::ReadOnly, the global lock and the

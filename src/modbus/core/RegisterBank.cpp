@@ -80,6 +80,11 @@ bool RegisterBank::update(Address address, uint16_t value) {
     b->values[address.offset - b->start] = value;
     return true;
 }
+uint16_t* RegisterBank::pointer(Address address) {
+    Block* b = findBlock(address);
+    if (!b) return nullptr;
+    return &b->values[address.offset - b->start];
+}
 bool RegisterBank::update(Address address, const uint16_t* values, uint16_t count) {
     if (!values || count == 0) return false;
     if (static_cast<uint32_t>(address.offset) + count > 0x10000UL) return false;
