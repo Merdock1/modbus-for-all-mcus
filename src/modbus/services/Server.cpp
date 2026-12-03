@@ -96,6 +96,15 @@ bool Server::begin(uint32_t baud, uint8_t config) {
     }
     return begin();
 }
+bool Server::setUnit(uint8_t unit) {
+    // Same rule as begin(): a serial server answers one real address.  On TCP a
+    // unit of 0 means "answer every unit" and stays valid.  A rejected value
+    // leaves the previous address in place, so the server never turns into a
+    // wildcard by accident.
+    if (port_.isSerialLine() && (unit == 0 || unit > 247)) return false;
+    unit_ = unit;
+    return true;
+}
 void Server::task() {
     if (blocked_) return;
     port_.task();
