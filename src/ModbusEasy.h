@@ -93,10 +93,10 @@ class ModbusRtuMaster {
   public:
     ModbusRtuMaster(HardwareSerial& serial, int16_t dePin = -1, uint32_t timeoutMs = 1000)
         : port_(serial, dePin, modbus::DePolarity::ActiveHigh, 9600),
-          client_(port_, millis, timeoutMs), table_(client_), uart_(&serial) {}
+          client_(port_, millis, timeoutMs), table_(client_, millis), uart_(&serial) {}
     ModbusRtuMaster(Stream& stream, uint32_t baud, int16_t dePin = -1, uint32_t timeoutMs = 1000)
         : port_(stream, dePin, modbus::DePolarity::ActiveHigh, baud),
-          client_(port_, millis, timeoutMs), table_(client_) {}
+          client_(port_, millis, timeoutMs), table_(client_, millis) {}
     /** Configure the UART (8E1 by default) and start the table. */
     bool begin(uint32_t baud = 9600, uint8_t config = SERIAL_8E1);
     /** Read holding registers every `everyMs` (0 = only on request).  -1 if full. */
@@ -154,7 +154,6 @@ inline uint16_t ModbusRtuSlave::errorCount() const {
     return static_cast<uint16_t>(stats.crcErrors + stats.framingErrors);
 }
 inline bool ModbusRtuMaster::begin(uint32_t baud, uint8_t config) {
-    modbus::PollTable::setClock(millis);
     if (!uart_) return client_.begin();
     uart_->begin(baud, config);
     port_.setBaudrate(baud);
