@@ -11,6 +11,11 @@ bool Aggregator::begin() {
 bool Aggregator::addHolding(Client& client, uint8_t unit, uint16_t from, uint16_t to,
                             uint16_t count, uint32_t intervalMs) {
     if (count < 1 || count > kMaxReadWords || intervalMs == 0) return false;
+    // Both blocks must fit in the 16-bit register space.  Without this check
+    // to + count wraps around and the "is it mapped?" loop inspects 0.. instead
+    // of the real block, while every later poll fails silently.
+    if (static_cast<uint32_t>(to) + count > 0x10000UL) return false;
+    if (static_cast<uint32_t>(from) + count > 0x10000UL) return false;
     for (uint8_t i = 0; i < MODBUS_MAX_SLAVES; ++i) {
         if (!slaves_[i].used) {
             Slave& slave = slaves_[i];
