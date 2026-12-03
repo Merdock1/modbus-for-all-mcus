@@ -53,8 +53,12 @@ class Server {
     bool begin(uint32_t baud, uint8_t config);
 /** Serve at most one request.  Call it from loop(); it never blocks. */
     void task();
-/** Change the unit id; 1..247 is valid, and begin() must succeed again. */
-    void setUnit(uint8_t unit) { unit_ = unit; }
+/**
+     * Change the unit id.  On a serial line only 1..247 is accepted, the same
+     * range begin() requires; on TCP any value is (0 answers every unit).
+     * Returns false and keeps the previous unit when the value is rejected.
+     */
+    bool setUnit(uint8_t unit);
 /** Replace the device-identity/diagnostics callbacks (stored in flash). */
     void setHooks(DeviceHooks* hooks) { hooks_ = hooks; }
     void onError(ErrorCallback callback, void* context = nullptr) {

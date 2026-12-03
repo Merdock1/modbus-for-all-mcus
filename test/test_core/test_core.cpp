@@ -204,6 +204,29 @@ static void test_server_read_holding() {
     TEST_ASSERT_EQUAL_UINT16(4, port.tx[0].size);
 }
 
+static void test_server_set_unit_validation() {
+    FakePort port(false, true);          // serial line: one real address only
+    StaticBank<32, 16> bank;
+    bank.add(holding(0), 0x1111);
+    StartedServer server(port, bank, 1);
+    TEST_ASSERT_FALSE(server.setUnit(0));    // wildcard is not a serial address
+    TEST_ASSERT_FALSE(server.setUnit(248));  // reserved
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(9, pdu, sizeof(pdu)));  // still unit 1: ignored
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+    TEST_ASSERT_TRUE(server.setUnit(9));      // a valid change is applied
+    port.push(request(9, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(9, port.tx[0].unit);
+    // On TCP, unit 0 (answer every unit) remains valid.
+    FakePort tcpPort(true);
+    StaticBank<32, 16> tcpBank;
+    StartedServer tcpServer(tcpPort, tcpBank, 1);
+    TEST_ASSERT_TRUE(tcpServer.setUnit(0));
+}
+
 static void test_server_write_single() {
     FakePort port;
     StaticBank<128, 32> bank;
@@ -2636,6 +2659,7 @@ void loop() {}
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_server_read_holding);
+    RUN_TEST(test_server_set_unit_validation);
     RUN_TEST(test_server_write_single);
     RUN_TEST(test_server_missing_register_is_exception);
     RUN_TEST(test_server_read_coils);
