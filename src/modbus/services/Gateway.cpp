@@ -30,7 +30,7 @@ int8_t Gateway::routeFor(uint8_t unit) const {
     return -1;
 }
 Gateway::Context* Gateway::freeContext() {
-    for (uint8_t i = 0; i < MODBUS_MAX_ROUTES; ++i) {
+    for (uint8_t i = 0; i < MODBUS_GATEWAY_PENDING; ++i) {
         if (!contexts_[i].used) return &contexts_[i];
     }
     return nullptr;
