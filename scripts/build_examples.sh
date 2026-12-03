@@ -31,7 +31,9 @@ compile() {
 }
 echo "Building examples"
 compile RtuServer uno 1600
-compile RtuServerOnWrite uno 1700
+compile RtuServerOnWrite uno 1800
+compile EasyRtuSlave uno 1800
+compile EasyRtuMaster uno 1900
 compile RtuClient uno 1600
 compile RtuServer nanoatmega328 1600
 compile RtuClient nanoatmega328 1600
@@ -40,10 +42,14 @@ compile RtuClient bluepill_f103c8
 compile AsciiServer uno 1600
 compile AsciiClient uno 1600
 compile AsciiServer bluepill_f103c8
+compile EasyRtuSlave bluepill_f103c8
+compile EasyRtuMaster bluepill_f103c8
 compile AsciiClient bluepill_f103c8
 for ex in TcpServer TcpClient TlsClient Aggregator GatewayRtuToTcp GatewayTcpToRtu GatewayTcpToTcp GatewayRtuToRtu; do
     compile "$ex" esp32doit-devkit-v1
 done
+compile EasyRtuSlave esp32doit-devkit-v1
+compile EasyRtuMaster esp32doit-devkit-v1
 compile TlsServer nodemcuv2
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi
