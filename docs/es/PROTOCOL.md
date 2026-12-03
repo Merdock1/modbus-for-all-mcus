@@ -14,14 +14,14 @@ MODBUS Messaging on TCP/IP V1.0b, en `docs/modbus/`.
 | 0x05 | Escribir bobina | `RegisterBank`; sólo lectura -> 03 |
 | 0x06 | Escribir registro | `RegisterBank`; sólo lectura -> 03 |
 | 0x07 | Leer estado de excepción | `DeviceHooks::exceptionStatus()`; sin hooks -> 01 |
-| 0x08 | Diagnóstico | 0x00 eco, 0x01 restart, 0x02 registro, 0x03 delimitador ASCII, 0x04 listen-only, 0x0A clear, 0x0B–0x12 contadores (NAK/busy/overrun), 0x14 clear overrun |
+| 0x08 | Diagnóstico | 0x00 eco, 0x01 restart (00 00 conserva el log, FF00 lo borra), 0x02 registro, 0x03 delimitador ASCII validado, 0x04 listen-only, 0x0A clear, 0x0B–0x12 contadores, 0x14 clear overrun; las subfunciones que no son eco exigen exactamente 5 bytes y dato 0 |
 | 0x0B | Contador de eventos | estado + contador de `ServerState` |
 | 0x0C | Registro de eventos | estado, contador, mensajes y hasta 64 bytes de eventos |
 | 0x0F | Escribir varias bobinas | `RegisterBank`, límite 1968; sólo lectura -> 03 |
 | 0x10 | Escribir varios registros | `RegisterBank`, límite 123; validación atómica |
 | 0x11 | Report Server ID | `serverId()` con capacidad, `runIndicator()` y `additionalData()` en el orden de la norma |
 | 0x14 | Leer file record | `readFile()`, archivo 1..0xFFFF y registro 0..0x270F |
-| 0x15 | Escribir file record | `writeFile()`, misma validación de direcciones |
+| 0x15 | Escribir file record | todos los subpedidos se validan antes de `writeFile()`; un fallo del backend a mitad no es transaccional |
 | 0x16 | Mask write | `RegisterBank`; respeta sólo lectura/validador |
 | 0x17 | Leer/escribir registros | lectura ≤125 / escritura ≤121 |
 | 0x18 | Leer cola FIFO | `readFifo()`, máximo 31 valores; byte count de 2 bytes |
@@ -88,6 +88,9 @@ llamador; `readDeviceId` devuelve una sola página.
   anunciarse como MODBUS/TCP Security.
 - En serie, una escritura broadcast (unidad 0) se envía una vez, no se responde
   y bloquea nuevas peticiones 100 ms; las lecturas broadcast se rechazan.
+- Una trama RTU completa ya almacenada mientras hay otra pendiente se conserva
+  para el siguiente `task()`; dos tramas completas sin hueco t3.5 no se pueden
+  separar con una UART por polling y se descartan por CRC.
 - Las excepciones del cliente se informan como `Result::ExceptionReceived`; el
   código de cable está en `Client::lastException()`.
 

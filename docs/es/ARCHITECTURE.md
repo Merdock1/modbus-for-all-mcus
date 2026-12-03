@@ -10,7 +10,8 @@ services/    Server, Client, Gateway, Aggregator
 
 - `core/` no depende de Arduino ni de red y se prueba en el host.
 - `Port` es la única costura: `begin`, `task`, `receive()` (devuelve un puntero
-  a la trama que posee el puerto), `send`, más `connected`, `isSerialLine`,
+  a la trama que posee el puerto; `task()` no debe leer sobre ella hasta que se
+  entregue), `send`, más `connected`, `isSerialLine`,
   `isAsciiLine`, `stats`, `setAsciiDelimiter`, `peerInfo` y `discardInput`.
 - Un `Port` mueve tramas completas; nunca interpreta un *function code*.
 - `Server` aplica una PDU a un `RegisterBank` y a `DeviceHooks` opcionales.
@@ -43,6 +44,7 @@ eventos, delimitador ASCII) y estadísticas. Políticas opcionales:
 ```cpp
 server.onAuthorize(policy, ctx);        // denegar -> excepción 01
 server.onAuthorizePeer(policyPeer, ctx); // IP, puerto, slot, TLS y rol
+server.onAuthorizeRequest(policyRange, ctx); // rango completo lectura/escritura
 server.onError(errorCallback, ctx);      // RequestInfo (unidad, FC, dirección)
 ```
 
@@ -65,6 +67,7 @@ bank.addBlock(modbus::Area::Holding, 100, constants, 4,
               modbus::BlockAccess::ReadOnly);
 bank.setWriteValidator(validate, &app); // Ok / IllegalValue / ServerBusy
 bank.setReadOnly(true);                 // modo mantenimiento
+bank.update(holding(100), value);       // refresco del propietario en mapa ReadOnly
 ```
 
 ## Cliente

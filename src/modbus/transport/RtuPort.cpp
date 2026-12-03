@@ -81,7 +81,7 @@ void RtuPort::parse() {
         return;
     }
     if (hasPending_) {
-        ++stats_.framingErrors;
+        ++stats_.overrunErrors;
         return;
     }
     pending_.size = pduLen_;
@@ -91,6 +91,9 @@ void RtuPort::parse() {
     ++stats_.rxFrames;
 }
 void RtuPort::task() {
+    // The service owns the last delivered frame until it calls receive().
+    // Never read into pending_ while a validated frame is still pending.
+    if (hasPending_) return;
     if (!stream_.available() && rxLen_ == 0) return;
     while (stream_.available() > 0) {
         const uint32_t now = static_cast<uint32_t>(micros());
@@ -101,6 +104,7 @@ void RtuPort::task() {
                 rxLen_ = 0;
                 pduLen_ = 0;
                 tailLen_ = 0;
+                if (hasPending_) return;  // keep the next bytes for the next task()
             } else if (gap > (charUs_ + (charUs_ >> 1))) {
                 // Gap longer than 1.5 characters inside a frame: SL §2.5.1.1.
                 rxLen_ = 0;
@@ -170,6 +174,8 @@ bool RtuPort::send(const Frame& frame) {
     if (ok) ok = stream_.write(static_cast<uint8_t>(crc & 0xFF)) == 1;
     if (ok) ok = stream_.write(static_cast<uint8_t>(crc >> 8)) == 1;
     stream_.flush();
+    // TX also occupies the line: the next send must wait t3.5 from here.
+    lastByteUs_ = static_cast<uint32_t>(micros());
     if (dePin_ >= 0) {
         delayMicroseconds(50);
         digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);

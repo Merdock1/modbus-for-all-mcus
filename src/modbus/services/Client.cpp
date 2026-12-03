@@ -127,7 +127,7 @@ uint16_t Client::requestRaw(const Frame& request, Callback callback, void* conte
 }
 bool Client::readHolding(uint8_t unit, uint16_t address, uint16_t count, uint16_t* values,
                          Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxReadWords) return false;
+    if (!values || count < 1 || count > kMaxReadWords) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = 5;
@@ -139,7 +139,7 @@ bool Client::readHolding(uint8_t unit, uint16_t address, uint16_t count, uint16_
 
 bool Client::readInputRegisters(uint8_t unit, uint16_t address, uint16_t count, uint16_t* values,
                                 Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxReadWords) return false;
+    if (!values || count < 1 || count > kMaxReadWords) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = 5;
@@ -150,7 +150,7 @@ bool Client::readInputRegisters(uint8_t unit, uint16_t address, uint16_t count, 
 }
 bool Client::readDiscreteInputs(uint8_t unit, uint16_t address, uint16_t count, bool* values,
                                Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxReadBits) return false;
+    if (!values || count < 1 || count > kMaxReadBits) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = 5;
@@ -162,7 +162,7 @@ bool Client::readDiscreteInputs(uint8_t unit, uint16_t address, uint16_t count, 
 
 bool Client::readCoils(uint8_t unit, uint16_t address, uint16_t count, bool* values,
                        Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxReadBits) return false;
+    if (!values || count < 1 || count > kMaxReadBits) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = 5;
@@ -195,7 +195,7 @@ bool Client::writeCoil(uint8_t unit, uint16_t address, bool value,
 }
 bool Client::writeCoils(uint8_t unit, uint16_t address, const bool* values, uint16_t count,
                         Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxWriteBits) return false;
+    if (!values || count < 1 || count > kMaxWriteBits) return invalidArgument();
     const uint16_t bytes = static_cast<uint16_t>((count + 7) / 8);
     Frame& frame = request_;
     frame.unit = unit;
@@ -212,7 +212,7 @@ bool Client::writeCoils(uint8_t unit, uint16_t address, const bool* values, uint
 }
 bool Client::writeHolding(uint8_t unit, uint16_t address, const uint16_t* values, uint16_t count,
                           Callback callback, void* context) {
-    if (!values || count < 1 || count > kMaxWriteWords) return false;
+    if (!values || count < 1 || count > kMaxWriteWords) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = static_cast<uint16_t>(6 + count * 2);
@@ -239,7 +239,7 @@ bool Client::readWriteHolding(uint8_t unit, uint16_t readAddress, uint16_t readC
                               uint16_t writeAddress, const uint16_t* writeValues, uint16_t writeCount,
                               uint16_t* readValues, Callback callback, void* context) {
     if (!readValues || !writeValues || readCount < 1 || readCount > kMaxReadWords ||
-        writeCount < 1 || writeCount > kMaxFc17WriteWords) return false;
+        writeCount < 1 || writeCount > kMaxFc17WriteWords) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = static_cast<uint16_t>(10 + writeCount * 2);
@@ -255,7 +255,7 @@ bool Client::readWriteHolding(uint8_t unit, uint16_t readAddress, uint16_t readC
 bool Client::readFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
                             uint16_t* values, Callback callback, void* context) {
     if (!values || !fileRecordOk(file, record) || count < 1 ||
-        count > kMaxFileRecordReadWords) return false;
+        count > kMaxFileRecordReadWords) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = 9;
@@ -270,7 +270,7 @@ bool Client::readFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16
 bool Client::writeFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
                              const uint16_t* values, Callback callback, void* context) {
     if (!values || !fileRecordOk(file, record) || count < 1 ||
-        count > kMaxFileRecordWriteWords) return false;
+        count > kMaxFileRecordWriteWords) return invalidArgument();
     Frame& frame = request_;
     frame.unit = unit;
     frame.size = static_cast<uint16_t>(9 + count * 2);
@@ -287,7 +287,7 @@ bool Client::writeFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint1
 
 bool Client::readExceptionStatus(uint8_t unit, uint8_t* status,
                                  Callback callback, void* context) {
-    if (!status) return false;
+    if (!status) return invalidArgument();
     request_.unit = unit;
     request_.size = 1;
     request_.pdu[0] = 0x07;
@@ -295,7 +295,7 @@ bool Client::readExceptionStatus(uint8_t unit, uint8_t* status,
 }
 bool Client::diagnostics(uint8_t unit, uint16_t subfunction, uint16_t data, uint16_t* result,
                          Callback callback, void* context) {
-    if (!result) return false;
+    if (!result) return invalidArgument();
     request_.unit = unit;
     request_.size = 5;
     request_.pdu[0] = 0x08;
@@ -305,7 +305,7 @@ bool Client::diagnostics(uint8_t unit, uint16_t subfunction, uint16_t data, uint
 }
 bool Client::readCommEventCounter(uint8_t unit, uint16_t* status, uint16_t* eventCount,
                                   Callback callback, void* context) {
-    if (!status || !eventCount) return false;
+    if (!status || !eventCount) return invalidArgument();
     request_.unit = unit;
     request_.size = 1;
     request_.pdu[0] = 0x0B;
@@ -314,7 +314,7 @@ bool Client::readCommEventCounter(uint8_t unit, uint16_t* status, uint16_t* even
 }
 bool Client::readCommEventLog(uint8_t unit, uint8_t* buffer, uint16_t capacity, uint16_t* length,
                               Callback callback, void* context) {
-    if (!buffer || capacity == 0 || !length) return false;
+    if (!buffer || capacity == 0 || !length) return invalidArgument();
     request_.unit = unit;
     request_.size = 1;
     request_.pdu[0] = 0x0C;
@@ -323,7 +323,7 @@ bool Client::readCommEventLog(uint8_t unit, uint8_t* buffer, uint16_t capacity, 
 }
 bool Client::reportServerId(uint8_t unit, uint8_t* buffer, uint16_t capacity, uint16_t* length,
                             Callback callback, void* context) {
-    if (!buffer || capacity == 0 || !length) return false;
+    if (!buffer || capacity == 0 || !length) return invalidArgument();
     request_.unit = unit;
     request_.size = 1;
     request_.pdu[0] = 0x11;
@@ -332,7 +332,7 @@ bool Client::reportServerId(uint8_t unit, uint8_t* buffer, uint16_t capacity, ui
 }
 bool Client::readFifo(uint8_t unit, uint16_t address, uint16_t* values, uint16_t capacity,
                       uint16_t* count, Callback callback, void* context) {
-    if (!values || capacity == 0 || !count) return false;
+    if (!values || capacity == 0 || !count) return invalidArgument();
     request_.unit = unit;
     request_.size = 3;
     request_.pdu[0] = 0x18;
@@ -343,7 +343,7 @@ bool Client::readFifo(uint8_t unit, uint16_t address, uint16_t* values, uint16_t
 bool Client::readDeviceId(uint8_t unit, uint8_t readCode, uint8_t objectId,
                           uint8_t* buffer, uint16_t capacity, uint16_t* length,
                           Callback callback, void* context) {
-    if (!buffer || capacity == 0 || !length) return false;
+    if (!buffer || capacity == 0 || !length) return invalidArgument();
     request_.unit = unit;
     request_.size = 4;
     request_.pdu[0] = 0x2B;
@@ -358,9 +358,9 @@ bool Client::readDeviceId(uint8_t unit, uint8_t readCode, uint8_t objectId,
 bool Client::readFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
                              uint16_t* values, uint16_t totalWords,
                              Callback callback, void* context) {
-    if (!records || recordCount == 0 || !values || totalWords == 0) return false;
+    if (!records || recordCount == 0 || !values || totalWords == 0) return invalidArgument();
     const uint16_t requestSize = static_cast<uint16_t>(2 + 7 * recordCount);
-    if (requestSize > kMaxPdu) return false;
+    if (requestSize > kMaxPdu) return invalidArgument();
     request_.unit = unit;
     request_.size = requestSize;
     request_.pdu[0] = 0x14;
@@ -370,7 +370,7 @@ bool Client::readFileRecords(uint8_t unit, const FileRecord* records, uint8_t re
     for (uint8_t i = 0; i < recordCount; ++i) {
         const FileRecord& rec = records[i];
         if (!fileRecordOk(rec.file, rec.record) || rec.count < 1 ||
-            rec.count > kMaxFileRecordReadWords || words + rec.count > totalWords) return false;
+            rec.count > kMaxFileRecordReadWords || words + rec.count > totalWords) return invalidArgument();
         request_.pdu[offset++] = 0x06;
         writeU16(request_.pdu + offset, rec.file); offset += 2;
         writeU16(request_.pdu + offset, rec.record); offset += 2;
@@ -383,17 +383,17 @@ bool Client::readFileRecords(uint8_t unit, const FileRecord* records, uint8_t re
 bool Client::writeFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
                               const uint16_t* values, uint16_t totalWords,
                               Callback callback, void* context) {
-    if (!records || recordCount == 0 || !values || totalWords == 0) return false;
+    if (!records || recordCount == 0 || !values || totalWords == 0) return invalidArgument();
     uint32_t requestSize = 2;
     uint16_t words = 0;
     for (uint8_t i = 0; i < recordCount; ++i) {
         const FileRecord& rec = records[i];
         if (!fileRecordOk(rec.file, rec.record) || rec.count < 1 ||
-            rec.count > kMaxFileRecordWriteWords || words + rec.count > totalWords) return false;
+            rec.count > kMaxFileRecordWriteWords || words + rec.count > totalWords) return invalidArgument();
         requestSize += 7U + 2U * rec.count;
         words = static_cast<uint16_t>(words + rec.count);
     }
-    if (requestSize > kMaxPdu) return false;
+    if (requestSize > kMaxPdu) return invalidArgument();
     request_.unit = unit;
     request_.size = static_cast<uint16_t>(requestSize);
     request_.pdu[0] = 0x15;
@@ -418,7 +418,7 @@ bool Client::writeFileRecords(uint8_t unit, const FileRecord* records, uint8_t r
 
 bool Client::readDeviceIdAll(uint8_t unit, uint8_t readCode, uint8_t* buffer, uint16_t capacity,
                              uint16_t* length, Callback callback, void* context) {
-    if (!buffer || capacity == 0 || !length || readCode < 1 || readCode > 4) return false;
+    if (!buffer || capacity == 0 || !length || readCode < 1 || readCode > 4) return invalidArgument();
     request_.unit = unit;
     request_.size = 4;
     request_.pdu[0] = 0x2B;

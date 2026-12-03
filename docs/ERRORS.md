@@ -61,6 +61,8 @@ struct PortStats {
   timeouts and framing errors.
 - `TcpClientPort`: same, plus it reports `connected()`.
 - `resetStats()` clears counters without touching the connection.
+- TCP/TLS: a short write closes the connection and increments
+  `protocolErrors`; the stream is never reused after a partial MBAP/PDU.
 
 ## Service statistics
 
@@ -83,6 +85,10 @@ client.stats();
 client.lastError();
 client.resetStats();
 ```
+
+A `Server` does not answer until `begin()` succeeds; a rejected begin keeps it
+blocked.  Client helpers set `lastError() = InvalidArgument` on bad arguments,
+even when they return before sending.
 
 The `Client` callback receives the result for every completed operation:
 success, `ExceptionReceived`, `BadFrame`, `Timeout` or `ConnectionLost`.

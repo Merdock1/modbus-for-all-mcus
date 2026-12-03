@@ -32,9 +32,10 @@ class Port {
     virtual bool begin() = 0;
     virtual void task() = 0;
     /**
-     * Return the next received frame, or nullptr.  The pointer stays valid
-     * until the next call to task()/receive(); services process it in place,
-     * which avoids a 264-byte copy on AVR.
+     * Return the next received frame, or nullptr.  The pointer is owned by the
+     * port and stays unchanged until the next receive(); task() must not read
+     * over a frame that has not been delivered (MF-31).  Services process it
+     * in place, which avoids a 264-byte copy on AVR.
      */
     virtual Frame* receive() = 0;
     virtual bool send(const Frame& frame) = 0;

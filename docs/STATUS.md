@@ -1,4 +1,4 @@
-# Status — 5.0.0-beta.2 core candidate (no critical/high open)
+# Status — 5.0.0-beta.2 + audit-5 fixes (pending external re-audit)
 
 Scope of the completed core: **RTU, ASCII and TCP** server/client, gateway and
 aggregator, from ATmega328P (Nano/Uno) to ESP32.  TLS is present as an
@@ -8,9 +8,9 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **79** (64 core/services + 15 transport), ASan/UBSan |
+| Host tests | **99** (76 core/services + 23 transport), ASan/UBSan |
 | Example builds | **19/19** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR budget | RTU server 664 B; RTU client 979 B; ASCII server 663 B; ASCII client 990 B |
+| AVR budget | RTU server 672 B; RTU client 979 B; ASCII server 672 B; ASCII client 991 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
 
@@ -46,8 +46,35 @@ exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
   validation, no callback on send failure, `setNextTimeout()`, capacity-aware
   `serverId()`.
 - **O1/O2/O3**: RTU receives into the frame, Server no longer owns a request
-  frame, Client keeps only a request frame.  Measured Nano: 664 B RTU server
+  frame, Client keeps only a request frame.  Measured Nano: 672 B RTU server
   (was 1155), 979 B RTU client (was 1470).
+
+## Contrast audit 2026-12-02 (audit-5)
+
+The external contrast report reproduced eleven defects on `5ad1868`.  All
+block-A defects are fixed with regression tests:
+
+- **MF-31**: `RtuPort::task()` no longer reads over an undelivered frame;
+  `AsciiPort` has the same guard.  This was a regression introduced by O1.
+- **MF-01**: IPv4 formatting uses `IPAddress::operator[]`; the host stub now
+  matches the real little-endian union of the Arduino cores.
+- **MF-02**: a partial TCP/TLS write closes the connection and increments
+  `protocolErrors`; no resynchronization attempt.
+- **MF-03**: Gateway broadcasts go through `Client::requestRaw()`, respect the
+  100 ms turnaround/pending slot, reject broadcast reads and use the FIFO.
+- **MF-09**: `onAuthorizeRequest` sees the full read/write range; legacy FC17
+  hooks are called twice (read and write) and both must authorize.
+
+Block B/C fixes: **MF-04** server blocked until `begin()`; **MF-05** overrun
+counter is delta-accumulated; **MF-06** `RegisterBank::update()` lets the owner
+refresh a read-only map while remote writes still answer 03; **MF-07** FC15
+validates every sub-request before writing; **MF-08** FC08 validates length,
+restart data and the ASCII delimiter; **MF-10** TCP slots are round-robin;
+**MF-11** `peer==0` no longer selects a client; **MF-12** multiregister wrap
+and 32-bit `count()`; **MF-13** TX updates `lastByteUs_` and pending-frame
+collision counts as overrun; **MF-15** CR only before the ASCII delimiter;
+**MF-16** invalid arguments set `lastError()`; **MF-20** TLS reports the real
+port; **MF-21** dead field removed.  MF-17/18/19 are documented contracts.
 
 ## Re-audit 2026-12-01
 
@@ -76,6 +103,9 @@ exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
    `docs/PLATFORMS.md`.
 5. ASCII examples configure 7E1; verify the remote equipment uses the same
    frame format.
+6. Roadmap: aggregator freshness/quality per slave (MF-24), gateway dangerous
+   function filter (MF-25), TCP reconnect example (MF-26), native ESP-IDF/RTOS
+   (MF-27), performance (MF-29/30) and TCP eviction policy (MF-32).
 
 Do not call TLS "MODBUS/TCP Security" in production until `docs/TLS.md` test
 plan passes on the target board.

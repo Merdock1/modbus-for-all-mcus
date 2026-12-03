@@ -39,7 +39,13 @@ void Aggregator::onRead(void* raw, Result result, const Frame&) {
     if (!slave || !slave->used) return;
     if (result == Result::Ok && slave->owner) {
         // The Client decoded the values into slave->values before the callback.
-        slave->owner->local_.bank().write(holding(slave->to), slave->values, slave->count);
+        // update() bypasses ReadOnly so a published map can stay read-only for
+        // remote masters while the aggregator owns its refresh.
+        if (!slave->owner->local_.bank().update(holding(slave->to), slave->values,
+                                                slave->count)) {
+            slave->pending = false;
+            return;
+        }
     }
     slave->pending = false;
 }

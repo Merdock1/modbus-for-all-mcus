@@ -29,6 +29,8 @@ class FakePort : public Port {
     }
     bool usesTransactionIds() const override { return transactional_; }
     bool connected() override { return connected_; }
+    const PortStats& stats() const override { return st; }
+    void resetStats() override { st = PortStats(); }
     bool isSerialLine() const override { return serial_; }
     void setSerial(bool serial) { serial_ = serial; }
     void setConnected(bool value) { connected_ = value; }
@@ -36,6 +38,7 @@ class FakePort : public Port {
     void push(const Frame& frame) { rx.push_back(frame); }
     std::vector<Frame> rx;
     std::vector<Frame> tx;
+    PortStats st;
   private:
     bool transactional_;
     bool serial_ = false;
@@ -57,10 +60,27 @@ class PeerPort : public FakePort {
     }
 };
 
+class AsciiFakePort : public FakePort {
+  public:
+    AsciiFakePort() : FakePort(false, true) {}
+    bool isAsciiLine() const override { return true; }
+};
+
 class FailingPort : public FakePort {
   public:
     FailingPort() : FakePort(true) {}
     bool send(const Frame&) override { return false; }
+};
+
+// Most service tests need a started server; MF-04 has its own test that uses
+// the base Server without calling begin().
+class StartedServer : public Server {
+  public:
+    StartedServer(Port& port, RegisterBank& bank, uint8_t unit = 1,
+                  DeviceHooks* hooks = nullptr)
+        : Server(port, bank, unit, hooks) {
+        TEST_ASSERT_TRUE(begin());
+    }
 };
 
 
@@ -173,7 +193,7 @@ static void test_server_read_holding() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -188,7 +208,7 @@ static void test_server_write_single() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(5), 0);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x06, 0x00, 0x05, 0xBE, 0xEF};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -203,7 +223,7 @@ static void test_server_read_coils() {
     FakePort port;
     StaticBank<128, 32> bank;
     for (uint16_t i = 0; i < 10; ++i) bank.add(coil(i), (i % 3 == 0) ? 1 : 0);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x01, 0x00, 0x00, 0x00, 0x0A};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -217,7 +237,7 @@ static void test_server_write_multiple_registers() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0, 2);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x04, 0x11, 0x11, 0x22, 0x22};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -261,7 +281,7 @@ static void test_client_write_single() {
 static void test_server_missing_register_is_exception() {
     FakePort port;
     StaticBank<128, 32> bank;
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     server.onError(&onServerError);
     const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, pdu, sizeof(pdu)));
@@ -365,7 +385,7 @@ static void test_fc10_atomic_on_missing_register() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x04, 0xAA, 0xAA, 0xBB, 0xBB};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -381,7 +401,7 @@ static void test_fc17_atomic_on_invalid_read_range() {
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     bank.add(holding(2), 0x2222);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x17, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x02, 0xAB, 0xCD};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -441,7 +461,7 @@ static void test_conf_section9_tcp_unit_255() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0, 128);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
 
     const uint8_t readMax[] = {0x03, 0x00, 0x00, 0x00, 0x7D};  // 125 at 0
     Frame read = request(255, readMax, sizeof(readMax));
@@ -505,7 +525,7 @@ static void test_server_conformance_boundaries() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0, 125);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
 
     const uint8_t readMax[] = {0x03, 0x00, 0x00, 0x00, 0x7D};  // 125
     port.push(request(1, readMax, sizeof(readMax)));
@@ -545,7 +565,7 @@ static void test_server_fc05_invalid_value() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(coil(0), 0);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x05, 0x00, 0x00, 0x12, 0x34};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -569,7 +589,7 @@ static void test_counters_busy_overrun() {
     struct H : DeviceHooks {
         Result serverId(uint8_t*, uint16_t&) override { return Result::ServerBusy; }
     } hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
     const uint8_t id[] = {0x11};
     port.push(request(1, id, sizeof(id)));
     server.task();
@@ -581,11 +601,32 @@ static void test_counters_busy_overrun() {
     TEST_ASSERT_EQUAL_UINT16(1, readU16(port.tx[1].pdu + 3));
 }
 
+static void test_server_overrun_counter_not_restored() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    StartedServer server(port, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    port.st.overrunErrors = 5;
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(5, server.state().counters[7]);
+
+    const uint8_t clear[] = {0x08, 0x00, 0x14, 0x00, 0x00};
+    port.push(request(1, clear, sizeof(clear)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(0, server.state().counters[7]);
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(0, server.state().counters[7]);  // was restored to 5 before
+
+    port.st.overrunErrors = 7;
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(2, server.state().counters[7]);
+}
+
 static void test_hook_exception_codes_and_invalid_fc() {
     FakePort port;
     StaticBank<128, 32> bank;
     BusyHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
     const uint8_t serverId[] = {0x11};
     port.push(request(1, serverId, sizeof(serverId)));
     server.task();
@@ -607,7 +648,7 @@ static void test_comm_event_counter_counts_success_only() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 1);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     for (int i = 0; i < 3; ++i) {
         port.push(request(1, read, sizeof(read)));
@@ -629,7 +670,7 @@ static void test_comm_event_counter_counts_success_only() {
 static void test_authorization_broadcast_is_silent() {
     FakePort port(false, true);
     StaticBank<128, 32> bank;
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     server.onAuthorize(&denyAll);
     Frame broadcast = request(0, nullptr, 0);
     broadcast.size = 5;
@@ -654,7 +695,7 @@ static void test_server_serial_unit_filter() {
     FakePort port(false, true);
     StaticBank<128, 32> bank;
     bank.add(holding(0), 1);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     port.push(request(77, read, sizeof(read)));
     server.task();
@@ -665,7 +706,7 @@ static void test_server_authorization_hook() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     server.onAuthorize(&denyAll);
     const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, pdu, sizeof(pdu)));
@@ -680,7 +721,7 @@ static void test_server_mask_write() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x16, 0x00, 0x00, 0x00, 0xFF, 0x0F, 0x00};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -696,7 +737,7 @@ static void test_server_read_write_registers() {
     bank.add(holding(0), 0x1111);
     bank.add(holding(1), 0x2222);
     bank.add(holding(2), 0);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t pdu[] = {0x17, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x01, 0x02, 0xBE, 0xEF};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -711,7 +752,7 @@ static void test_server_file_records() {
     FakePort port;
     StaticBank<128, 32> bank;
     TestHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
     const uint8_t read[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02};
     port.push(request(1, read, sizeof(read)));
     server.task();
@@ -728,6 +769,33 @@ static void test_server_file_records() {
     TEST_ASSERT_EQUAL_HEX16(0x1111, hooks.lastFileValues[0]);
     TEST_ASSERT_EQUAL_HEX16(0x2222, hooks.lastFileValues[1]);
     TEST_ASSERT_EQUAL_UINT16(sizeof(write), port.tx[1].size);
+}
+
+class CountingFileHooks : public DeviceHooks {
+  public:
+    int writes = 0;
+    Result writeFile(uint16_t, uint16_t, uint16_t, const uint16_t*) override {
+        ++writes;
+        return Result::Ok;
+    }
+};
+
+static void test_fc15_validates_all_subrequests_before_writing() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    CountingFileHooks hooks;
+    StartedServer server(port, bank, 1, &hooks);
+    // First sub-request is valid; the second has an invalid reference type.
+    const uint8_t write[] = {
+        0x15, 18,
+        0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x11, 0x11,
+        0x05, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01, 0x22, 0x22
+    };
+    port.push(request(1, write, sizeof(write)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x95, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_INT(0, hooks.writes);
 }
 
 
@@ -860,7 +928,7 @@ static void test_client_diagnostic_and_device_helpers() {
 static void test_server_comm_event_counter_and_log() {
     FakePort port;
     StaticBank<128, 32> bank;
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t counter[] = {0x0B};
     port.push(request(1, counter, sizeof(counter)));
     server.task();
@@ -880,7 +948,7 @@ static void test_server_device_id_start_object() {
     FakePort port;
     StaticBank<128, 32> bank;
     TestHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
     const uint8_t pdu[] = {0x2B, 0x0E, 0x01, 0x02};
     port.push(request(1, pdu, sizeof(pdu)));
     server.task();
@@ -893,7 +961,7 @@ static void test_server_fifo_and_device_id() {
     FakePort port;
     StaticBank<128, 32> bank;
     TestHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
     const uint8_t fifo[] = {0x18, 0x00, 0x00};
     port.push(request(1, fifo, sizeof(fifo)));
     server.task();
@@ -918,7 +986,7 @@ static void test_server_fc08_listen_only_and_restart() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t listen[] = {0x08, 0x00, 0x04, 0x00, 0x00};
     port.push(request(1, listen, sizeof(listen)));
     server.task();
@@ -930,13 +998,14 @@ static void test_server_fc08_listen_only_and_restart() {
     TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
 
     const uint8_t restart[] = {0x08, 0x00, 0x01, 0x00, 0x00};
+    const uint8_t logBefore = server.state().eventLogLength;
     port.push(request(1, restart, sizeof(restart)));
     server.task();
     TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());  // restart in listen-only: no response
 
     TEST_ASSERT_EQUAL_UINT16(0, server.state().eventCount);
-    TEST_ASSERT_EQUAL_UINT8(1, server.state().eventLogLength);
-    TEST_ASSERT_EQUAL_UINT8(0x00, server.state().eventLog[0]);
+    // 00 00 restarts but leaves the event log as it was (APP §6.8).
+    TEST_ASSERT_TRUE(server.state().eventLogLength >= logBefore);
 
     port.push(request(1, read, sizeof(read)));
     server.task();
@@ -948,7 +1017,7 @@ static void test_server_diagnostics_and_server_id() {
     FakePort port;
     StaticBank<128, 32> bank;
     TestHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
     const uint8_t status[] = {0x07};
     port.push(request(1, status, sizeof(status)));
     server.task();
@@ -965,6 +1034,62 @@ static void test_server_diagnostics_and_server_id() {
     TEST_ASSERT_EQUAL_UINT8(0x11, port.tx[2].pdu[0]);
     TEST_ASSERT_EQUAL_UINT8(4, port.tx[2].pdu[1]);
     TEST_ASSERT_EQUAL_UINT8('D', port.tx[2].pdu[2]);
+}
+
+static void test_fc08_validates_subfunctions() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    StartedServer server(port, bank, 1);
+
+    const uint8_t extraData[] = {0x08, 0x00, 0x0B, 0x00, 0x00, 0x00, 0x00};
+    port.push(request(1, extraData, sizeof(extraData)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x88, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+
+    const uint8_t badRestart[] = {0x08, 0x00, 0x01, 0x12, 0x34};
+    port.push(request(1, badRestart, sizeof(badRestart)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x88, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[1].pdu[1]);
+
+    const uint8_t badDelimiter[] = {0x08, 0x00, 0x03, ':', 0x00};
+    port.push(request(1, badDelimiter, sizeof(badDelimiter)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x88, port.tx[2].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[2].pdu[1]);  // not ASCII in this fake
+}
+
+static void test_fc08_restart_clears_event_log_with_ff00() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    StartedServer server(port, bank, 1);
+    const uint8_t listen[] = {0x08, 0x00, 0x04, 0x00, 0x00};
+    port.push(request(1, listen, sizeof(listen)));
+    server.task();
+    const uint8_t restart[] = {0x08, 0x00, 0x01, 0xFF, 0x00};
+    port.push(request(1, restart, sizeof(restart)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(0, server.state().eventCount);
+    TEST_ASSERT_EQUAL_UINT8(1, server.state().eventLogLength);
+    TEST_ASSERT_EQUAL_UINT8(0x00, server.state().eventLog[0]);
+}
+
+static void test_fc08_ascii_delimiter_validation() {
+    AsciiFakePort port;
+    StaticBank<128, 32> bank;
+    StartedServer server(port, bank, 1);
+    const uint8_t bad[] = {0x08, 0x00, 0x03, ':', 0x00};
+    port.push(request(1, bad, sizeof(bad)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x88, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+
+    const uint8_t good[] = {0x08, 0x00, 0x03, ';', 0x00};
+    port.push(request(1, good, sizeof(good)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x08, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(';', port.tx[1].pdu[3]);
 }
 
 
@@ -1137,6 +1262,39 @@ static void test_gateway_forwards_upstream_exception() {
     TEST_ASSERT_EQUAL_UINT8(0x06, down.tx[0].pdu[1]);
 }
 
+static void test_gateway_broadcast_uses_client_guards() {
+    FakePort down(false, true);
+    FakePort up(false, true);
+    Gateway gateway(down, up, &now, 1000);
+    TEST_ASSERT_TRUE(gateway.begin());
+    TEST_ASSERT_TRUE(gateway.addRoute(0, 0));
+
+    Frame broadcast = request(0, nullptr, 0);
+    broadcast.size = 5;
+    broadcast.pdu[0] = 0x06;
+    broadcast.pdu[1] = 0;
+    broadcast.pdu[2] = 1;
+    broadcast.pdu[3] = 0;
+    broadcast.pdu[4] = 5;
+    broadcast.broadcast = true;
+    down.push(broadcast);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, up.tx.size());
+
+    down.push(broadcast);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, up.tx.size());  // turnaround / queued
+    g_now += 150;
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(2, up.tx.size());
+
+    Frame readBroadcast = broadcast;
+    readBroadcast.pdu[0] = 0x03;
+    down.push(readBroadcast);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(2, up.tx.size());  // Client rejects a broadcast read
+}
+
 static void test_integration_rtu_to_rtu() {
     LoopbackPort master(false);
     LoopbackPort slave(false);
@@ -1145,7 +1303,7 @@ static void test_integration_rtu_to_rtu() {
 
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
-    Server server(slave, bank, 1);
+    StartedServer server(slave, bank, 1);
     Client client(master, &now, 1000);
 
     uint16_t value = 0;
@@ -1165,7 +1323,7 @@ static void test_integration_tcp_to_tcp() {
 
     StaticBank<128, 32> bank;
     bank.add(holding(7), 0xBEEF);
-    Server server(slave, bank, 1);
+    StartedServer server(slave, bank, 1);
     Client client(master, &now, 1000);
 
     uint16_t value = 0;
@@ -1247,7 +1405,7 @@ static void test_gateway_tcp_unknown_unit_is_0a() {
 static void test_aggregator_multi_slave_into_server_bank() {
     FakePort localPort;
     StaticBank<128, 32> bank;
-    Server local(localPort, bank, 0);
+    StartedServer local(localPort, bank, 0);
     FakePort up1(true), up2(true);
     Client c1(up1, &now, 1000);
     Client c2(up2, &now, 1000);
@@ -1273,13 +1431,42 @@ static void test_aggregator_multi_slave_into_server_bank() {
     TEST_ASSERT_EQUAL_HEX16(0x3333, v);
 }
 
+static void test_aggregator_updates_read_only_map() {
+    FakePort localPort;
+    StaticBank<16, 4> bank;
+    bank.add(holding(10), 0, 2, BlockAccess::ReadOnly);
+    StartedServer local(localPort, bank, 0);
+    FakePort upstream(true);
+    Client client(upstream, &now, 1000);
+    Aggregator agg(local, &now);
+    TEST_ASSERT_TRUE(agg.begin());
+    TEST_ASSERT_TRUE(agg.addHolding(client, 5, 0, 10, 2, 1000));
+    agg.task();
+    TEST_ASSERT_EQUAL_UINT32(1, upstream.tx.size());
+    const uint8_t answer[] = {0x03, 0x04, 0x12, 0x34, 0x56, 0x78};
+    upstream.push(response(5, upstream.tx[0].transactionId, answer, sizeof(answer)));
+    agg.task();
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(10), value));
+    TEST_ASSERT_EQUAL_HEX16(0x1234, value);
+    TEST_ASSERT_TRUE(bank.read(holding(11), value));
+    TEST_ASSERT_EQUAL_HEX16(0x5678, value);
+
+    // Remote writes to the published map are still rejected with 03.
+    const uint8_t write[] = {0x06, 0x00, 0x0A, 0xBE, 0xEF};
+    localPort.push(request(0, write, sizeof(write)));
+    local.task();
+    TEST_ASSERT_EQUAL_UINT8(0x86, localPort.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x03, localPort.tx[0].pdu[1]);
+}
+
 static void test_write_protection_and_global_lock() {
     FakePort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111, 2);
     bank.add(holding(20), 0x2222, 2, BlockAccess::ReadOnly);
     bank.add(coil(0), 1, 2, BlockAccess::ReadOnly);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
 
     const uint8_t single[] = {0x06, 0x00, 0x14, 0xBE, 0xEF};
     port.push(request(1, single, sizeof(single)));
@@ -1326,7 +1513,7 @@ static void test_write_validator_maps_exceptions() {
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0);
     bank.setWriteValidator(&rejectOverLimit);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
 
     const uint8_t invalid[] = {0x06, 0x00, 0x00, 0x01, 0x01};
     port.push(request(1, invalid, sizeof(invalid)));
@@ -1358,13 +1545,61 @@ static void test_authorization_receives_peer_info() {
     PeerPort port;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     server.onAuthorizePeer(&authPeer);
     const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, read, sizeof(read)));
     server.task();
     TEST_ASSERT_TRUE(g_peerSeen);
     TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[0]);
+}
+
+static bool authOnlyLowAddresses(void*, const PeerInfo&, uint8_t, uint16_t address) {
+    return address < 10;
+}
+
+static void test_authorization_checks_fc17_write_range_with_legacy_hook() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111, 1);
+    bank.add(holding(20), 0x2222, 1);
+    StartedServer server(port, bank, 1);
+    server.onAuthorizePeer(&authOnlyLowAddresses);
+    const uint8_t pdu[] = {
+        0x17, 0x00, 0x00, 0x00, 0x01, 0x00, 0x14, 0x00, 0x01, 0x02, 0xBE, 0xEF
+    };
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x97, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[0].pdu[1]);
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(20), value));
+    TEST_ASSERT_EQUAL_HEX16(0x2222, value);
+}
+
+static AuthRequest g_authRequest;
+static bool authWriteRange(void*, const PeerInfo&, const AuthRequest& request) {
+    g_authRequest = request;
+    return !request.isWrite || (request.writeAddress + request.writeCount) <= 10;
+}
+
+static void test_authorization_request_checks_full_write_range() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0, 20);
+    StartedServer server(port, bank, 1);
+    server.onAuthorizeRequest(&authWriteRange);
+    const uint8_t pdu[] = {
+        0x10, 0x00, 0x09, 0x00, 0x05, 0x0A,
+        0x11, 0x11, 0x22, 0x22, 0x33, 0x33, 0x44, 0x44, 0x55, 0x55
+    };
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x90, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[0].pdu[1]);
+    TEST_ASSERT_TRUE(g_authRequest.isWrite);
+    TEST_ASSERT_EQUAL_UINT16(9, g_authRequest.writeAddress);
+    TEST_ASSERT_EQUAL_UINT16(5, g_authRequest.writeCount);
 }
 
 static void test_rejected_begin_keeps_server_blocked() {
@@ -1378,10 +1613,26 @@ static void test_rejected_begin_keeps_server_blocked() {
     TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
 }
 
+static void test_server_does_not_serve_before_begin() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1234);
+    Server server(port, bank, 1);
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+    TEST_ASSERT_TRUE(server.begin());
+    port.rx.clear();
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+}
+
 static void test_fc07_without_hooks_is_illegal_function() {
     FakePort port;
     StaticBank<128, 32> bank;
-    Server server(port, bank, 1);
+    StartedServer server(port, bank, 1);
     const uint8_t status[] = {0x07};
     port.push(request(1, status, sizeof(status)));
     server.task();
@@ -1410,7 +1661,7 @@ static void test_fc11_field_order_and_capacity() {
     FakePort port;
     StaticBank<128, 32> bank;
     IdOrderHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
     const uint8_t id[] = {0x11};
     port.push(request(1, id, sizeof(id)));
     server.task();
@@ -1442,7 +1693,7 @@ static void test_fc2b_conformity_stable_and_long_object() {
     FakePort port;
     StaticBank<128, 32> bank;
     LongIdHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
 
     const uint8_t basic[] = {0x2B, 0x0E, 0x01, 0x00};
     port.push(request(1, basic, sizeof(basic)));
@@ -1467,7 +1718,7 @@ static void test_file_record_address_validation() {
     FakePort port;
     StaticBank<128, 32> bank;
     TestHooks hooks;
-    Server server(port, bank, 1, &hooks);
+    StartedServer server(port, bank, 1, &hooks);
 
     const uint8_t badFile[] = {0x14, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, badFile, sizeof(badFile)));
@@ -1516,6 +1767,27 @@ static void test_client_next_request_timeout() {
     TEST_ASSERT_TRUE(g_result == Result::Timeout);
 }
 
+static void test_client_invalid_argument_sets_last_error() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    uint16_t values[2] = {0, 0};
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 200, values));
+    TEST_ASSERT_TRUE(client.lastError() == Result::InvalidArgument);
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::InvalidArgument);
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+}
+
+static void test_register_bank_rejects_multiregister_wrap() {
+    StaticBank<8, 2> bank;
+    bank.add(holding(0xFFFF), 0, 1);
+    const uint16_t values[2] = {1, 2};
+    TEST_ASSERT_FALSE(bank.write(holding(0xFFFF), values, 2));
+    uint16_t output[2] = {0, 0};
+    TEST_ASSERT_FALSE(bank.read(holding(0xFFFF), output, 2));
+    TEST_ASSERT_EQUAL_UINT32(1, bank.count());
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -1548,6 +1820,7 @@ int main(int, char**) {
     RUN_TEST(test_server_conformance_boundaries);
     RUN_TEST(test_server_fc05_invalid_value);
     RUN_TEST(test_counters_busy_overrun);
+    RUN_TEST(test_server_overrun_counter_not_restored);
     RUN_TEST(test_hook_exception_codes_and_invalid_fc);
     RUN_TEST(test_comm_event_counter_counts_success_only);
     RUN_TEST(test_authorization_broadcast_is_silent);
@@ -1557,6 +1830,7 @@ int main(int, char**) {
     RUN_TEST(test_server_mask_write);
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);
+    RUN_TEST(test_fc15_validates_all_subrequests_before_writing);
     RUN_TEST(test_client_device_id_pagination);
     RUN_TEST(test_client_multi_file_records);
     RUN_TEST(test_client_diagnostic_and_device_helpers);
@@ -1564,6 +1838,9 @@ int main(int, char**) {
     RUN_TEST(test_server_device_id_start_object);
     RUN_TEST(test_server_fifo_and_device_id);
     RUN_TEST(test_server_fc08_listen_only_and_restart);
+    RUN_TEST(test_fc08_validates_subfunctions);
+    RUN_TEST(test_fc08_restart_clears_event_log_with_ff00);
+    RUN_TEST(test_fc08_ascii_delimiter_validation);
     RUN_TEST(test_server_diagnostics_and_server_id);
     RUN_TEST(test_client_read_discrete_and_input_registers);
     RUN_TEST(test_client_write_operations);
@@ -1572,20 +1849,27 @@ int main(int, char**) {
     RUN_TEST(test_client_file_records);
     RUN_TEST(test_gateway_queues_tcp_to_rtu);
     RUN_TEST(test_gateway_forwards_upstream_exception);
+    RUN_TEST(test_gateway_broadcast_uses_client_guards);
     RUN_TEST(test_integration_rtu_to_rtu);
     RUN_TEST(test_integration_tcp_to_tcp);
     RUN_TEST(test_gateway_forwards_tcp_to_rtu);
     RUN_TEST(test_aggregator_multi_slave_into_server_bank);
+    RUN_TEST(test_aggregator_updates_read_only_map);
     RUN_TEST(test_write_protection_and_global_lock);
     RUN_TEST(test_write_validator_maps_exceptions);
     RUN_TEST(test_authorization_receives_peer_info);
+    RUN_TEST(test_authorization_checks_fc17_write_range_with_legacy_hook);
+    RUN_TEST(test_authorization_request_checks_full_write_range);
     RUN_TEST(test_rejected_begin_keeps_server_blocked);
+    RUN_TEST(test_server_does_not_serve_before_begin);
     RUN_TEST(test_fc07_without_hooks_is_illegal_function);
     RUN_TEST(test_fc11_field_order_and_capacity);
     RUN_TEST(test_fc2b_conformity_stable_and_long_object);
     RUN_TEST(test_file_record_address_validation);
     RUN_TEST(test_client_send_failure_does_not_callback);
     RUN_TEST(test_client_next_request_timeout);
+    RUN_TEST(test_client_invalid_argument_sets_last_error);
+    RUN_TEST(test_register_bank_rejects_multiregister_wrap);
     return UNITY_END();
 }
 #endif

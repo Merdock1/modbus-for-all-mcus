@@ -47,7 +47,8 @@ gateway.addRoute(1, 7);
 ```
 
 `Gateway` preserves the transaction id/peer for TCP and the unit id for RTU.
-A missing route answers exception 02; an upstream timeout answers 0B.
+A missing route is silent on a serial downstream (so real slaves are not
+disturbed) and answers exception 0A on TCP; an upstream timeout answers 0B.
 
 ## Build
 

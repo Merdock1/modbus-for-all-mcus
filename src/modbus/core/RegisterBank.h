@@ -57,12 +57,20 @@ class RegisterBank {
      * for a read-only/locked block, or the validator's own result.
      */
     Result checkWrite(Address address, uint16_t value) const;
+    /**
+     * Application-side update.  It validates that the address is mapped but
+     * intentionally ignores BlockAccess::ReadOnly, the global lock and the
+     * remote WriteValidator: those protect the Modbus path, not the owner.
+     * Used by Aggregator to refresh a read-only published map.
+     */
+    bool update(Address address, uint16_t value);
+    bool update(Address address, const uint16_t* values, uint16_t count);
     bool write(Address address, uint16_t value);
     bool write(Address address, const uint16_t* values, uint16_t count);
     bool read(Address address, uint16_t& value) const;
     bool read(Address address, uint16_t* values, uint16_t count) const;
     bool contains(Address address) const;
-    uint16_t count() const;
+    uint32_t count() const;
     uint8_t blockCount() const { return used_; }
     void clear() { used_ = 0; }
   private:

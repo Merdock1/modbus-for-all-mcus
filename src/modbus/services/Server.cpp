@@ -13,6 +13,65 @@ uint8_t sendEventFor(Result result) {
     return event;
 }
 #endif
+AuthRequest buildAuthRequest(const Frame& frame) {
+    AuthRequest request;
+    if (frame.size == 0) return request;
+    request.function = frame.pdu[0];
+    switch (request.function) {
+        case 0x01:
+        case 0x02:
+        case 0x03:
+        case 0x04:
+            if (frame.size >= 5) {
+                request.hasAddress = true;
+                request.readAddress = readU16(frame.pdu + 1);
+                request.readCount = readU16(frame.pdu + 3);
+            }
+            break;
+        case 0x05:
+        case 0x06:
+            if (frame.size >= 5) {
+                request.hasAddress = true;
+                request.isWrite = true;
+                request.writeAddress = readU16(frame.pdu + 1);
+                request.writeCount = 1;
+            }
+            break;
+        case 0x0F:
+        case 0x10:
+            if (frame.size >= 5) {
+                request.hasAddress = true;
+                request.isWrite = true;
+                request.writeAddress = readU16(frame.pdu + 1);
+                request.writeCount = readU16(frame.pdu + 3);
+            }
+            break;
+        case 0x16:
+            if (frame.size >= 5) {
+                request.hasAddress = true;
+                request.isWrite = true;
+                request.writeAddress = readU16(frame.pdu + 1);
+                request.writeCount = 1;
+            }
+            break;
+        case 0x17:
+            if (frame.size >= 10) {
+                request.hasAddress = true;
+                request.isWrite = true;
+                request.readAddress = readU16(frame.pdu + 1);
+                request.readCount = readU16(frame.pdu + 3);
+                request.writeAddress = readU16(frame.pdu + 5);
+                request.writeCount = readU16(frame.pdu + 7);
+            }
+            break;
+        case 0x15:
+            request.isWrite = true;
+            break;
+        default:
+            break;
+    }
+    return request;
+}
 }
 
 Server::Server(Port& port, RegisterBank& bank, uint8_t unit, DeviceHooks* hooks)
@@ -46,7 +105,17 @@ void Server::task() {
         lastRxFrames_ = portStats.rxFrames;
     }
     const uint32_t portErrors = portStats.crcErrors + portStats.framingErrors + portStats.protocolErrors;
-    state_.counters[7] = static_cast<uint16_t>(portStats.overrunErrors);
+    // Overruns are cumulative in PortStats.  FC08/0x14 and 0x0A clear the
+    // diagnostic counter, so copy only the delta; a port reset (value smaller
+    // than the last seen) resynchronizes from zero.
+    if (portStats.overrunErrors < lastOverrunErrors_) {
+        state_.counters[7] = 0;
+        lastOverrunErrors_ = portStats.overrunErrors;
+    } else if (portStats.overrunErrors > lastOverrunErrors_) {
+        state_.counters[7] = static_cast<uint16_t>(
+            state_.counters[7] + (portStats.overrunErrors - lastOverrunErrors_));
+        lastOverrunErrors_ = portStats.overrunErrors;
+    }
     if (portErrors > lastPortErrors_) {
         state_.counters[1] = static_cast<uint16_t>(state_.counters[1] + (portErrors - lastPortErrors_));
 #if MODBUS_ENABLE_DIAGNOSTICS
@@ -94,10 +163,29 @@ void Server::task() {
         if (frame.size >= 3) info.address = readU16(frame.pdu + 1);
         PeerInfo peer;
         port_.peerInfo(frame.peer, peer);
-        const bool authorized = authorizePeerCallback_
-            ? authorizePeerCallback_(authorizePeerContext_, peer, function, info.address)
-            : (!authorizeCallback_ ||
-               authorizeCallback_(authorizeContext_, frame.peer, function, info.address));
+        bool authorized = true;
+        if (authorizeRequestCallback_ || authorizePeerCallback_ || authorizeCallback_) {
+            const AuthRequest auth = buildAuthRequest(frame);
+            if (authorizeRequestCallback_) {
+                authorized = authorizeRequestCallback_(authorizeRequestContext_, peer, auth);
+            } else {
+                const auto checkAddress = [&](uint16_t address) {
+                    return authorizePeerCallback_
+                        ? authorizePeerCallback_(authorizePeerContext_, peer, function, address)
+                        : authorizeCallback_(authorizeContext_, frame.peer, function, address);
+                };
+                if (function == 0x17) {
+                    // Both ranges must be allowed; evaluate both (no short-circuit).
+                    const bool readOk = checkAddress(auth.readAddress);
+                    const bool writeOk = checkAddress(auth.writeAddress);
+                    authorized = readOk && writeOk;
+                } else {
+                    authorized = checkAddress(auth.hasAddress
+                        ? (auth.isWrite ? auth.writeAddress : auth.readAddress)
+                        : 0);
+                }
+            }
+        }
         if (!authorized) {
             frame.pdu[0] = static_cast<uint8_t>(function | 0x80U);
             frame.pdu[1] = 0x01;
