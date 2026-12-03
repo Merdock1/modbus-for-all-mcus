@@ -348,6 +348,89 @@ static void test_fc2b_object_ff_does_not_hang() {
     TEST_ASSERT_EQUAL_UINT8(0x02, frame.pdu[1]);
 }
 
+static void test_client_read_device_id_all_stops_without_progress() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    uint8_t buffer[64] = {0};
+    uint16_t length = 123;
+    g_called = false;
+    g_result = Result::Ok;
+    TEST_ASSERT_TRUE(client.readDeviceIdAll(1, 1, buffer, sizeof(buffer), &length,
+                                            &onResponse, nullptr));
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    // "More follows" with no object and next id 0: the page carries nothing
+    // and does not advance, so the operation must end instead of looping.
+    const uint8_t stuck[] = {0x2B, 0x0E, 0x01, 0x01, 0xFF, 0x00, 0x00};
+    for (uint8_t i = 0; i < 8; ++i) {
+        port.push(response(1, 0, stuck, sizeof(stuck)));
+        client.task();
+    }
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());   // it stopped asking
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+    TEST_ASSERT_EQUAL_UINT16(0, length);
+    // The client is free again: another request is accepted.
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(2, 0, 1, &value, &onResponse, nullptr));
+}
+
+static void test_client_read_device_id_all_requires_advance() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    uint8_t buffer[64] = {0};
+    uint16_t length = 0;
+    g_called = false;
+    g_result = Result::Ok;
+    TEST_ASSERT_TRUE(client.readDeviceIdAll(1, 1, buffer, sizeof(buffer), &length,
+                                            &onResponse, nullptr));
+    // Page 1: one object, next id 2.
+    const uint8_t page1[] = {0x2B, 0x0E, 0x01, 0x01, 0xFF, 0x02, 0x01,
+                             0x00, 0x01, 'A'};
+    port.push(response(1, 0, page1, sizeof(page1)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());        // page 2 requested
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[1].pdu[3]);
+    // Page 2 claims more data but points back to the same object: reject.
+    const uint8_t repeated[] = {0x2B, 0x0E, 0x01, 0x01, 0xFF, 0x02, 0x01,
+                                0x02, 0x01, 'B'};
+    port.push(response(1, 0, repeated, sizeof(repeated)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+}
+
+static void test_client_read_device_id_all_two_pages() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    uint8_t buffer[64] = {0};
+    uint16_t length = 0;
+    g_called = false;
+    g_result = Result::BadFrame;
+    TEST_ASSERT_TRUE(client.readDeviceIdAll(1, 1, buffer, sizeof(buffer), &length,
+                                            &onResponse, nullptr));
+    const uint8_t page1[] = {0x2B, 0x0E, 0x01, 0x01, 0xFF, 0x02, 0x01,
+                             0x00, 0x02, 'A', 'B'};
+    port.push(response(1, 0, page1, sizeof(page1)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    const uint8_t page2[] = {0x2B, 0x0E, 0x01, 0x01, 0x00, 0xFF, 0x01,
+                             0x02, 0x01, 'C'};
+    port.push(response(1, 0, page2, sizeof(page2)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Ok);
+    TEST_ASSERT_EQUAL_UINT16(7, length);   // (2+2) + (2+1)
+    TEST_ASSERT_EQUAL_UINT8(0x00, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8('A', buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8('B', buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, buffer[4]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[5]);
+    TEST_ASSERT_EQUAL_UINT8('C', buffer[6]);
+}
+
 
 static void test_client_broadcast_turnaround_and_pending() {
     FakePort port(false, true);
@@ -2567,6 +2650,9 @@ int main(int, char**) {
     RUN_TEST(test_gateway_unknown_unit_exception);
     RUN_TEST(test_gateway_tcp_unknown_unit_is_0a);
     RUN_TEST(test_fc2b_object_ff_does_not_hang);
+    RUN_TEST(test_client_read_device_id_all_stops_without_progress);
+    RUN_TEST(test_client_read_device_id_all_requires_advance);
+    RUN_TEST(test_client_read_device_id_all_two_pages);
     RUN_TEST(test_client_broadcast_turnaround_and_pending);
     RUN_TEST(test_client_file_and_fc17_limits);
     RUN_TEST(test_fc10_atomic_on_missing_register);
