@@ -1,12 +1,9 @@
 #include "PollTable.h"
 namespace modbus {
-namespace {
-// Scheduling clock; the sketch sets it to the same function the Client uses.
-Clock g_pollClock = nullptr;
+PollTable::PollTable(Client& client, Clock clock) : client_(client), clock_(clock) {}
+uint32_t PollTable::now() const {
+    return clock_ ? static_cast<uint32_t>(clock_()) : 0;
 }
-PollTable::PollTable(Client& client) : client_(client) {}
-void PollTable::setClock(Clock clock) { g_pollClock = clock; }
-uint32_t PollTable::now() { return g_pollClock ? static_cast<uint32_t>(g_pollClock()) : 0; }
 
 int8_t PollTable::add(Op op, uint8_t id, uint16_t address, uint16_t count,
                       void* values, uint16_t everyMs) {

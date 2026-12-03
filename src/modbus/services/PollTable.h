@@ -4,6 +4,10 @@
 #include "../core/Result.h"
 #include "Client.h"
 namespace modbus {
+#if defined(ARDUINO)
+/** Default scheduling clock of a PollTable: millis(). */
+inline unsigned long pollClockMillis() { return millis(); }
+#endif
 /**
  * Periodic request table for a master: describe once what to read or write and
  * how often, then call task() from loop().  One transaction is in flight at a
@@ -20,13 +24,17 @@ namespace modbus {
  */
 class PollTable {
   public:
-    explicit PollTable(Client& client);
     /**
-     * Clock used to schedule the lines, normally the same function the Client
-     * uses (millis on Arduino).  Host tests set it explicitly; when it is not
-     * set the table treats "now" as 0 and only runs the first pass.
+     * `clock` schedules the lines; it is normally the same function the Client
+     * uses.  On Arduino it defaults to millis(), so a table always has a clock
+     * and no global state is shared between tables.  Host builds default to
+     * "no clock" (only the first pass runs) and pass their own.
      */
-    static void setClock(Clock clock);
+#if defined(ARDUINO)
+    explicit PollTable(Client& client, Clock clock = pollClockMillis);
+#else
+    explicit PollTable(Client& client, Clock clock = nullptr);
+#endif
     /**
      * Add one line.  `everyMs` 0 makes it on-demand: it runs only after
      * request(entry).  Writes to unit 0 (broadcast) are allowed and never wait
@@ -79,9 +87,10 @@ class PollTable {
     bool start(Line& line);
     bool startBroadcast(Line& line);
     void complete(Result result);
-    static uint32_t now();
+    uint32_t now() const;
     static void onDone(void* context, Result result, const Frame& response);
     Client& client_;
+    Clock clock_;
     Line lines_[MODBUS_EASY_POLLS];
     uint8_t used_ = 0;
     uint8_t next_ = 0;
