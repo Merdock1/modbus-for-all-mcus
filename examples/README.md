@@ -9,6 +9,8 @@ unit id, Wi-Fi credentials and upstream IP. Change those values only.
 |---|---|---|---|---|
 | `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
 | `RtuServerOnWrite` | yes | yes | yes | one UART; notification after a master write |
+| `EasyRtuSlave` | yes | yes | yes | easy layer: slave in one object |
+| `EasyRtuMaster` | yes | yes | yes | easy layer: polling table, never blocks |
 | `RtuClient` | yes | yes | yes | one UART |
 | `AsciiServer` | yes | yes | yes | one UART, 7E1 (Modbus ASCII) |
 | `AsciiClient` | yes | yes | yes | one UART |
@@ -38,6 +40,22 @@ keep the RTU examples. TLS is experimental and requires a 32-bit target.
 The examples use one client and one server per bus. Use two instances if you
 need both roles on a device.  Client examples poll with `millis()` and never
 call `delay()` in `loop()`; `client.task()` must run on every pass.
+
+## Two boards, one bus
+
+`EasyRtuSlave` and `EasyRtuMaster` are meant to run against each other:
+
+```
+board A: EasyRtuSlave,  slave address 1
+board B: EasyRtuMaster, polls address 1 every 200 ms
+A/B and GND connected between both RS-485 modules; 120 ohm at both ends.
+```
+
+## Named registers
+
+Server examples name the registers with an `enum` per area and bind C++
+references (`uint16_t& seconds = values[HR::Seconds];`) or a `modbus::Coil`, so
+`loop()` reads like the application instead of using bare addresses.
 
 ## Gateway routing
 

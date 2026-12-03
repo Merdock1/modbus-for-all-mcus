@@ -3,7 +3,8 @@
  *
  * What it does:
  *   Connects to a TCP server, reads holding register 0 every 500 ms and
- *   reconnects if the link is lost.  The loop never calls delay().
+ *   reconnects (at most every RECONNECT_MS) if the link is lost.  The loop
+ *   never calls delay().
  *
  * USER SETTINGS: WiFi credentials, SERVER_IP, SERVER_PORT and SERVER_UNIT.
  * The standard Modbus/TCP port is 502.
@@ -18,6 +19,7 @@
 #define SERVER_PORT 502
 #define SERVER_UNIT 1
 #define POLL_MS 500
+#define RECONNECT_MS 2000
 #define LED_PIN LED_BUILTIN
 
 modbus::TcpClient port;
@@ -36,12 +38,17 @@ void setup() {
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     while (WiFi.status() != WL_CONNECTED) delay(200);  // setup only
     // Start the client after the network is up; connect() runs in loop().
-    client.begin();
+    if (!client.begin()) {
+        for (;;) { digitalWrite(LED_PIN, HIGH); delay(100); digitalWrite(LED_PIN, LOW); delay(200); }
+    }
 }
 
 void loop() {
-    // Reconnect without blocking the rest of the sketch.
-    if (!port.connected()) {
+    // Reconnect every RECONNECT_MS while the link is down.  connect() can block
+    // for seconds on WiFi, so it must not be called on every pass.
+    static uint32_t lastAttempt = 0;
+    if (!port.connected() && millis() - lastAttempt >= RECONNECT_MS) {
+        lastAttempt = millis();
         port.connect(SERVER_IP, SERVER_PORT);
         lastOk = false;
     }
