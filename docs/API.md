@@ -129,6 +129,42 @@ A read-only block or `bank.setReadOnly(true)` answers exception 03; a
 `WriteValidator` can answer 03/04/06.  Multi-register writes are validated
 before any value changes.
 
+### Master-write notification (`onWrite`)
+
+```cpp
+#if MODBUS_ENABLE_ON_WRITE  // default 1
+typedef void (*WriteCallback)(void* context, Area area, uint16_t address,
+                              uint16_t count);
+void onWrite(WriteCallback callback, void* context = nullptr);
+#endif
+```
+
+It runs once per accepted write, after the Modbus response has been sent:
+
+| FC | area | address / count |
+|---|---|---|
+| 05, 0F | `Area::Coil` | first coil / 1 or quantity |
+| 06, 10, 16 | `Area::Holding` | first register / 1 or quantity |
+| 17 | `Area::Holding` | **write** range (not the read range) |
+
+It is **not** called for rejected requests (exception/authorization), FC15
+files, listen-only mode, `bank.write()`, `bank.update()` or Aggregator updates.
+It is called for broadcast and even when the master writes the same value.
+The callback runs inside `server.task()` after the response; keep it short, do
+not call `server.task()` from it, and it may read/modify the bank.  Example:
+
+```cpp
+void onMasterWrite(void*, modbus::Area area, uint16_t address, uint16_t) {
+    if (area == modbus::Area::Holding && address == 0) EEPROM.put(0, holding[0]);
+}
+void setup() { /* ... */ server.onWrite(onMasterWrite); }
+```
+
+Set `MODBUS_ENABLE_ON_WRITE=0` to compile out the callback, pointer, context and
+call site.  With the macro at 0, `Server::onWrite` does not exist (using it is a
+compile error); RAM/flash return to the pre-feature values.  See
+[`AVR.md`](AVR.md) for the measured cost and build flags.
+
 `begin()` on a non-serial/TCP port with unit 0 is allowed (unit 0xFF and 0 are
 accepted as direct-TCP identifiers where applicable).
 
@@ -308,7 +344,9 @@ void task();
 ```
 
 Unknown unit is silent on serial and 0A on TCP.  Broadcast is forwarded but not
-answered.  Upstream exceptions are forwarded unchanged; upstream timeout is 0B,
+answered; it requires an explicit `addRoute(0, targetUnit)` (the broadcast
+address is always sent as unit 0), and broadcasts that do not fit the 4-entry
+queue are dropped silently.  Upstream exceptions are forwarded unchanged; upstream timeout is 0B,
 send failure 04, full queue/busy 06.  TCP→serial requests use a bounded FIFO.
 
 ## Aggregator
@@ -334,10 +372,13 @@ holding registers are aggregated today.
 | `MODBUS_ENABLE_FILE_RECORDS` | 0 | 1 |
 | `MODBUS_ENABLE_DEVICE_ID` | 0 | 1 |
 | `MODBUS_ENABLE_DIAGNOSTICS` | 0 | 1 |
+| `MODBUS_ENABLE_ON_WRITE` | 1 | 1 |
 
 On ATmega328P/168, re-enabling an optional group emits a `#warning` because it
 competes with the sketch for 2 KB of RAM.  Define the macro before including the
 library or in `build_flags`.
+`MODBUS_ENABLE_ON_WRITE=0` removes `Server::onWrite` and costs zero RAM/flash;
+it is the only optional switch that does not emit an AVR `#warning`.
 
 ## Errors
 

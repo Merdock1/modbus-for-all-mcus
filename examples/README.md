@@ -8,6 +8,7 @@ unit id, Wi-Fi credentials and upstream IP. Change those values only.
 | Example | AVR | ESP32 | STM32 | Notes |
 |---|---|---|---|---|
 | `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
+| `RtuServerOnWrite` | yes | yes | yes | one UART; notification after a master write |
 | `RtuClient` | yes | yes | yes | one UART |
 | `AsciiServer` | yes | yes | yes | one UART, 7E1 (Modbus ASCII) |
 | `AsciiClient` | yes | yes | yes | one UART |

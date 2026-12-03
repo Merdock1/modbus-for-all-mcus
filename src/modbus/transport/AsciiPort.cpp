@@ -160,14 +160,8 @@ void AsciiPort::task() {
                 crPending_ = false;
                 finishFrame();
                 if (hasFrame_) {
-                    bool dropped = false;
-                    while (stream_.available() > 0) {
-                        const int rest = stream_.read();
-                        if (rest < 0) break;
-                        ++stats_.rxBytes;
-                        if (static_cast<char>(rest) == ':') dropped = true;
-                    }
-                    if (dropped) ++stats_.overrunErrors;
+                    // Keep the bytes after this delimiter for the next task();
+                    // they may contain a second complete ASCII frame.
                     return;
                 }
                 continue;

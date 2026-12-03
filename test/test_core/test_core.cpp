@@ -1006,6 +1006,7 @@ static void test_server_fc08_listen_only_and_restart() {
     TEST_ASSERT_EQUAL_UINT16(0, server.state().eventCount);
     // 00 00 restarts but leaves the event log as it was (APP §6.8).
     TEST_ASSERT_TRUE(server.state().eventLogLength >= logBefore);
+    TEST_ASSERT_EQUAL_UINT8(0x00, server.state().eventLog[0]);  // restart event
 
     port.push(request(1, read, sizeof(read)));
     server.task();
@@ -1508,6 +1509,35 @@ static Result rejectOverLimit(void*, Area, uint16_t, uint16_t value) {
     return value > 0x0100 ? Result::IllegalValue : Result::Ok;
 }
 
+#if MODBUS_ENABLE_ON_WRITE
+static int g_writeCalls = 0;
+static Area g_writeArea = Area::Holding;
+static uint16_t g_writeAddress = 0;
+static uint16_t g_writeCount = 0;
+static uint16_t g_writeValue = 0;
+static bool g_writeHadResponse = false;
+static FakePort* g_writePort = nullptr;
+static void onMasterWrite(void* context, Area area, uint16_t address, uint16_t count) {
+    ++g_writeCalls;
+    g_writeArea = area;
+    g_writeAddress = address;
+    g_writeCount = count;
+    g_writeValue = 0;
+    RegisterBank* bank = static_cast<RegisterBank*>(context);
+    if (bank) bank->read(Address{area, address}, g_writeValue);
+    g_writeHadResponse = g_writePort && !g_writePort->tx.empty();
+}
+static void resetWriteSpy(FakePort& port) {
+    g_writeCalls = 0;
+    g_writeArea = Area::Holding;
+    g_writeAddress = 0;
+    g_writeCount = 0;
+    g_writeValue = 0;
+    g_writeHadResponse = false;
+    g_writePort = &port;
+}
+#endif
+
 static void test_write_validator_maps_exceptions() {
     FakePort port;
     StaticBank<128, 32> bank;
@@ -1532,6 +1562,204 @@ static void test_write_validator_maps_exceptions() {
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x06, port.tx[2].pdu[0]);
 }
+
+#if MODBUS_ENABLE_ON_WRITE
+static void test_on_write_fc06_after_response() {
+    FakePort port;
+    StaticBank<32, 4> bank;
+    bank.add(holding(5), 0x1111, 3);
+    StartedServer server(port, bank, 1);
+    resetWriteSpy(port);
+    server.onWrite(&onMasterWrite, &bank);
+    const uint8_t pdu[] = {0x06, 0x00, 0x05, 0x22, 0x22};
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+    TEST_ASSERT_TRUE(g_writeArea == Area::Holding);
+    TEST_ASSERT_EQUAL_UINT16(5, g_writeAddress);
+    TEST_ASSERT_EQUAL_UINT16(1, g_writeCount);
+    TEST_ASSERT_EQUAL_HEX16(0x2222, g_writeValue);
+    TEST_ASSERT_TRUE(g_writeHadResponse);
+}
+
+static void test_on_write_fc10_one_call_with_count() {
+    FakePort port;
+    StaticBank<32, 4> bank;
+    bank.add(holding(5), 0, 3);
+    StartedServer server(port, bank, 1);
+    resetWriteSpy(port);
+    server.onWrite(&onMasterWrite, &bank);
+    const uint8_t pdu[] = {0x10, 0x00, 0x05, 0x00, 0x03, 0x06,
+                           0x11, 0x11, 0x22, 0x22, 0x33, 0x33};
+    port.push(request(1, pdu, sizeof(pdu)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+    TEST_ASSERT_EQUAL_UINT16(5, g_writeAddress);
+    TEST_ASSERT_EQUAL_UINT16(3, g_writeCount);
+    TEST_ASSERT_EQUAL_HEX16(0x1111, g_writeValue);
+}
+
+static void test_on_write_coils() {
+    FakePort port;
+    StaticBank<32, 4> bank;
+    bank.add(coil(0), 0, 4);
+    StartedServer server(port, bank, 1);
+    resetWriteSpy(port);
+    server.onWrite(&onMasterWrite, &bank);
+    const uint8_t single[] = {0x05, 0x00, 0x01, 0xFF, 0x00};
+    port.push(request(1, single, sizeof(single)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+    TEST_ASSERT_TRUE(g_writeArea == Area::Coil);
+    TEST_ASSERT_EQUAL_UINT16(1, g_writeAddress);
+    TEST_ASSERT_EQUAL_UINT16(1, g_writeCount);
+
+    const uint8_t multi[] = {0x0F, 0x00, 0x00, 0x00, 0x02, 0x01, 0x03};
+    port.push(request(1, multi, sizeof(multi)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(2, g_writeCalls);
+    TEST_ASSERT_TRUE(g_writeArea == Area::Coil);
+    TEST_ASSERT_EQUAL_UINT16(0, g_writeAddress);
+    TEST_ASSERT_EQUAL_UINT16(2, g_writeCount);
+}
+
+static void test_on_write_fc16_and_fc17_ranges() {
+    FakePort port;
+    StaticBank<32, 4> bank;
+    bank.add(holding(0), 0x1111, 4);
+    StartedServer server(port, bank, 1);
+    resetWriteSpy(port);
+    server.onWrite(&onMasterWrite, &bank);
+    const uint8_t mask[] = {0x16, 0x00, 0x00, 0x00, 0xFF, 0x0F, 0x00};
+    port.push(request(1, mask, sizeof(mask)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+    TEST_ASSERT_TRUE(g_writeArea == Area::Holding);
+    TEST_ASSERT_EQUAL_UINT16(0, g_writeAddress);
+    TEST_ASSERT_EQUAL_UINT16(1, g_writeCount);
+
+    const uint8_t rw[] = {
+        0x17, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x01, 0x02, 0xBE, 0xEF
+    };
+    port.push(request(1, rw, sizeof(rw)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(2, g_writeCalls);
+    TEST_ASSERT_EQUAL_UINT16(2, g_writeAddress);  // write range, not read range
+    TEST_ASSERT_EQUAL_UINT16(1, g_writeCount);
+}
+
+static void test_on_write_same_value_and_rejections() {
+    FakePort port;
+    StaticBank<32, 4> bank;
+    bank.add(holding(0), 0x1234, 3);
+    bank.add(holding(10), 0, 1, BlockAccess::ReadOnly);
+    StartedServer server(port, bank, 1);
+    resetWriteSpy(port);
+    server.onWrite(&onMasterWrite, &bank);
+    const uint8_t same[] = {0x06, 0x00, 0x00, 0x12, 0x34};
+    port.push(request(1, same, sizeof(same)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);  // same value still notifies
+
+    const uint8_t readonly[] = {0x06, 0x00, 0x0A, 0x00, 0x01};
+    port.push(request(1, readonly, sizeof(readonly)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+
+    const uint8_t missing[] = {0x10, 0x00, 0x01, 0x00, 0x03, 0x06,
+                               0x01, 0x01, 0x02, 0x02, 0x03, 0x03};
+    port.push(request(1, missing, sizeof(missing)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(1), value));
+    TEST_ASSERT_EQUAL_HEX16(0x1234, value);
+
+    bank.setWriteValidator(&rejectOverLimit);
+    const uint8_t rejected[] = {0x06, 0x00, 0x00, 0x01, 0x01};
+    port.push(request(1, rejected, sizeof(rejected)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+    bank.setWriteValidator(nullptr);
+
+    server.onAuthorize(&denyAll);
+    const uint8_t denied[] = {0x06, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, denied, sizeof(denied)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+
+    const uint8_t malformed[] = {0x06, 0x00, 0x00};
+    port.push(request(1, malformed, sizeof(malformed)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+
+    const uint8_t fileWrite[] = {0x15, 0x09, 0x06, 0x00, 0x01, 0x00, 0x00,
+                                 0x00, 0x01, 0x11, 0x11};
+    port.push(request(1, fileWrite, sizeof(fileWrite)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);  // FC15 has its own hook
+}
+
+static void test_on_write_broadcast_notifies_once() {
+    FakePort port(false, true);
+    StaticBank<32, 4> bank;
+    bank.add(holding(0), 0, 2);
+    StartedServer server(port, bank, 1);
+    resetWriteSpy(port);
+    server.onWrite(&onMasterWrite, &bank);
+    Frame broadcast = request(0, nullptr, 0);
+    broadcast.size = 5;
+    broadcast.pdu[0] = 0x06;
+    broadcast.pdu[1] = 0;
+    broadcast.pdu[2] = 1;
+    broadcast.pdu[3] = 0;
+    broadcast.pdu[4] = 9;
+    broadcast.broadcast = true;
+    port.push(broadcast);
+    server.task();
+    TEST_ASSERT_EQUAL_INT(1, g_writeCalls);
+    TEST_ASSERT_TRUE(port.tx.empty());
+}
+
+static void test_on_write_not_for_application_or_listen_only() {
+    FakePort port;
+    StaticBank<32, 4> bank;
+    bank.add(holding(0), 0, 2);
+    StartedServer server(port, bank, 1);
+    resetWriteSpy(port);
+    server.onWrite(&onMasterWrite, &bank);
+    TEST_ASSERT_TRUE(bank.write(holding(0), 1));
+    TEST_ASSERT_TRUE(bank.update(holding(1), 2));
+    TEST_ASSERT_EQUAL_INT(0, g_writeCalls);
+
+    const uint8_t listen[] = {0x08, 0x00, 0x04, 0x00, 0x00};
+    port.push(request(1, listen, sizeof(listen)));
+    server.task();
+    const uint8_t write[] = {0x06, 0x00, 0x00, 0x00, 0x05};
+    port.push(request(1, write, sizeof(write)));
+    server.task();
+    TEST_ASSERT_EQUAL_INT(0, g_writeCalls);
+}
+
+static void test_on_write_not_for_aggregator() {
+    FakePort localPort;
+    FakePort upstream(true);
+    StaticBank<32, 4> bank;
+    bank.add(holding(0), 0, 2);
+    StartedServer local(localPort, bank, 0);
+    resetWriteSpy(localPort);
+    local.onWrite(&onMasterWrite, &bank);
+    Client client(upstream, &now, 1000);
+    Aggregator agg(local, &now);
+    TEST_ASSERT_TRUE(agg.begin());
+    TEST_ASSERT_TRUE(agg.addHolding(client, 5, 0, 0, 2, 1000));
+    agg.task();
+    const uint8_t answer[] = {0x03, 0x04, 0x11, 0x11, 0x22, 0x22};
+    upstream.push(response(5, upstream.tx[0].transactionId, answer, sizeof(answer)));
+    agg.task();
+    TEST_ASSERT_EQUAL_INT(0, g_writeCalls);
+}
+#endif
 
 static bool g_peerSeen = false;
 static bool authPeer(void*, const PeerInfo& peer, uint8_t function, uint16_t address) {
@@ -1857,6 +2085,16 @@ int main(int, char**) {
     RUN_TEST(test_aggregator_updates_read_only_map);
     RUN_TEST(test_write_protection_and_global_lock);
     RUN_TEST(test_write_validator_maps_exceptions);
+#if MODBUS_ENABLE_ON_WRITE
+    RUN_TEST(test_on_write_fc06_after_response);
+    RUN_TEST(test_on_write_fc10_one_call_with_count);
+    RUN_TEST(test_on_write_coils);
+    RUN_TEST(test_on_write_fc16_and_fc17_ranges);
+    RUN_TEST(test_on_write_same_value_and_rejections);
+    RUN_TEST(test_on_write_broadcast_notifies_once);
+    RUN_TEST(test_on_write_not_for_application_or_listen_only);
+    RUN_TEST(test_on_write_not_for_aggregator);
+#endif
     RUN_TEST(test_authorization_receives_peer_info);
     RUN_TEST(test_authorization_checks_fc17_write_range_with_legacy_hook);
     RUN_TEST(test_authorization_request_checks_full_write_range);

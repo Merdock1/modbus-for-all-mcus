@@ -50,6 +50,11 @@ bank.setWriteValidator(validador, &app); // Ok / 03 / 04 / 06
 bank.setReadOnly(true);                  // mantenimiento
 ```
 
+Aviso de escritura: `server.onWrite(callback)` se ejecuta una vez por escritura
+aceptada del maestro (FC05/06/0F/10/16/17) y permite guardar un setpoint o
+accionar algo sin comparar valores en cada vuelta. Cuesta 4 B de RAM y ~230 B de
+flash en Uno; se apaga con `-DMODBUS_ENABLE_ON_WRITE=0`.
+
 La API completa está en [docs/API.md](docs/API.md) y su versión en español en
 [docs/es/API.md](docs/es/API.md).
 
@@ -66,8 +71,8 @@ Ver [examples/README.md](examples/README.md) y la [documentación en español](d
 
 - La API 5.0 es incompatible con 4.x; es una reescritura en beta.
 - En ATmega328P: 32 registros por defecto, 2 transacciones pendientes y
-  FC14/15/08/2B desactivadas por RAM. Medido: servidor RTU 672 B, cliente RTU
-  979 B, servidor ASCII 672 B, cliente ASCII 991 B.
+  FC14/15/08/2B desactivadas por RAM. Medido: servidor RTU 676 B, cliente RTU
+  979 B, servidor ASCII 676 B, cliente ASCII 991 B.
 - TCP requiere una pila de red; TLS requiere una placa de 32 bits y una pila TLS
   con autenticación mutua.
 - FC08, FC0B/0C, FC2B paginado y el cliente de diagnóstico están implementados

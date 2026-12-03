@@ -51,6 +51,13 @@
   #endif
 #endif
 
+// Optional notification after a master write.  Default on everywhere; set to 0
+// to remove the callback pointer, context and call site (zero RAM/flash cost).
+// The AVR compiler does not warn for this switch: the owner controls the cost.
+#ifndef MODBUS_ENABLE_ON_WRITE
+  #define MODBUS_ENABLE_ON_WRITE 1
+#endif
+
 #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
   #if MODBUS_ENABLE_FILE_RECORDS
     #warning "MODBUS_ENABLE_FILE_RECORDS consumes AVR stack/RAM; keep it disabled on 2 KB boards"

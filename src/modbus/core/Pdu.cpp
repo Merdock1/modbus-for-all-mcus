@@ -149,8 +149,10 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                     state->eventCount = 0;
                     if (data == 0xFF00) {
                         state->eventLogLength = 0;
-                        state->addEvent(0x00);  // restart event
                     }
+                    // APP V1.1b3 §6.12: the restart event 00 is added to the
+                    // log in both modes (removing the rest only for FF00).
+                    state->addEvent(0x00);
                 }
                 return Result::Ok;
             }

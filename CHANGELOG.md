@@ -6,6 +6,13 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 
 ## [Unreleased] — audit-5 contrast (2026-12-02)
 
+### Added
+
+- `Server::onWrite()` notifies the sketch once per accepted master write, after
+  the response, with `Area`, first address and count.  Controlled by
+  `MODBUS_ENABLE_ON_WRITE` (default 1; set to 0 for zero RAM/flash cost).
+  New `RtuServerOnWrite` example.
+
 ### Fixed
 
 - **MF-31** `RtuPort` no longer overwrites an undelivered frame; `AsciiPort`
@@ -30,6 +37,10 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 - **MF-15** ASCII CR is only legal immediately before the end delimiter.
 - **MF-16** invalid client arguments set `lastError()`.
 - **MF-20/MF-21** TLS reports the real port; dead client field removed.
+- **V-1** FC08/0x0001 always records the restart event, with `0000` preserving
+  the previous log and `FF00` clearing it first.
+- **V-2** Gateway broadcast route/queue behaviour documented.
+- **V-3** ASCII preserves the next complete frame instead of draining it.
 
 ### Documented
 
