@@ -8,8 +8,8 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **107** (84 core/services + 23 transport), ASan/UBSan |
-| Example builds | **20/20** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
+| Host tests | **141** (113 core/services + 28 transport), ASan/UBSan |
+| Example builds | **26/26** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR budget | RTU server 664 B; RTU client 979 B; ASCII server 676 B; ASCII client 991 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
@@ -113,6 +113,31 @@ The owner ratified the four API changes proposed after audit-5:
 - **R10**: transports compile with `-Werror` in CI.
 - Examples: educational headers, USER SETTINGS, 7E1 ASCII, RAM notes.
 
+## External audit "Gemini" 2026-12-03 (G7)
+
+Every claim of the external report was reproduced with probes
+(`audits/auditoria7-probes.cpp`); evaluation in
+`audits/ModbusForAllMCUs-contraste-informe-gemini-2026-12-03.md`.
+
+- **G7-1** `PollTable` rejects counts above the protocol limit and blocks that
+  wrap the address space; the broadcast PDU is sized before writing (the
+  stack-buffer-overflow is gone and the impossible line is refused at `add()`).
+- **G7-2** FC2B read-device-id-all ends with `BadFrame` on a page that makes no
+  progress; the timeout covers the whole identification.
+- **G7-3** `Server::setUnit()` applies the serial rule of `begin()` (1..247)
+  and returns `bool`; `setUnit(0)` no longer makes a serial server a wildcard.
+- **G7-4** `Aggregator::addHolding()` rejects an address wrap.
+- **G7-5** TCP accept is bounded per `task()`; a full table refuses new
+  connections and only evicts a client idle for `evictIdleMs` (MF-32 closed).
+- **G7-6** `PollTable` keeps its own clock (constructor argument); the shared
+  static `setClock()` is gone.
+- **G7-7/8/9** the "never blocks" claim is corrected for the serial case and the
+  legacy `onAuthorize`/`onAuthorizePeer`/`serverId` hooks are documented as
+  unsafe or obsolete (range policies: `onAuthorizeRequest`).
+- **G7-10** gateway contexts sized by `MODBUS_GATEWAY_PENDING`.
+- **E7-1/E7-2** ESP32 `begin(baud, config, rxPin, txPin)`; poll line 22 → 17 B
+  on AVR (`EasyRtuMaster` on Uno 1099 → 1079 B, guarded by `static_assert`).
+
 ## Known limits / not production-ready
 
 1. **TLS handshake** against OpenSSL is not executed in CI; ESP32 TLS server is
@@ -126,7 +151,7 @@ The owner ratified the four API changes proposed after audit-5:
    frame format.
 6. Roadmap: aggregator freshness/quality per slave (MF-24), gateway dangerous
    function filter (MF-25), TCP reconnect example (MF-26), native ESP-IDF/RTOS
-   (MF-27), performance (MF-29/30) and TCP eviction policy (MF-32).
+   (MF-27), performance (MF-29/30).
 
 Do not call TLS "MODBUS/TCP Security" in production until `docs/TLS.md` test
 plan passes on the target board.

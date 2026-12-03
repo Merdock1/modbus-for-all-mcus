@@ -8,8 +8,8 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **107** (84 core/servicios + 23 transporte), ASan/UBSan |
-| Ejemplos | **20/20** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
+| Tests host | **141** (113 core/servicios + 28 transporte), ASan/UBSan |
+| Ejemplos | **26/26** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR | RTU servidor 664 B; cliente 979 B; ASCII servidor 676 B; cliente 991 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
 | CI | host + presupuesto AVR + transporte + compilación estricta + ejemplos |
@@ -85,6 +85,33 @@ El propietario ratificó los cuatro cambios de API propuestos tras la auditoría
 4. Callback de broadcast inmediato como contrato documentado (sin respuesta
    diferida).
 
+## Auditoría externa "Gemini" 2026-12-03 (G7)
+
+Cada afirmación del informe externo se reprodujo con sondas
+(`audits/auditoria7-probes.cpp`); evaluación en
+`audits/ModbusForAllMCUs-contraste-informe-gemini-2026-12-03.md`.
+
+- **G7-1** `PollTable` rechaza cantidades por encima del límite del protocolo y
+  bloques que dan la vuelta al espacio de direcciones; la PDU de broadcast se
+  dimensiona antes de escribir (el stack-buffer-overflow desaparece y la línea
+  imposible se rechaza en `add()`).
+- **G7-2** FC2B lectura de identificación termina con `BadFrame` en una página
+  que no avanza; el timeout cubre toda la operación.
+- **G7-3** `Server::setUnit()` aplica la regla serie de `begin()` (1..247) y
+  devuelve `bool`; `setUnit(0)` ya no convierte un servidor serie en comodín.
+- **G7-4** `Aggregator::addHolding()` rechaza la vuelta de dirección.
+- **G7-5** la aceptación TCP está acotada por `task()`; una tabla llena rechaza
+  conexiones nuevas y solo desaloja a un cliente inactivo `evictIdleMs`
+  (MF-32 cerrada).
+- **G7-6** `PollTable` guarda su propio reloj (argumento del constructor);
+  desaparece el `setClock()` estático compartido.
+- **G7-7/8/9** se corrige la afirmación "nunca bloquea" para el caso serie y los
+  hooks heredados `onAuthorize`/`onAuthorizePeer`/`serverId` quedan documentados
+  como inseguros u obsoletos (políticas por rango: `onAuthorizeRequest`).
+- **G7-10** contextos del gateway dimensionados con `MODBUS_GATEWAY_PENDING`.
+- **E7-1/E7-2** `begin(baud, config, rxPin, txPin)` en ESP32; línea de sondeo
+  22 → 17 B en AVR (`EasyRtuMaster` en Uno 1099 → 1079 B, con `static_assert`).
+
 ## Límites conocidos / no listo para producción
 
 1. **Handshake TLS** contra OpenSSL no se ejecuta en CI; el servidor TLS ESP32
@@ -98,8 +125,7 @@ El propietario ratificó los cuatro cambios de API propuestos tras la auditoría
    formato.
 6. Hoja de ruta: frescura/calidad por esclavo del Aggregator (MF-24), filtro de
    funciones peligrosas en Gateway (MF-25), ejemplo de reconexión TCP (MF-26),
-   ESP-IDF/RTOS nativo (MF-27), rendimiento (MF-29/30) y política de desalojo
-   TCP (MF-32).
+   ESP-IDF/RTOS nativo (MF-27) y rendimiento (MF-29/30).
 
 No declarar TLS de producción hasta que pase el plan de `docs/TLS.md` en la
 placa objetivo.
