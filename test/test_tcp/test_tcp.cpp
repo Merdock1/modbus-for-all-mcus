@@ -106,6 +106,8 @@ static bool g_called = false;
 static Result g_result = Result::Ok;
 static bool g_accepted = false;
 static void onAccept(void*, uint8_t, FakeClient&) { g_accepted = true; }
+static uint8_t g_acceptCount = 0;
+static void onAcceptCount(void*, uint8_t, FakeClient&) { ++g_acceptCount; }
 static void onResponse(void*, Result result, const Frame&) {
     g_called = true;
     g_result = result;
@@ -116,6 +118,7 @@ void setUp() {
     g_called = false;
     g_result = Result::Ok;
     g_accepted = false;
+    g_acceptCount = 0;
     pendingLinks().clear();
 }
 void tearDown() {}
@@ -182,6 +185,74 @@ static void test_tcp_idle_timeout_closes_connection() {
     server.task();  // idle timeout
     TEST_ASSERT_FALSE(link->connected);
     TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().timeouts);
+}
+
+static void test_tcp_accept_is_bounded_per_task() {
+    TestTcpServer serverPort(502);
+    serverPort.onAccept(&onAcceptCount);
+    StaticBank<128, 32> bank;
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    // A burst of connections waiting before one task() call.
+    for (uint8_t i = 0; i < 20; ++i) {
+        TestTcpClient client;
+        client.begin();
+        TEST_ASSERT_TRUE(client.connect(IPAddress(127, 0, 0, static_cast<uint8_t>(10 + i)), 502));
+    }
+    TEST_ASSERT_EQUAL_UINT32(20, pendingLinks().size());
+    server.task();  // one pass accepts at most kMaxTcpClients
+    TEST_ASSERT_EQUAL_UINT8(kMaxTcpClients, g_acceptCount);
+    TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(20 - kMaxTcpClients), pendingLinks().size());
+}
+
+static void test_tcp_full_refuses_active_clients() {
+    TestTcpServer serverPort(502);
+    serverPort.onAccept(&onAcceptCount);
+    StaticBank<128, 32> bank;
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+        TestTcpClient client;
+        client.begin();
+        TEST_ASSERT_TRUE(client.connect(IPAddress(127, 0, 0, static_cast<uint8_t>(20 + i)), 502));
+    }
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(kMaxTcpClients, g_acceptCount);
+    TEST_ASSERT_EQUAL_UINT32(0, pendingLinks().size());
+    // A fifth connection while the four slots are active is refused instead of
+    // pushing out a client that is talking to us.
+    TestTcpClient extra;
+    extra.begin();
+    TEST_ASSERT_TRUE(extra.connect(IPAddress(127, 0, 0, 40), 502));
+    std::shared_ptr<Link> extraLink = pendingLinks().front();
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(kMaxTcpClients, g_acceptCount);
+    TEST_ASSERT_FALSE(extraLink->connected);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().overrunErrors);
+}
+
+static void test_tcp_full_evicts_idle_client() {
+    TestTcpServer serverPort(502);
+    serverPort.onAccept(&onAcceptCount);
+    StaticBank<128, 32> bank;
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+        TestTcpClient client;
+        client.begin();
+        TEST_ASSERT_TRUE(client.connect(IPAddress(127, 0, 0, static_cast<uint8_t>(20 + i)), 502));
+    }
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(kMaxTcpClients, g_acceptCount);
+    // After the eviction window a new connection may reclaim the oldest slot.
+    g_modbusMicros += 40000UL * 1000UL;
+    TestTcpClient extra;
+    extra.begin();
+    TEST_ASSERT_TRUE(extra.connect(IPAddress(127, 0, 0, 41), 502));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(kMaxTcpClients + 1), g_acceptCount);
+    TEST_ASSERT_EQUAL_UINT32(0, pendingLinks().size());
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.stats().overrunErrors);
 }
 
 static void test_tcp_peer_info_and_role() {
@@ -323,6 +394,9 @@ int main(int, char**) {
     RUN_TEST(test_tcp_partial_header_waits);
     RUN_TEST(test_tcp_partial_pdu_times_out);
     RUN_TEST(test_tcp_idle_timeout_closes_connection);
+    RUN_TEST(test_tcp_accept_is_bounded_per_task);
+    RUN_TEST(test_tcp_full_refuses_active_clients);
+    RUN_TEST(test_tcp_full_evicts_idle_client);
     RUN_TEST(test_tcp_peer_info_and_role);
     RUN_TEST(test_tcp_partial_write_closes_server_connection);
     RUN_TEST(test_tcp_send_with_zero_peer_is_rejected);
