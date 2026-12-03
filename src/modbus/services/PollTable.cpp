@@ -36,10 +36,8 @@ int8_t PollTable::add(Op op, uint8_t id, uint16_t address, uint16_t count,
     line.fails = 0;
     line.last = Result::Ok;
     line.op = op;
-    line.done = false;
-    line.onDemand = (everyMs == 0);
-    line.queued = false;
-    line.broadcast = (id == 0);
+    line.flags = static_cast<uint8_t>((everyMs == 0 ? kOnDemand : 0) |
+                                      (id == 0 ? kBroadcast : 0));
     return static_cast<int8_t>(used_++);
 }
 int8_t PollTable::readHolding(uint8_t id, uint16_t address, uint16_t count,
@@ -70,7 +68,7 @@ int8_t PollTable::writeCoils(uint8_t id, uint16_t address, uint16_t count,
 bool PollTable::request(int8_t entry) {
     if (entry < 0 || static_cast<uint8_t>(entry) >= used_) return false;
     Line& line = lines_[static_cast<uint8_t>(entry)];
-    line.queued = true;
+    line.flags = static_cast<uint8_t>(line.flags | kQueued);
     return true;
 }
 void PollTable::onDone(void* context, Result result, const Frame&) {
@@ -81,7 +79,7 @@ void PollTable::complete(Result result) {
     if (current_ < 0) return;
     Line& line = lines_[static_cast<uint8_t>(current_)];
     line.last = result;
-    line.done = true;
+    line.flags = static_cast<uint8_t>(line.flags | kDone);
     if (result == Result::Ok) {
         line.fails = 0;
     } else if (line.fails < 255) {
@@ -183,8 +181,8 @@ void PollTable::task() {
         const uint8_t index = static_cast<uint8_t>((next_ + n) % used_);
         Line& line = lines_[index];
         bool due = false;
-        if (line.onDemand) {
-            due = line.queued;
+        if (line.onDemand()) {
+            due = line.queued();
         } else if (line.fails >= MODBUS_EASY_SLOW_AFTER) {
             // A failing line is polled slowly, never stopped.
             due = static_cast<int32_t>(at - (line.due + MODBUS_EASY_SLOW_MS)) >= 0;
@@ -192,27 +190,27 @@ void PollTable::task() {
             due = static_cast<int32_t>(at - line.due) >= 0;
         }
         if (!due) continue;
-        line.queued = false;
+        line.flags = static_cast<uint8_t>(line.flags & static_cast<uint8_t>(~kQueued));
         line.due = at + static_cast<uint32_t>(line.everyMs);
         next_ = static_cast<uint8_t>((index + 1) % used_);
-        if (line.broadcast && !client_.isSerialLine()) {
+        if (line.broadcast() && !client_.isSerialLine()) {
             // Broadcast exists only on a serial line; drop the line quietly.
             line.last = Result::InvalidArgument;
-            line.done = true;
+            line.flags = static_cast<uint8_t>(line.flags | kDone);
             if (line.fails < 255) ++line.fails;
             continue;
         }
-        if (line.broadcast) {
+        if (line.broadcast()) {
             const bool sent = startBroadcast(line);
             if (!sent) {
                 // Bus busy is not a slave failure: retry on the next pass.
                 if (client_.lastError() == Result::Busy) line.due = at;
                 else if (line.fails < 255 && ++line.fails > 0) line.last = client_.lastError();
-                line.queued = line.onDemand;
+                if (line.onDemand()) line.flags = static_cast<uint8_t>(line.flags | kQueued);
                 return;
             }
             line.last = Result::Ok;  // sent once, no answer expected
-            line.done = true;
+            line.flags = static_cast<uint8_t>(line.flags | kDone);
             line.fails = 0;
             return;
         }
@@ -223,7 +221,7 @@ void PollTable::task() {
             current_ = -1;
             if (client_.lastError() == Result::Busy) {
                 line.due = at;                   // retry next pass, not a failure
-                line.queued = line.onDemand;
+                if (line.onDemand()) line.flags = static_cast<uint8_t>(line.flags | kQueued);
             } else {
                 if (line.fails < 255) ++line.fails;
                 line.last = client_.lastError();
@@ -235,7 +233,7 @@ void PollTable::task() {
 bool PollTable::ok(int8_t entry) const {
     if (entry < 0 || static_cast<uint8_t>(entry) >= used_) return false;
     const Line& line = lines_[static_cast<uint8_t>(entry)];
-    return line.done && line.fails == 0;
+    return line.done() && line.fails == 0;
 }
 uint8_t PollTable::fails(int8_t entry) const {
     if (entry < 0 || static_cast<uint8_t>(entry) >= used_) return 255;

@@ -61,6 +61,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `coils(first, values, count)` | Mapa FC01/05/0F |
 | `inputs(...)` / `discretes(...)` | FC04 / FC02, sólo lectura para el maestro |
 | `begin(baud = 9600, config = SERIAL_8E1)` | Configura la UART y arranca; `false` con dirección inválida |
+| `begin(baud, config, rxPin, txPin)` | Solo ESP32: igual, en los pines indicados |
 | `task()` | Atiende el bus; nunca le pongas `delay()` alrededor |
 | `errorCount()` | Errores CRC y de framing vistos en el bus |
 | `onWrite(callback)` | Una vez por escritura aceptada del maestro |
@@ -69,6 +70,8 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `ModbusRtuMaster` | Significado |
 |---|---|
 | `ModbusRtuMaster(HardwareSerial&, int16_t dePin = -1, uint32_t timeoutMs = 1000)` | Dueño de UART, puerto, cliente y tabla |
+| `begin(baud = 9600, config = SERIAL_8E1)` | Configura la UART y arranca la tabla |
+| `begin(baud, config, rxPin, txPin)` | Solo ESP32: igual, en los pines indicados |
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Agrega una línea de sondeo y devuelve su índice o -1 |
 | `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Con unidad 0 es broadcast: se envía una vez y no hay respuesta |
 | `request(line)` | Ejecuta esa línea una vez cuando el bus esté libre |
