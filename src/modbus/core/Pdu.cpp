@@ -63,7 +63,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
         return Result::NoResponse;
     }
     switch (fc) {
-        case 0x01:
+                // FC01 Read Coils / FC02 Read Discrete Inputs (bits)
+case 0x01:
         case 0x02: {
             if (frame.size != 5) return exception(frame, fc, Result::IllegalValue);
             const uint16_t start = readU16(frame.pdu + 1);
@@ -83,7 +84,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = static_cast<uint16_t>(2 + bytes);
             return Result::Ok;
         }
-        case 0x03:
+                // FC03 Read Holding / FC04 Read Input Registers (words)
+case 0x03:
         case 0x04: {
             if (frame.size != 5) return exception(frame, fc, Result::IllegalValue);
             const uint16_t start = readU16(frame.pdu + 1);
@@ -101,7 +103,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = static_cast<uint16_t>(2 + count * 2);
             return Result::Ok;
         }
-        case 0x05: {
+                // FC05 Write Single Coil
+case 0x05: {
             if (frame.size != 5) return exception(frame, fc, Result::IllegalValue);
             const uint16_t address = readU16(frame.pdu + 1);
             const uint16_t value = readU16(frame.pdu + 3);
@@ -111,7 +114,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 5;
             return Result::Ok;
         }
-        case 0x06: {
+                // FC06 Write Single Register
+case 0x06: {
             if (frame.size != 5) return exception(frame, fc, Result::IllegalValue);
             const Result result = applyWrite(bank, holding(readU16(frame.pdu + 1)),
                                              readU16(frame.pdu + 3));
@@ -119,7 +123,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 5;
             return Result::Ok;
         }
-        case 0x07: {
+                // FC07 Read Exception Status
+case 0x07: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
             if (!hooks) return exception(frame, fc, Result::IllegalFunction);
             frame.pdu[1] = hooks->exceptionStatus();
@@ -127,7 +132,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             return Result::Ok;
         }
 #if MODBUS_ENABLE_DIAGNOSTICS
-        case 0x08: {
+                // FC08 Diagnostics: echo, restart, counters, listen-only
+case 0x08: {
             if (frame.size < 5 || ((frame.size - 3) & 1U) != 0) {
                 return exception(frame, fc, Result::IllegalValue);
             }
@@ -208,7 +214,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
         }
 #endif
 #if MODBUS_ENABLE_DIAGNOSTICS
-        case 0x0B: {
+                // FC0B Get Comm Event Counter
+case 0x0B: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
             frame.pdu[0] = 0x0B;
             writeU16(frame.pdu + 1, 0x0000);
@@ -216,7 +223,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 5;
             return Result::Ok;
         }
-        case 0x0C: {
+                // FC0C Get Comm Event Log
+case 0x0C: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
             const uint8_t eventLength = state ? state->eventLogLength : 0;
             frame.pdu[0] = 0x0C;
@@ -229,7 +237,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             return Result::Ok;
         }
 #endif
-        case 0x0F: {
+                // FC0F Write Multiple Coils
+case 0x0F: {
             if (frame.size < 6) return exception(frame, fc, Result::IllegalValue);
             const uint16_t start = readU16(frame.pdu + 1);
             const uint16_t count = readU16(frame.pdu + 3);
@@ -256,7 +265,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 5;
             return Result::Ok;
         }
-        case 0x10: {
+                // FC10 Write Multiple Registers
+case 0x10: {
             if (frame.size < 6) return exception(frame, fc, Result::IllegalValue);
             const uint16_t start = readU16(frame.pdu + 1);
             const uint16_t count = readU16(frame.pdu + 3);
@@ -280,7 +290,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 5;
             return Result::Ok;
         }
-        case 0x11: {
+                // FC11 Report Server ID
+case 0x11: {
             if (frame.size != 1) return exception(frame, fc, Result::IllegalValue);
             if (!hooks) return exception(frame, fc, Result::IllegalFunction);
             // Write straight into the response PDU: the old implementation
@@ -301,7 +312,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = static_cast<uint16_t>(3 + length + extra);
             return Result::Ok;
         }
-        case 0x14:
+                // FC14 Read File Record
+case 0x14:
 #if MODBUS_ENABLE_FILE_RECORDS
         {
             if (frame.size < 3) return exception(frame, fc, Result::IllegalValue);
@@ -353,7 +365,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
 #else
             return exception(frame, fc, Result::IllegalFunction);
 #endif
-        case 0x15:
+                // FC15 Write File Record
+case 0x15:
 #if MODBUS_ENABLE_FILE_RECORDS
         {
             if (frame.size < 3) return exception(frame, fc, Result::IllegalValue);
@@ -402,7 +415,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
 #else
             return exception(frame, fc, Result::IllegalFunction);
 #endif
-        case 0x16: {
+                // FC16 Mask Write Register
+case 0x16: {
             if (frame.size != 7) return exception(frame, fc, Result::IllegalValue);
             const uint16_t address = readU16(frame.pdu + 1);
             const uint16_t andMask = readU16(frame.pdu + 3);
@@ -415,7 +429,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = 7;
             return Result::Ok;
         }
-        case 0x17: {
+                // FC17 Read/Write Multiple Registers
+case 0x17: {
             if (frame.size < 10) return exception(frame, fc, Result::IllegalValue);
             const uint16_t readStart = readU16(frame.pdu + 1);
             const uint16_t readCount = readU16(frame.pdu + 3);
@@ -455,7 +470,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = static_cast<uint16_t>(2 + readCount * 2);
             return Result::Ok;
         }
-        case 0x18: {
+                // FC18 Read FIFO Queue
+case 0x18: {
             if (frame.size != 3) return exception(frame, fc, Result::IllegalValue);
             if (!hooks) return exception(frame, fc, Result::IllegalFunction);
             uint16_t values[31];
@@ -470,7 +486,8 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             frame.size = static_cast<uint16_t>(5 + count * 2);
             return Result::Ok;
         }
-        case 0x2B:
+                // FC2B/0x0E Read Device Identification (APP §6.21)
+case 0x2B:
 #if MODBUS_ENABLE_DEVICE_ID
         {
             if (frame.size != 4 || frame.pdu[1] != 0x0E) return exception(frame, fc, Result::IllegalFunction);
