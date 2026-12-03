@@ -181,7 +181,7 @@ Server(Port&, RegisterBank&, uint8_t unit = 1, DeviceHooks* = nullptr);
 bool begin();
 bool begin(uint32_t baud, uint8_t config);  // configures a HardwareSerial port
 void task();
-void setUnit(uint8_t);
+bool setUnit(uint8_t);  // serial: 1..247 only; TCP: 0 = every unit
 void setHooks(DeviceHooks*);
 
 void onError(ErrorCallback, void* context = nullptr);
