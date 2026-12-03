@@ -31,11 +31,13 @@ keep the RTU examples. TLS is experimental and requires a 32-bit target.
 - AVR: `Serial` on pins 0 (RX) / 1 (TX), or a `SoftwareSerial`/`AltSoftSerial`.
 - ESP32: `Serial1` on 16 (RX) / 17 (TX); change `MB_RX`/`MB_TX`.
 - STM32: `Serial1`; use the board's default UART pins.
-- MAX485: connect DE/RE to a GPIO and set `MB_DE_PIN`; use
-  `RtuPort(stream, pin, true, baud)` for active-high DE.
+- **Auto-direction module** (only TX/RX/VCC/GND): leave `MB_DE_PIN = -1`.
+- **MAX485**: connect DE and /RE together to a GPIO and set `MB_DE_PIN` to that
+  pin; `RtuPort(stream, pin, true, baud)` drives it active-high.
 
 The examples use one client and one server per bus. Use two instances if you
-need both roles on a device.
+need both roles on a device.  Client examples poll with `millis()` and never
+call `delay()` in `loop()`; `client.task()` must run on every pass.
 
 ## Gateway routing
 

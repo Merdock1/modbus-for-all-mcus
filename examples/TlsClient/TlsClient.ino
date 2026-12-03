@@ -2,17 +2,15 @@
  * TlsClient - Modbus over TLS (experimental), ESP32.
  *
  * What it does:
- *   Opens TLS on port 802, authenticates with a CA and a client certificate,
- *   then reads holding register 0. It never calls setInsecure().
+ *   Opens TLS on port 802 with a CA and a client certificate, then reads
+ *   holding register 0 every 500 ms without blocking the loop.
+ *   It never calls setInsecure().
  *
  * USER SETTINGS: WiFi, TLS_HOST, TLS_PORT, TLS_UNIT and the three certificates.
  * NEVER commit a private key; provision it on the device.
  *
  * Experimental: no OpenSSL handshake or X.509 role authorization is validated.
  */
-// TLS client (MODBUS/TCP Security client side), ESP32.
-// Port 802; replace the certificate placeholders with the provisioned CA and
-// the client certificate/key. Never commit private keys.
 #include <WiFi.h>
 #include <time.h>
 #include <modbus/Modbus.h>
@@ -24,6 +22,8 @@
 #define TLS_HOST "modbus.example.local"
 #define TLS_PORT 802
 #define TLS_UNIT 1
+#define POLL_MS 500
+#define LED_PIN LED_BUILTIN
 
 static const char CA_CERT[] = "-----BEGIN CERTIFICATE-----\nREPLACE_ME\n-----END CERTIFICATE-----\n";
 static const char CLIENT_CERT[] = "-----BEGIN CERTIFICATE-----\nREPLACE_ME\n-----END CERTIFICATE-----\n";
@@ -31,11 +31,19 @@ static const char CLIENT_KEY[] = "-----BEGIN PRIVATE KEY-----\nREPLACE_ME\n-----
 
 modbus::TlsClient tls;
 modbus::Client client(tls, millis, 1000);
+
+// Keep result buffers alive until the callback/timeout (docs/API.md).
 uint16_t value = 0;
+bool lastOk = false;
+
+void onRead(void*, modbus::Result result, const modbus::Frame&) {
+    lastOk = (result == modbus::Result::Ok);
+}
 
 void setup() {
+    pinMode(LED_PIN, OUTPUT);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    while (WiFi.status() != WL_CONNECTED) delay(200);
+    while (WiFi.status() != WL_CONNECTED) delay(200);  // setup only
     // Certificate validity is checked against the real clock.  A board that
     // boots at 1970 cannot validate the server certificate.
     configTime(0, 0, "pool.ntp.org");
@@ -43,6 +51,7 @@ void setup() {
     tls.client().setCACert(CA_CERT);
     tls.client().setCertificate(CLIENT_CERT);
     tls.client().setPrivateKey(CLIENT_KEY);
+    // Handshake once, before the loop starts.
     if (!tls.connect(TLS_HOST, TLS_PORT)) {
         Serial.println("TLS handshake failed");
     }
@@ -50,7 +59,16 @@ void setup() {
 }
 
 void loop() {
-    client.readHolding(TLS_UNIT, 0, 1, &value);
+    // Complete pending transactions/timeouts on every pass.
     client.task();
-    delay(100);
+
+    // Only start a request while the TLS session is up.
+    static uint32_t lastPoll = 0;
+    if (tls.connected() && millis() - lastPoll >= POLL_MS) {
+        lastPoll = millis();
+        if (!client.readHolding(TLS_UNIT, 0, 1, &value, &onRead)) {
+            lastOk = false;
+        }
+    }
+    digitalWrite(LED_PIN, lastOk ? HIGH : LOW);
 }

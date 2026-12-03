@@ -74,6 +74,17 @@ siempre el evento 00 (0000 conserva el log, FF00 lo borra primero); V-2
 documentados ruta/cola del broadcast en Gateway; V-3 ASCII conserva la siguiente
 trama completa.
 
+## Cambios de API ratificados por el propietario (2026-12-03)
+
+El propietario ratificó los cuatro cambios de API propuestos tras la auditoría 5:
+
+1. `RegisterBank::update()` para refresco del propietario en mapas ReadOnly.
+2. `Server::onAuthorizeRequest()` con rango completo (los hooks antiguos de FC17
+   mantienen la doble invocación).
+3. `RegisterBank::count()` con retorno `uint32_t`.
+4. Callback de broadcast inmediato como contrato documentado (sin respuesta
+   diferida).
+
 ## Límites conocidos / no listo para producción
 
 1. **Handshake TLS** contra OpenSSL no se ejecuta en CI; el servidor TLS ESP32

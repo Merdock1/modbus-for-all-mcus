@@ -2,17 +2,18 @@
  * RtuClient - minimal Modbus RTU master.
  *
  * What it does:
- *   Reads holding register 0 from unit 1 into `value`.
- *   Inspect client.lastError()/callback for the result; this example keeps the
- *   loop small and does not print from the Modbus UART.
+ *   Reads holding register 0 from unit 1 every 500 ms and shows how to inspect
+ *   the result.  No delay() is used: client.task() must run on every pass.
  *
- * Wiring: RS-485 MAX485, DE/RE, A/B and GND.
+ * Wiring (RS-485):
+ *   MCU TX -> DI, RX -> RO, A/B -> bus, GND.
+ *   MB_DE_PIN = -1 for a module with automatic direction control (only
+ *   TX/RX/VCC/GND); MB_DE_PIN = n for MAX485 with DE and /RE tied to GPIO n.
+ *
  * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_SLAVE and MB_DE_PIN.
  *
- * Nano: about 979 B static; keep application code small.
+ * Nano: about 984 B static; keep application code small.
  */
-// RTU client (master) for one holding register.
-// AVR: Serial (pins 0/1) or any Stream. ESP32: Serial1. STM32: Serial1.
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
 
@@ -29,23 +30,47 @@
 // USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_SLAVE 1
+// -1 = no DE pin (auto-direction module).  n = GPIO wired to DE and /RE.
 #define MB_DE_PIN -1
+#define POLL_MS 500
+#define LED_PIN LED_BUILTIN
 
 modbus::RtuPort port(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
 modbus::Client client(port, millis, 1000);
+
+// These buffers must outlive the asynchronous request (see docs/API.md).
 uint16_t value = 0;
+bool lastOk = false;
+
+// Runs from client.task() when the answer or the timeout arrives.
+void onRead(void*, modbus::Result result, const modbus::Frame&) {
+    lastOk = (result == modbus::Result::Ok);  // value is valid only on Ok
+}
 
 void setup() {
+    pinMode(LED_PIN, OUTPUT);
+    // RTU uses 8 data bits, even parity, 1 stop bit (SL §2.5.1).
 #if defined(ESP32)
     MB_SERIAL.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
 #else
     MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
 #endif
+    // Start the port after the UART format is configured.
     port.begin();
 }
 
 void loop() {
-    client.readHolding(MB_SLAVE, 0, 1, &value);
+    // Process the answer/timeout on every pass; never block the loop.
     client.task();
-    delay(100);
+
+    // Start one request every POLL_MS; keep only one outstanding.
+    static uint32_t lastPoll = 0;
+    if (millis() - lastPoll >= POLL_MS) {
+        lastPoll = millis();
+        if (!client.readHolding(MB_SLAVE, 0, 1, &value, &onRead)) {
+            lastOk = false;  // busy or invalid arguments; see client.lastError()
+        }
+    }
+    // Visible proof that the last transaction completed successfully.
+    digitalWrite(LED_PIN, lastOk ? HIGH : LOW);
 }

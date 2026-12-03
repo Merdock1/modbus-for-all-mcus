@@ -94,6 +94,20 @@ llamador; `readDeviceId` devuelve una sola página.
 - Una trama RTU completa ya almacenada mientras hay otra pendiente se conserva
   para el siguiente `task()`; dos tramas completas sin hueco t3.5 no se pueden
   separar con una UART por polling y se descartan por CRC.
+
+### Esperas de transmisión
+
+`task()` puede tardar lo que tarda la respuesta en salir por la UART. Las
+esperas son deliberadas y ocurren dentro de `send()`:
+
+| Espera | Dónde | Duración |
+|---|---|---|
+| silencio t3.5 antes de TX | `RtuPort::send` | hasta ≈4 ms a 9600; 1,75 ms por encima de 19200 |
+| margen DE/RE | `RtuPort::send`, `AsciiPort::send` | 50 µs antes y 50 µs después, sólo con pin DE |
+| `flush()` | ambos puertos serie | proporcional: 8 bytes ≈9 ms a 9600; 256 bytes ≈293 ms a 9600 y ≈24 ms a 115200 |
+
+Consecuencia: no uses `delay()` en el `loop()` y mantén el bucle rápido; una
+tarea bloqueante retrasa la respuesta y puede provocar timeout en el maestro.
 - Las excepciones del cliente se informan como `Result::ExceptionReceived`; el
   código de cable está en `Client::lastException()`.
 
