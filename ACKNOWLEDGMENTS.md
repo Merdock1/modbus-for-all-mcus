@@ -20,7 +20,9 @@ exist without them.
 - **SimpleModbusNG** (<https://github.com/angeloc/simplemodbusng>, GPL-3.0),
   based on SimpleModbus by Juan Bester:
   named registers through an `enum`, and a master driven by a table of
-  periodic requests.  Only the usage ideas were taken; no code was copied.
+  periodic requests.  Only the usage ideas were taken; no code was copied.  The same applies to the
+  easy layer (`ModbusEasy.h`) and the polling table: both are written from
+  scratch on top of this library's classes.
 
 ## AI assistance
 

@@ -5,6 +5,110 @@ Todos los tipos públicos están en `namespace modbus`. Incluye
 uses (`modbus/RtuPort.h`, `modbus/AsciiPort.h`, `modbus/TcpPort.h`,
 `modbus/TlsPort.h`). `ModbusForAllMCUs.h` incluye núcleo y servicios.
 
+## Registros con nombre
+
+Los registros son arreglos del sketch. Nómbralos con un `enum` dentro de un
+`namespace` por área y enlaza referencias C++ para que el `loop()` se lea como la
+aplicación. Las referencias cuestan **0 bytes** en AVR; un `modbus::Coil` cuesta
+2 bytes.
+
+```cpp
+namespace HR   { enum : uint16_t { AnalogIn, Seconds, Setpoint, Count }; }
+namespace COIL { enum : uint16_t { Led, Alarm, Count }; }
+
+uint16_t holdingValues[HR::Count];
+uint16_t coilValues[COIL::Count];
+
+uint16_t& analogIn = holdingValues[HR::AnalogIn];   // declarar tras el arreglo
+modbus::Coil led(coilValues[COIL::Led]);            // se usa como bool
+
+void loop() {
+    server.task();
+    analogIn = analogRead(A0);                     // sketch -> maestro
+    digitalWrite(LED_BUILTIN, led ? HIGH : LOW);   // maestro -> sketch
+}
+```
+
+- Las direcciones empiezan en 0: el primer nombre de un área es la dirección 0.
+- Con un bloque que empieza en otra dirección, el nombre es la posición dentro
+  del bloque y la dirección Modbus es `inicio + nombre`.
+- Una referencia o un `Coil` se enlazan a un elemento de un arreglo del sketch.
+  Si el banco es dueño del almacenamiento (`StaticBank`), usa
+  `uint16_t& x = *bank.pointer(modbus::holding(2));`.
+- No existen clases `HoldingRef`/`CoilRef` a propósito: cuestan memoria y buscan
+  la dirección en cada acceso.
+
+## Capa fácil
+
+`#include <ModbusEasy.h>` envuelve el caso serie en dos objetos. No añade lógica
+de protocolo: cada llamada termina en `RegisterBank`, `RtuPort`, `Server`,
+`Client` o `PollTable`.
+
+```cpp
+enum : uint16_t { ANALOG_IN, SETPOINT, TOTAL };
+uint16_t reg[TOTAL];
+ModbusRtuSlave slave(Serial, 1);
+
+void setup() { slave.holding(0, reg, TOTAL); slave.begin(9600); }
+void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
+```
+
+| `ModbusRtuSlave` | Significado |
+|---|---|
+| `ModbusRtuSlave(HardwareSerial&, uint8_t id, int16_t dePin = -1)` | Dueño de UART, puerto, banco y servidor |
+| `ModbusRtuSlave(Stream&, uint8_t id, uint32_t baud, int16_t dePin = -1)` | Stream abierto por el sketch |
+| `holding(first, values, count)` | Mapa FC03/06/10/17 |
+| `coils(first, values, count)` | Mapa FC01/05/0F |
+| `inputs(...)` / `discretes(...)` | FC04 / FC02, sólo lectura para el maestro |
+| `begin(baud = 9600, config = SERIAL_8E1)` | Configura la UART y arranca; `false` con dirección inválida |
+| `task()` | Atiende el bus; nunca le pongas `delay()` alrededor |
+| `errorCount()` | Errores CRC y de framing vistos en el bus |
+| `onWrite(callback)` | Una vez por escritura aceptada del maestro |
+| `server()`, `bank()` | API completa cuando haga falta |
+
+| `ModbusRtuMaster` | Significado |
+|---|---|
+| `ModbusRtuMaster(HardwareSerial&, int16_t dePin = -1, uint32_t timeoutMs = 1000)` | Dueño de UART, puerto, cliente y tabla |
+| `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Agrega una línea de sondeo y devuelve su índice o -1 |
+| `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Con unidad 0 es broadcast: se envía una vez y no hay respuesta |
+| `request(line)` | Ejecuta esa línea una vez cuando el bus esté libre |
+| `task()` | Nunca bloquea: completa el intercambio pendiente y arranca el siguiente |
+| `ok(line)`, `fails(line)`, `lastResult(line)` | Calidad de dato por línea |
+| `client()` | API completa cuando haga falta |
+
+Reglas de sondeo: una transacción a la vez, reparto rotatorio (una línea rápida
+no deja sin turno a una lenta), `everyMs = 0` es a pedido, una línea que falla
+`MODBUS_EASY_SLOW_AFTER` veces seguidas se consulta como mucho cada
+`MODBUS_EASY_SLOW_MS` hasta que responda (nunca se detiene) y un rechazo `Busy`
+se reintenta sin contar fallo. Tamaños: `MODBUS_EASY_POLLS` líneas y
+`MODBUS_EASY_BLOCKS` bloques, 4 por defecto.
+
+Cuando el sketch necesite TCP, TLS, varios puertos, pasarelas o control fino de
+memoria, usa la API completa de abajo. `ModbusEasy.h` está encima y se puede
+combinar.
+
+## `modbus::Coil`
+
+```cpp
+class Coil {
+    explicit constexpr Coil(uint16_t& storage);
+    operator bool() const;                       // distinto de 0 es true
+    Coil& operator=(bool value);                 // guarda exactamente 1 o 0
+    Coil& operator=(const Coil& other);          // copia el valor
+};
+```
+
+Se enlaza a su elemento al declararse, así que no puede quedar sin enlazar.
+Coste: 2 B de RAM por `Coil` en AVR, nada si no se usa. Sirve para coils y
+entradas discretas.
+
+## `modbus::Text`
+
+`toString(Result)` y `toString(Exception)` devuelven `modbus::Text`: en AVR una
+cadena en flash (`F()`), en el resto `const char*`. `Serial.print(toString(r))`
+funciona en todas. En AVR una variable `const char*` ya no lo acepta; usa
+`modbus::Text`. No lo envuelvas en `String`: eso copia el texto a RAM.
+
 ## RegisterBank
 
 ```cpp
@@ -354,6 +458,10 @@ agrega holding registers.
 | `MODBUS_ENABLE_DEVICE_ID` | 0 | 1 |
 | `MODBUS_ENABLE_DIAGNOSTICS` | 0 | 1 |
 | `MODBUS_ENABLE_ON_WRITE` | 1 | 1 |
+| `MODBUS_EASY_POLLS` | 4 | 4 |
+| `MODBUS_EASY_BLOCKS` | 4 | 4 |
+| `MODBUS_EASY_SLOW_AFTER` | 3 | 3 |
+| `MODBUS_EASY_SLOW_MS` | 5000 | 5000 |
 
 En ATmega328P/168, reactivar un grupo opcional emite `#warning` porque compite
 con el sketch por 2 KB de RAM. Define la macro antes de incluir la librería o en

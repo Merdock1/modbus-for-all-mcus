@@ -50,6 +50,22 @@ bank.setWriteValidator(validador, &app); // Ok / 03 / 04 / 06
 bank.setReadOnly(true);                  // mantenimiento
 ```
 
+## Capa fácil (sólo serie)
+
+```cpp
+#include <ModbusEasy.h>
+
+enum : uint16_t { ANALOG_IN, SETPOINT, TOTAL };
+uint16_t reg[TOTAL];
+ModbusRtuSlave slave(Serial, 1);
+
+void setup() { slave.holding(0, reg, TOTAL); slave.begin(9600); }
+void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
+```
+
+`ModbusRtuMaster` hace lo mismo para un maestro: se describe la tabla de sondeo
+una vez y se llama `task()` en `loop()`. Ver [docs/es/API.md](docs/es/API.md).
+
 Aviso de escritura: `server.onWrite(callback)` se ejecuta una vez por escritura
 aceptada del maestro (FC05/06/0F/10/16/17) y permite guardar un setpoint o
 accionar algo sin comparar valores en cada vuelta. Cuesta 4 B de RAM y ~230 B de
@@ -60,6 +76,7 @@ La API completa está en [docs/API.md](docs/API.md) y su versión en español en
 
 ## Ejemplos
 
+- `EasyRtuSlave` / `EasyRtuMaster`: capa fácil, para empezar.
 - `RtuServer` / `RtuClient`: AVR, ESP32 y STM32.
 - `TcpServer` / `TcpClient`: ESP8266/ESP32.
 - `GatewayRtuToTcp`, `GatewayTcpToRtu`, `GatewayTcpToTcp`, `GatewayRtuToRtu`.
@@ -78,3 +95,9 @@ Ver [examples/README.md](examples/README.md) y la [documentación en español](d
 - FC08, FC0B/0C, FC2B paginado y el cliente de diagnóstico están implementados
   y cubiertos por pruebas de host; en AVR se desactivan por RAM. Ver
   [CHANGELOG.es.md](CHANGELOG.es.md).
+
+## Licencia
+
+BSD de 3 cláusulas, ver [LICENSE.txt](LICENSE.txt). La línea 5.0 es una base de
+código nueva; los proyectos de los que nació y las ideas que toma están
+reconocidos en [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).

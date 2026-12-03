@@ -60,17 +60,46 @@ compiled out with `-DMODBUS_ENABLE_ON_WRITE=0`.
 ### Client
 
 ```cpp
-modbus::RtuPort port(Serial1, -1);
-modbus::Client client(port, millis, 1000);
-uint16_t value;
+#include <ModbusForAllMCUs.h>
 
+modbus::RtuPort port(Serial1, /*dePin=*/-1);
+modbus::Client client(port);            // millis() + 1000 ms
+uint16_t value;
+bool lastOk = false;
+
+void onRead(void*, modbus::Result result, const modbus::Frame&) {
+    lastOk = (result == modbus::Result::Ok);
+}
+
+void setup() {
+    Serial1.begin(9600, SERIAL_8E1);
+    client.begin();
+}
 void loop() {
-    if (!client.readHolding(1, 0, 1, &value, nullptr, nullptr)) {
-        // transport busy or invalid arguments
+    client.task();                      // never blocks
+    static uint32_t lastPoll = 0;
+    if (millis() - lastPoll >= 500) {
+        lastPoll = millis();
+        if (!client.readHolding(1, 0, 1, &value, &onRead)) lastOk = false;
     }
-    client.task();
 }
 ```
+
+### Easy layer (serial only)
+
+```cpp
+#include <ModbusEasy.h>
+
+enum : uint16_t { ANALOG_IN, SETPOINT, TOTAL };
+uint16_t reg[TOTAL];
+ModbusRtuSlave slave(Serial, 1);
+
+void setup() { slave.holding(0, reg, TOTAL); slave.begin(9600); }
+void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
+```
+
+`ModbusRtuMaster` does the same for a master: describe the polling table once
+and call `task()` in `loop()`.  See [docs/API.md](docs/API.md#easy-layer).
 
 ### Gateway RTU <-> TCP
 
@@ -123,7 +152,8 @@ device identification and diagnostics are enabled on non-AVR targets.
 
 ## Examples
 
-The repository includes RTU/ASCII client/server, TCP client/server and four gateway
+The repository includes `EasyRtuSlave`/`EasyRtuMaster` for the easy layer, plus
+RTU/ASCII client/server, TCP client/server and four gateway
 combinations. See [examples/README.md](examples/README.md) for the board matrix,
 wiring and routing rules.
 
