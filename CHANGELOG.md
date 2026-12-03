@@ -4,6 +4,50 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 `audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
+## [Unreleased] — easy layer and API ergonomics (2026-12-03)
+
+### Added
+
+- **Easy layer** (`ModbusEasy.h`): `ModbusRtuSlave` (bank + port + server in one
+  object) and `ModbusRtuMaster` (polling table).  Two new examples:
+  `EasyRtuSlave`, `EasyRtuMaster`.
+- **`modbus::PollTable`**: periodic request table with per-line status, fair
+  rotation, slow polling for a dead slave, on-demand lines and broadcast writes.
+- **`modbus::Coil`**: a coil of the sketch's array used as a `bool` (2 B on AVR).
+- **S-2** `ModbusForAllMCUs.h` now includes `RtuPort.h` and `AsciiPort.h`:
+  one include for the serial case.  `modbus/Modbus.h` still has no Arduino
+  dependency.  New `keywords.txt`.
+- **S-3** Arduino convenience constructors: `Client(Port&)`,
+  `Gateway(downstream, upstream)` and `Aggregator(local)` use `millis`.
+- **S-4** `modbus::DePolarity` (`ActiveHigh`/`ActiveLow`) constructors for
+  `RtuPort` and `AsciiPort`; the `bool` form is kept.
+- **S-5** `RegisterBank::addHolding/addCoils/addInputs/addDiscretes`.
+- **S-6** `RegisterBank::pointer(Address)` returns the storage of a mapped
+  address, so references and `Coil` also work with `StaticBank`.
+
+### Changed
+
+- **F-1 (AVR only)** `toString(Result)` and `toString(Exception)` return
+  `modbus::Text`.  On AVR the literals live in flash and the type is
+  `const __FlashStringHelper*`; on every other platform it is `const char*`.
+  `Serial.print(toString(r))` is unchanged.  **Compatibility break on AVR:**
+  storing the result in a `const char*` no longer compiles; declare
+  `modbus::Text` instead.  Measured cost: 1 B of RAM for reading a diagnostic
+  (previously 177 B when printed through `Serial`), guarded by
+  `scripts/avr_budget.sh`.
+- Examples use a single include, `begin(baud, config)`, `DePolarity`, named
+  registers and `block.dePolarity` only where a pin exists.
+- `Client`, `Server`, `RtuPort` and `Pdu` public methods are documented with
+  `/** */` comments, including every function code the parser implements.
+
+### Fixed
+
+- `TcpClient` retries the connection at most every `RECONNECT_MS` instead of on
+  every pass, and the comment matches the behaviour.
+- `TcpServer` header described a coil it did not publish; it now does.
+- Client and server examples react to a failed `begin()` instead of staying
+  silent.
+
 ## [Unreleased] — audit-5 contrast (2026-12-02)
 
 ### Added

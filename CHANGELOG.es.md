@@ -1,5 +1,48 @@
 # Registro de cambios
 
+## [Sin publicar] — capa fácil y ergonomía de la API (2026-12-03)
+
+### Añadido
+
+- **Capa fácil** (`ModbusEasy.h`): `ModbusRtuSlave` (banco + puerto + servidor
+  en un objeto) y `ModbusRtuMaster` (tabla de sondeo). Dos ejemplos nuevos:
+  `EasyRtuSlave`, `EasyRtuMaster`.
+- **`modbus::PollTable`**: tabla de peticiones periódicas con estado por línea,
+  reparto justo, sondeo lento de un esclavo caído, líneas a pedido y broadcast.
+- **`modbus::Coil`**: un coil del arreglo del sketch usado como `bool` (2 B en AVR).
+- **S-2** `ModbusForAllMCUs.h` incluye `RtuPort.h` y `AsciiPort.h`: un solo
+  include para el caso serie. `modbus/Modbus.h` sigue sin depender de Arduino.
+  Nuevo `keywords.txt`.
+- **S-3** Constructores de conveniencia: `Client(Port&)`,
+  `Gateway(downstream, upstream)` y `Aggregator(local)` usan `millis`.
+- **S-4** `modbus::DePolarity` (`ActiveHigh`/`ActiveLow`) en `RtuPort` y
+  `AsciiPort`; se conserva la forma con `bool`.
+- **S-5** `RegisterBank::addHolding/addCoils/addInputs/addDiscretes`.
+- **S-6** `RegisterBank::pointer(Address)` devuelve el almacenamiento de una
+  dirección mapeada, así las referencias y `Coil` también sirven con `StaticBank`.
+
+### Cambiado
+
+- **F-1 (sólo AVR)** `toString(Result)` y `toString(Exception)` devuelven
+  `modbus::Text`. En AVR los literales viven en flash y el tipo es
+  `const __FlashStringHelper*`; en el resto `const char*`.
+  `Serial.print(toString(r))` no cambia. **Rompe compatibilidad en AVR:**
+  guardar el resultado en `const char*` deja de compilar; declara
+  `modbus::Text`. Coste medido: 1 B de RAM por leer un diagnóstico (antes
+  177 B al imprimirlo con `Serial`), vigilado por `scripts/avr_budget.sh`.
+- Los ejemplos usan un solo include, `begin(baud, config)`, `DePolarity`,
+  registros con nombre y `Coil`.
+- Métodos públicos de `Client`, `Server`, `RtuPort` y `Pdu` documentados con
+  `/** */`, incluida cada función que implementa el analizador.
+
+### Corregido
+
+- `TcpClient` reintenta la conexión como mucho cada `RECONNECT_MS` en vez de en
+  cada vuelta, y el comentario coincide con el comportamiento.
+- La cabecera de `TcpServer` describía un coil que no publicaba; ahora lo publica.
+- Los ejemplos de cliente y servidor reaccionan a un `begin()` fallido en vez de
+  quedarse mudos.
+
 ## [Sin publicar] — contraste auditoría 5 (2026-12-02)
 
 ### Añadido
