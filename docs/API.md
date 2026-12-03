@@ -5,6 +5,109 @@ core/services and the transport header you use (`modbus/RtuPort.h`,
 `modbus/AsciiPort.h`, `modbus/TcpPort.h`, `modbus/TlsPort.h`).  The root
 `ModbusForAllMCUs.h` includes the core and services.
 
+## Named registers
+
+Registers are plain arrays owned by the sketch.  Name them with an enum inside
+a namespace per area, and bind C++ references so the loop reads like the
+application.  References cost **0 bytes** on AVR; a `modbus::Coil` costs 2 bytes.
+
+```cpp
+namespace HR   { enum : uint16_t { AnalogIn, Seconds, Setpoint, Count }; }
+namespace COIL { enum : uint16_t { Led, Alarm, Count }; }
+
+uint16_t holdingValues[HR::Count];
+uint16_t coilValues[COIL::Count];
+
+uint16_t& analogIn = holdingValues[HR::AnalogIn];   // declare after the array
+modbus::Coil led(coilValues[COIL::Led]);            // behaves like a bool
+
+void loop() {
+    server.task();
+    analogIn = analogRead(A0);                     // sketch -> master
+    digitalWrite(LED_BUILTIN, led ? HIGH : LOW);   // master -> sketch
+}
+```
+
+- Addresses are zero-based: the first name of an area is address 0.
+- With a block that starts elsewhere, the name is the position inside the block
+  and the Modbus address is `first + name`.
+- A reference or a `Coil` binds to an element of an array the sketch owns.  For
+  a bank whose storage the library owns (`StaticBank`), use
+  `uint16_t& x = *bank.pointer(modbus::holding(2));`.
+- No `HoldingRef`/`CoilRef` classes exist on purpose: they cost memory and look
+  the address up on every access.
+
+## Easy layer
+
+`#include <ModbusEasy.h>` wraps the serial case in two objects.  It adds no
+protocol logic; each call ends in `RegisterBank`, `RtuPort`, `Server`, `Client`
+or `PollTable`.
+
+```cpp
+enum : uint16_t { ANALOG_IN, SETPOINT, TOTAL };
+uint16_t reg[TOTAL];
+ModbusRtuSlave slave(Serial, 1);
+
+void setup() { slave.holding(0, reg, TOTAL); slave.begin(9600); }
+void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
+```
+
+| `ModbusRtuSlave` | Meaning |
+|---|---|
+| `ModbusRtuSlave(HardwareSerial&, uint8_t id, int16_t dePin = -1)` | Owns UART, port, bank and server |
+| `ModbusRtuSlave(Stream&, uint8_t id, uint32_t baud, int16_t dePin = -1)` | Stream already opened by the sketch |
+| `holding(first, values, count)` | FC03/06/10/17 map |
+| `coils(first, values, count)` | FC01/05/0F map |
+| `inputs(first, values, count)` / `discretes(...)` | FC04 / FC02, read-only for the master |
+| `begin(baud = 9600, config = SERIAL_8E1)` | Configure UART and start; `false` on a bad address |
+| `task()` | Serve the bus; never put `delay()` around it |
+| `errorCount()` | CRC + framing errors seen on the bus |
+| `onWrite(callback)` | Once per accepted master write |
+| `server()`, `bank()` | Full API when needed |
+
+| `ModbusRtuMaster` | Meaning |
+|---|---|
+| `ModbusRtuMaster(HardwareSerial&, int16_t dePin = -1, uint32_t timeoutMs = 1000)` | Owns UART, port, client and table |
+| `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Add a polling line, returns its index or -1 |
+| `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Writes to unit 0 are broadcast: sent once, no answer |
+| `request(line)` | Run this line once as soon as the bus is free |
+| `task()` | Never blocks: completes the pending exchange and starts the next |
+| `ok(line)`, `fails(line)`, `lastResult(line)` | Per-line data quality |
+| `client()` | Full API when needed |
+
+Polling rules: one transaction at a time, round-robin between lines (a fast
+line cannot starve a slow one), `everyMs = 0` means on demand, a line that
+fails `MODBUS_EASY_SLOW_AFTER` times in a row is polled at most every
+`MODBUS_EASY_SLOW_MS` until it answers (it is never stopped), and a `Busy`
+rejection is retried without counting a failure.  Sizes: `MODBUS_EASY_POLLS`
+lines and `MODBUS_EASY_BLOCKS` blocks, 4 each by default.
+
+When the sketch needs TCP, TLS, several ports, gateways or the aggressive
+memory control, use the full API below.  `ModbusEasy.h` sits on top of it and
+nothing prevents mixing them.
+
+## `modbus::Coil`
+
+```cpp
+class Coil {
+    explicit constexpr Coil(uint16_t& storage);
+    operator bool() const;                       // non-zero is true
+    Coil& operator=(bool value);                 // stores exactly 1 or 0
+    Coil& operator=(const Coil& other);          // copies the value
+};
+```
+
+It binds to its element when declared, so it cannot be left unbound.  Cost: 2 B
+of RAM per `Coil` on AVR, nothing when unused.  Works for coils and discrete
+inputs.
+
+## `modbus::Text`
+
+`toString(Result)` and `toString(Exception)` return `modbus::Text`: on AVR a
+flash string (`F()`), elsewhere `const char*`.  `Serial.print(toString(r))`
+works everywhere.  On AVR a `const char*` variable no longer accepts it; use
+`modbus::Text`.  Do not wrap it in `String`: that copies the text to RAM.
+
 ## RegisterBank
 
 ```cpp
@@ -16,6 +119,12 @@ class RegisterBank {
 
   RegisterBank(Block* blocks = nullptr, uint8_t capacity = 0);
 
+  bool addHolding(uint16_t first, uint16_t* values, uint16_t count,
+                  BlockAccess = BlockAccess::ReadWrite);
+  bool addCoils(uint16_t, uint16_t*, uint16_t, BlockAccess = BlockAccess::ReadWrite);
+  bool addInputs(uint16_t, uint16_t*, uint16_t);
+  bool addDiscretes(uint16_t, uint16_t*, uint16_t);
+  uint16_t* pointer(Address);          // owner-side storage, nullptr if unmapped
   bool addBlock(Area, uint16_t start, uint16_t* values, uint16_t count);
   bool addBlock(Area, uint16_t start, uint16_t* values, uint16_t count,
                 BlockAccess access);
@@ -174,6 +283,9 @@ accepted as direct-TCP identifiers where applicable).
 typedef void (*Callback)(void* context, Result, const Frame& response);
 
 Client(Port&, Clock clock, uint32_t timeoutMs = 1000);
+#if defined(ARDUINO)
+explicit Client(Port&);              // millis + 1000 ms
+#endif
 bool begin();
 bool begin(uint32_t baud, uint8_t config);
 void task();
@@ -293,7 +405,10 @@ buffer.
 ### RtuPort / AsciiPort
 
 ```cpp
+enum class DePolarity : uint8_t { ActiveHigh, ActiveLow };
+
 RtuPort(Stream&, int16_t dePin = -1, bool deDirect = true, uint32_t baud = 9600);
+RtuPort(Stream&, int16_t dePin, DePolarity polarity, uint32_t baud = 9600);
 RtuPort(HardwareSerial&, ...);   // Arduino only
 AsciiPort(Stream&, ...);
 AsciiPort(HardwareSerial&, ...); // Arduino only
@@ -338,6 +453,9 @@ role extraction, ESP32 server and OpenSSL peer tests are pending.  See
 ```cpp
 Gateway(Port& downstream, Port& upstream, Clock clock,
         uint32_t timeoutMs = 1000);
+#if defined(ARDUINO)
+Gateway(Port& downstream, Port& upstream);   // millis + 1000 ms
+#endif
 bool begin();
 bool addRoute(uint8_t downstreamUnit, uint8_t upstreamUnit);
 void task();
@@ -373,6 +491,10 @@ holding registers are aggregated today.
 | `MODBUS_ENABLE_DEVICE_ID` | 0 | 1 |
 | `MODBUS_ENABLE_DIAGNOSTICS` | 0 | 1 |
 | `MODBUS_ENABLE_ON_WRITE` | 1 | 1 |
+| `MODBUS_EASY_POLLS` | 4 | 4 |
+| `MODBUS_EASY_BLOCKS` | 4 | 4 |
+| `MODBUS_EASY_SLOW_AFTER` | 3 | 3 |
+| `MODBUS_EASY_SLOW_MS` | 5000 | 5000 |
 
 On ATmega328P/168, re-enabling an optional group emits a `#warning` because it
 competes with the sketch for 2 KB of RAM.  Define the macro before including the
