@@ -1,5 +1,8 @@
 #pragma once
 #include <stdint.h>
+#if defined(ARDUINO)
+  #include <Arduino.h>  // millis() for the convenience constructor
+#endif
 #include "../core/Frame.h"
 #include "../core/Result.h"
 #include "../transport/Port.h"
@@ -21,7 +24,12 @@ struct ClientStats {
 class Client {
   public:
     typedef void (*Callback)(void* context, Result result, const Frame& response);
+    /** Explicit clock (host tests, custom timers) and optional timeout. */
     Client(Port& port, Clock clock, uint32_t timeoutMs = 1000);
+#if defined(ARDUINO)
+    /** Arduino build: uses millis() and a 1000 ms timeout. */
+    explicit Client(Port& port) : Client(port, millis, 1000) {}
+#endif
     bool begin() { return port_.begin(); }
     /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
     bool begin(uint32_t baud, uint8_t config) {
@@ -35,53 +43,79 @@ class Client {
      * a slow device behind a gateway without keeping a per-unit table.
      */
     void setNextTimeout(uint32_t timeoutMs) { nextTimeoutMs_ = timeoutMs; }
+    /**
+     * Queue a raw PDU (request.pdu[0] is the function code) and return a
+     * transaction id, or 0 when nothing was queued (see lastError()).
+     */
     uint16_t requestRaw(const Frame& request, Callback callback, void* context);
+    /** FC03: read `count` holding registers (1..125) into `values`. */
     bool readHolding(uint8_t unit, uint16_t address, uint16_t count, uint16_t* values,
                      Callback callback = nullptr, void* context = nullptr);
+    /** FC04: read `count` input registers (1..125) into `values`. */
     bool readInputRegisters(uint8_t unit, uint16_t address, uint16_t count, uint16_t* values,
                             Callback callback = nullptr, void* context = nullptr);
+    /** FC02: read `count` discrete inputs (1..2000) into `values`. */
     bool readDiscreteInputs(uint8_t unit, uint16_t address, uint16_t count, bool* values,
                             Callback callback = nullptr, void* context = nullptr);
+    /** FC01: read `count` coils (1..2000) into `values`. */
     bool readCoils(uint8_t unit, uint16_t address, uint16_t count, bool* values,
                    Callback callback = nullptr, void* context = nullptr);
+    /** FC05: write one coil. */
     bool writeCoil(uint8_t unit, uint16_t address, bool value,
                    Callback callback = nullptr, void* context = nullptr);
+    /** FC0F: write `count` coils (1..1968) from `values`. */
     bool writeCoils(uint8_t unit, uint16_t address, const bool* values, uint16_t count,
                     Callback callback = nullptr, void* context = nullptr);
+    /** FC10: write `count` holding registers (1..123) from `values`. */
     bool writeHolding(uint8_t unit, uint16_t address, const uint16_t* values, uint16_t count,
                       Callback callback = nullptr, void* context = nullptr);
+    /** FC06: write one holding register. */
     bool writeSingle(uint8_t unit, uint16_t address, uint16_t value,
                      Callback callback = nullptr, void* context = nullptr);
+    /** FC16: value = (value & andMask) | (orMask & ~andMask). */
     bool maskWrite(uint8_t unit, uint16_t address, uint16_t andMask, uint16_t orMask,
                    Callback callback = nullptr, void* context = nullptr);
+    /** FC17: write up to 121 registers and read up to 125 in one transaction. */
     bool readWriteHolding(uint8_t unit, uint16_t readAddress, uint16_t readCount,
                           uint16_t writeAddress, const uint16_t* writeValues, uint16_t writeCount,
                           uint16_t* readValues, Callback callback = nullptr, void* context = nullptr);
+    /** FC14: read one file record (1..124 words). */
     bool readFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
                         uint16_t* values, Callback callback = nullptr, void* context = nullptr);
+    /** FC15: write one file record (1..122 words). */
     bool writeFileRecord(uint8_t unit, uint16_t file, uint16_t record, uint16_t count,
                          const uint16_t* values, Callback callback = nullptr, void* context = nullptr);
+    /** FC14 with several sub-requests; `totalWords` is the capacity of `values`. */
     bool readFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
                          uint16_t* values, uint16_t totalWords,
                          Callback callback = nullptr, void* context = nullptr);
+    /** FC15 with several sub-requests; `totalWords` is the sum of their lengths. */
     bool writeFileRecords(uint8_t unit, const FileRecord* records, uint8_t recordCount,
                           const uint16_t* values, uint16_t totalWords,
                           Callback callback = nullptr, void* context = nullptr);
+    /** FC07: read the server exception status byte. */
     bool readExceptionStatus(uint8_t unit, uint8_t* status,
                              Callback callback = nullptr, void* context = nullptr);
+    /** FC08: diagnostic sub-function; the response word lands in `result`. */
     bool diagnostics(uint8_t unit, uint16_t subfunction, uint16_t data, uint16_t* result,
                      Callback callback = nullptr, void* context = nullptr);
+    /** FC0B: status word and event counter. */
     bool readCommEventCounter(uint8_t unit, uint16_t* status, uint16_t* eventCount,
                               Callback callback = nullptr, void* context = nullptr);
+    /** FC0C: status, counters and event bytes copied into `buffer`. */
     bool readCommEventLog(uint8_t unit, uint8_t* buffer, uint16_t capacity, uint16_t* length,
                           Callback callback = nullptr, void* context = nullptr);
+    /** FC11: Server ID, run indicator and additional data. */
     bool reportServerId(uint8_t unit, uint8_t* buffer, uint16_t capacity, uint16_t* length,
                         Callback callback = nullptr, void* context = nullptr);
+    /** FC18: read the FIFO queue (at most 31 values). */
     bool readFifo(uint8_t unit, uint16_t address, uint16_t* values, uint16_t capacity,
                   uint16_t* count, Callback callback = nullptr, void* context = nullptr);
+    /** FC2B/0E: one Object Id page. */
     bool readDeviceId(uint8_t unit, uint8_t readCode, uint8_t objectId,
                       uint8_t* buffer, uint16_t capacity, uint16_t* length,
                       Callback callback = nullptr, void* context = nullptr);
+    /** FC2B/0E: all pages, accumulated into `buffer`. */
     bool readDeviceIdAll(uint8_t unit, uint8_t readCode, uint8_t* buffer, uint16_t capacity,
                          uint16_t* length, Callback callback = nullptr, void* context = nullptr);
     bool sendOnly(const Frame& frame) { return port_.send(frame); }

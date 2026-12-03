@@ -4,12 +4,16 @@ RtuPort::RtuPort(Stream& stream, int16_t dePin, bool deDirect, uint32_t baud)
     : stream_(stream), dePin_(dePin), deDirect_(deDirect), baud_(baud), interFrameUs_(1750) {
     setBaudrate(baud);
 }
+RtuPort::RtuPort(Stream& stream, int16_t dePin, DePolarity polarity, uint32_t baud)
+    : RtuPort(stream, dePin, polarity == DePolarity::ActiveHigh, baud) {}
 #if defined(ARDUINO)
 RtuPort::RtuPort(HardwareSerial& stream, int16_t dePin, bool deDirect, uint32_t baud)
     : stream_(stream), dePin_(dePin), deDirect_(deDirect), baud_(baud), interFrameUs_(1750),
       hardware_(&stream) {
     setBaudrate(baud);
 }
+RtuPort::RtuPort(HardwareSerial& stream, int16_t dePin, DePolarity polarity, uint32_t baud)
+    : RtuPort(stream, dePin, polarity == DePolarity::ActiveHigh, baud) {}
 #endif
 void RtuPort::setBaudrate(uint32_t baud) {
     baud_ = baud ? baud : 9600;

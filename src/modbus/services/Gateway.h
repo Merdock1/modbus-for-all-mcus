@@ -1,5 +1,8 @@
 #pragma once
 #include <stdint.h>
+#if defined(ARDUINO)
+  #include <Arduino.h>  // millis() for the convenience constructor
+#endif
 #include "../core/Frame.h"
 #include "../transport/Port.h"
 #include "Client.h"
@@ -10,7 +13,12 @@ namespace modbus {
  */
 class Gateway {
   public:
+    /** Explicit clock for both directions. */
     Gateway(Port& downstream, Port& upstream, Clock clock, uint32_t timeoutMs = 1000);
+#if defined(ARDUINO)
+    /** Arduino build: uses millis() and a 1000 ms upstream timeout. */
+    Gateway(Port& downstream, Port& upstream) : Gateway(downstream, upstream, millis, 1000) {}
+#endif
     bool begin();
     bool addRoute(uint8_t downstreamUnit, uint8_t upstreamUnit);
     void task();

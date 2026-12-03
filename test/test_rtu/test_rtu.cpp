@@ -215,6 +215,40 @@ static void test_rtu_send_waits_t3_5_after_tx() {
     TEST_ASSERT_TRUE(g_modbusMicros - firstEnd >= 4000);
 }
 
+static void test_rtu_de_polarity() {
+    extern unsigned long g_rtuPinWrites;
+    extern int g_rtuLastPinValue;
+    extern int g_rtuLastPinNumber;
+    Frame frame;
+    frame.unit = 1;
+    frame.size = 1;
+    frame.pdu[0] = 0x03;
+
+    FakeStream high;
+    RtuPort activeHigh(high, 5, DePolarity::ActiveHigh, 9600);
+    high.peer = &high;  // loopback is not used; a peer keeps write() happy
+    TEST_ASSERT_TRUE(activeHigh.begin());
+    TEST_ASSERT_EQUAL_INT(5, g_rtuLastPinNumber);
+    TEST_ASSERT_EQUAL_INT(0, g_rtuLastPinValue);  // idle low before transmitting
+    TEST_ASSERT_TRUE(activeHigh.send(frame));
+    TEST_ASSERT_EQUAL_INT(0, g_rtuLastPinValue);  // back to idle low after
+
+    FakeStream low;
+    RtuPort activeLow(low, 6, DePolarity::ActiveLow, 9600);
+    low.peer = &low;
+    TEST_ASSERT_TRUE(activeLow.begin());
+    TEST_ASSERT_EQUAL_INT(6, g_rtuLastPinNumber);
+    TEST_ASSERT_EQUAL_INT(1, g_rtuLastPinValue);  // idle high before transmitting
+    TEST_ASSERT_TRUE(activeLow.send(frame));
+    TEST_ASSERT_EQUAL_INT(1, g_rtuLastPinValue);  // back to idle high after
+
+    // The bool constructor keeps its meaning: true == ActiveHigh.
+    FakeStream legacy;
+    RtuPort legacyPort(legacy, 7, true, 9600);
+    TEST_ASSERT_TRUE(legacyPort.begin());
+    TEST_ASSERT_EQUAL_INT(0, g_rtuLastPinValue);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -227,6 +261,7 @@ int main(int, char**) {
     RUN_TEST(test_rtu_bad_crc_is_ignored);
     RUN_TEST(test_rtu_pending_frame_is_not_overwritten);
     RUN_TEST(test_rtu_send_waits_t3_5_after_tx);
+    RUN_TEST(test_rtu_de_polarity);
     return UNITY_END();
 }
 #endif

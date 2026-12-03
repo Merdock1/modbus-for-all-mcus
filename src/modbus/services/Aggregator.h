@@ -1,5 +1,8 @@
 #pragma once
 #include <stdint.h>
+#if defined(ARDUINO)
+  #include <Arduino.h>  // millis() for the convenience constructor
+#endif
 #include "../core/RegisterBank.h"
 #include "Client.h"
 #include "Server.h"
@@ -10,7 +13,12 @@ namespace modbus {
  */
 class Aggregator {
   public:
+    /** Explicit clock (host tests, custom timers). */
     Aggregator(Server& local, Clock clock);
+#if defined(ARDUINO)
+    /** Arduino build: uses millis(). */
+    explicit Aggregator(Server& local) : Aggregator(local, millis) {}
+#endif
     bool begin();
     bool addHolding(Client& client, uint8_t unit, uint16_t from, uint16_t to,
                     uint16_t count, uint32_t intervalMs);
