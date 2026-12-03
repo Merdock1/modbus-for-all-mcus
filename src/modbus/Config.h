@@ -8,6 +8,8 @@
 // Sizes (no RAM is spent until the object exists):
 //   MODBUS_MAX_PENDING     outstanding client requests; entries are in RAM.
 //   MODBUS_MAX_ROUTES      Gateway routes; each route is 3 bytes.
+//   MODBUS_GATEWAY_PENDING Gateway requests in flight; defaults to
+//                          MODBUS_MAX_PENDING so it never caps the client.
 //   MODBUS_MAX_SLAVES      Aggregator slaves; each entry is a poll slot.
 //   MODBUS_MAX_TCP_CLIENTS TCP slots of TcpServer; each keeps a socket.
 // Feature switches: a function compiled out answers IllegalFunction, and its
@@ -23,6 +25,10 @@
 
 #ifndef MODBUS_MAX_ROUTES
   #define MODBUS_MAX_ROUTES 4
+#endif
+
+#ifndef MODBUS_GATEWAY_PENDING
+  #define MODBUS_GATEWAY_PENDING MODBUS_MAX_PENDING
 #endif
 
 #ifndef MODBUS_MAX_SLAVES

@@ -1486,6 +1486,23 @@ static void test_gateway_forwards_rtu_to_tcp() {
     TEST_ASSERT_EQUAL_HEX16(0xABCD, readU16(down.tx[0].pdu + 2));
 }
 
+static void test_gateway_admits_pending_concurrency() {
+    FakePort down(false, true);
+    FakePort up(true);
+    Gateway gateway(down, up, &now, 1000);
+    TEST_ASSERT_TRUE(gateway.addRoute(1, 2));
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
+        Frame req = request(1, pdu, sizeof(pdu));
+        req.transactionId = static_cast<uint16_t>(0x100 + i);
+        down.push(req);
+        gateway.task();
+    }
+    // One context per simultaneous upstream request: the gateway is no longer
+    // capped at MODBUS_MAX_ROUTES when the client allows more.
+    TEST_ASSERT_EQUAL_UINT32(MODBUS_MAX_PENDING, up.tx.size());
+}
+
 static void test_gateway_unknown_unit_exception() {
     FakePort down(false, true);
     FakePort up(true);
@@ -2706,6 +2723,7 @@ int main(int, char**) {
     RUN_TEST(test_client_timeout);
     RUN_TEST(test_client_reports_disconnect);
     RUN_TEST(test_gateway_forwards_rtu_to_tcp);
+    RUN_TEST(test_gateway_admits_pending_concurrency);
     RUN_TEST(test_gateway_unknown_unit_exception);
     RUN_TEST(test_gateway_tcp_unknown_unit_is_0a);
     RUN_TEST(test_fc2b_object_ff_does_not_hang);
