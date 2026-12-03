@@ -20,8 +20,11 @@ class DeviceHooks {
     virtual uint8_t exceptionStatus() { return 0; }
     virtual Result diagnostics(uint16_t, uint16_t, uint16_t&) { return Result::IllegalFunction; }
     /**
-     * Legacy two-argument form.  It is still called by the capacity-aware
-     * overload below, so existing applications keep working.
+     * Obsolete two-argument form, kept so existing applications compile.  It is
+     * called by the capacity-aware overload below, which discards `capacity`
+     * here: the library cannot stop this hook from writing past the 249 bytes
+     * available in the Frame.  Implement serverId(data, capacity, length)
+     * instead; use this form only if the id is known to be short.
      */
     virtual Result serverId(uint8_t* data, uint16_t& length) {
         (void)data;
