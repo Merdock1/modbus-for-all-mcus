@@ -2304,8 +2304,7 @@ static void pollAnswerHolding(FakePort& port, uint8_t unit, uint16_t first,
 static void test_poll_schedule_respects_intervals() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t fast[1] = {0};
     uint16_t slow[1] = {0};
     TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, fast, 100));
@@ -2333,8 +2332,7 @@ static void test_poll_schedule_respects_intervals() {
 static void test_poll_single_transaction_in_flight() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t a[1] = {0};
     uint16_t b[1] = {0};
     TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, a, 10));
@@ -2348,8 +2346,7 @@ static void test_poll_single_transaction_in_flight() {
 static void test_poll_fair_rotation_serves_slow_line() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t fast[1] = {0};
     uint16_t slow[1] = {0};
     TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, fast, 1));
@@ -2370,8 +2367,7 @@ static void test_poll_fair_rotation_serves_slow_line() {
 static void test_poll_success_updates_values_and_status() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t values[2] = {0, 0};
     const int8_t line = table.readHolding(3, 0, 2, values, 100);
     TEST_ASSERT_EQUAL_INT8(0, line);
@@ -2389,8 +2385,7 @@ static void test_poll_success_updates_values_and_status() {
 static void test_poll_timeout_keeps_previous_values() {
     FakePort port;
     Client client(port, &now, 100);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t values[1] = {0xBEEF};
     const int8_t line = table.readHolding(1, 0, 1, values, 50);
     table.task();
@@ -2405,8 +2400,7 @@ static void test_poll_timeout_keeps_previous_values() {
 static void test_poll_slave_exception_is_reported() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t values[1] = {0};
     const int8_t line = table.readHolding(1, 0, 1, values, 100);
     table.task();
@@ -2421,8 +2415,7 @@ static void test_poll_slave_exception_is_reported() {
 static void test_poll_slow_down_and_recover() {
     FakePort port;
     Client client(port, &now, 50);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t values[1] = {0};
     const int8_t line = table.readHolding(1, 0, 1, values, 100);
     // Three consecutive timeouts push the line to the slow period.
@@ -2452,8 +2445,7 @@ static void test_poll_slow_down_and_recover() {
 static void test_poll_other_line_keeps_cadence_while_one_fails() {
     FakePort port;
     Client client(port, &now, 50);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t failing[1] = {0};
     uint16_t healthy[1] = {0};
     TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, failing, 100));
@@ -2476,8 +2468,7 @@ static void test_poll_other_line_keeps_cadence_while_one_fails() {
 static void test_poll_busy_is_not_a_failure() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t first[1] = {0};
     uint16_t second[1] = {0};
     // Fill the pending table by hand so Client answers Busy to the table.
@@ -2497,8 +2488,7 @@ static void test_poll_busy_is_not_a_failure() {
 static void test_poll_broadcast_write_once() {
     FakePort port(false, true);                 // serial line: broadcast applies
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t command[1] = {5};
     const int8_t line = table.writeHolding(0, 7, 1, command, 0);  // on demand
     TEST_ASSERT_EQUAL_INT8(0, line);
@@ -2521,7 +2511,7 @@ static void test_poll_broadcast_write_once() {
 static void test_poll_rejects_bad_lines() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t values[1] = {0};
     TEST_ASSERT_EQUAL_INT8(-1, table.readHolding(0, 0, 1, values, 100));  // read to unit 0
     TEST_ASSERT_EQUAL_INT8(-1, table.readCoils(1, 0, 1, nullptr, 100));   // no buffer
@@ -2534,10 +2524,9 @@ static void test_poll_rejects_bad_lines() {
 static void test_poll_rejects_out_of_range_counts() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
     static uint16_t words[kMaxReadWords];
     static bool bits[kMaxReadBits];
-    PollTable limits(client);
+    PollTable limits(client, &now);
     // One count above the protocol limit of each operation is refused.
     TEST_ASSERT_EQUAL_INT8(-1, limits.readHolding(1, 0, kMaxReadWords + 1, words, 100));
     TEST_ASSERT_EQUAL_INT8(-1, limits.readInputs(1, 0, kMaxReadWords + 1, words, 100));
@@ -2557,7 +2546,7 @@ static void test_poll_rejects_out_of_range_counts() {
     TEST_ASSERT_EQUAL_INT8(2, limits.writeHolding(1, 0, kMaxWriteWords, words, 0));
     TEST_ASSERT_EQUAL_INT8(3, limits.writeCoils(1, 0, kMaxWriteBits, bits, 0));
     // 0xFF85 + 123 == 0x10000: the last register of the block is 0xFFFF.
-    PollTable edge(client);
+    PollTable edge(client, &now);
     TEST_ASSERT_EQUAL_INT8(0, edge.writeHolding(1, 0xFF85, kMaxWriteWords, words, 0));
     TEST_ASSERT_EQUAL_INT8(-1, edge.writeHolding(1, 0xFF86, kMaxWriteWords, words, 0));
 }
@@ -2565,10 +2554,9 @@ static void test_poll_rejects_out_of_range_counts() {
 static void test_poll_broadcast_max_frame() {
     FakePort port(false, true);  // serial line: broadcast applies
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
     static uint16_t words[kMaxWriteWords];
     for (uint16_t i = 0; i < kMaxWriteWords; ++i) words[i] = i;
-    PollTable table(client);
+    PollTable table(client, &now);
     const int8_t line = table.writeHolding(0, 0, kMaxWriteWords, words, 0);
     TEST_ASSERT_EQUAL_INT8(0, line);
     TEST_ASSERT_TRUE(table.request(line));
@@ -2582,7 +2570,7 @@ static void test_poll_broadcast_max_frame() {
     g_now += 150;  // past the broadcast turnaround
     static bool bits[kMaxWriteBits];
     for (uint16_t i = 0; i < kMaxWriteBits; ++i) bits[i] = (i % 2) == 0;
-    PollTable coilTable(client);
+    PollTable coilTable(client, &now);
     const int8_t coilLine = coilTable.writeCoils(0, 0, kMaxWriteBits, bits, 0);
     TEST_ASSERT_EQUAL_INT8(0, coilLine);
     TEST_ASSERT_TRUE(coilTable.request(coilLine));
@@ -2597,8 +2585,7 @@ static void test_poll_broadcast_max_frame() {
 static void test_poll_on_demand_line() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t values[1] = {0};
     const int8_t line = table.readHolding(1, 0, 1, values, 0);  // on demand
     for (uint8_t i = 0; i < 5; ++i) {
@@ -2617,8 +2604,7 @@ static void test_poll_on_demand_line() {
 static void test_poll_clock_wrap() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     uint16_t values[1] = {0};
     g_now = 0xFFFFFF00UL;               // 256 ms before millis() wraps
     const int8_t line = table.readHolding(1, 0, 1, values, 100);
@@ -2633,11 +2619,44 @@ static void test_poll_clock_wrap() {
     TEST_ASSERT_TRUE(table.fails(line) == 0);
 }
 
+static uint32_t g_now2 = 1000;
+static unsigned long now2() { return g_now2; }
+
+static void test_poll_each_table_has_its_own_clock() {
+    FakePort portA;
+    FakePort portB;
+    Client clientA(portA, &now, 1000);
+    Client clientB(portB, &now2, 1000);
+    PollTable tableA(clientA, &now);
+    PollTable tableB(clientB, &now2);
+    uint16_t a[1] = {0};
+    uint16_t b[1] = {0};
+    TEST_ASSERT_TRUE(tableA.readHolding(1, 0, 1, a, 1000) >= 0);
+    TEST_ASSERT_TRUE(tableB.readHolding(1, 0, 1, b, 1000) >= 0);
+    // The first pass runs at once for both tables.
+    tableA.task();
+    TEST_ASSERT_EQUAL_UINT32(1, portA.tx.size());
+    tableB.task();
+    TEST_ASSERT_EQUAL_UINT32(1, portB.tx.size());
+    pollAnswerHolding(portA, 1, 0, {0x0001});
+    tableA.task();
+    pollAnswerHolding(portB, 1, 0, {0x0002});
+    tableB.task();
+    // Only the first clock moves past the 1000 ms period.
+    g_now += 2000;
+    tableA.task();
+    TEST_ASSERT_EQUAL_UINT32(2, portA.tx.size());
+    tableB.task();
+    TEST_ASSERT_EQUAL_UINT32(1, portB.tx.size());
+    g_now2 += 2000;
+    tableB.task();
+    TEST_ASSERT_EQUAL_UINT32(2, portB.tx.size());
+}
+
 static void test_poll_coils_and_discretes() {
     FakePort port;
     Client client(port, &now, 1000);
-    PollTable::setClock(&now);
-    PollTable table(client);
+    PollTable table(client, &now);
     bool coils[10] = {false};
     bool discretes[10] = {false};
     const int8_t coilLine = table.readCoils(1, 0, 10, coils, 100);
@@ -2786,6 +2805,7 @@ int main(int, char**) {
     RUN_TEST(test_poll_broadcast_max_frame);
     RUN_TEST(test_poll_on_demand_line);
     RUN_TEST(test_poll_clock_wrap);
+    RUN_TEST(test_poll_each_table_has_its_own_clock);
     RUN_TEST(test_poll_coils_and_discretes);
     return UNITY_END();
 }
