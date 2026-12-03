@@ -2,8 +2,9 @@
  * RtuServer - minimal Modbus RTU server for learning.
  *
  * What it does:
- *   Exposes two holding registers and one coil to an RTU master.
- *   Supports FC03/06, FC01/05 and the usual read/write functions.
+ *   Publishes two holding registers (HR0 = analog input A0, HR1 = seconds)
+ *   and one coil (COIL0 = LED) to an RTU master.
+ *   The registers are named with an enum, so the loop reads like the app.
  *
  * Wiring (RS-485):
  *   MCU TX -> DI, RX -> RO, A/B -> bus, GND.
@@ -17,13 +18,9 @@
  *   32 holding registers by default; FC14/15 are compiled out on ATmega328P.
  *   Measured RTU server: about 676 B static, leaving room for the sketch.
  */
-// RTU server (slave) with two holding registers and one coil.
-// AVR: Serial (pins 0/1). ESP32: Serial1 (16/17 by default). STM32: Serial1.
-#include <modbus/Modbus.h>
-#include <modbus/RtuPort.h>
+#include <ModbusForAllMCUs.h>
 
 #if defined(ESP32)
-// USER SETTINGS: edit the following values
   #define MB_SERIAL Serial1
   #define MB_RX 16
   #define MB_TX 17
@@ -33,34 +30,61 @@
   #define MB_SERIAL Serial
 #endif
 
+// USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_UNIT 1
 // -1 = no DE pin (auto-direction module).  n = GPIO wired to DE and /RE.
 #define MB_DE_PIN -1
 
-uint16_t holdingValues[2] = {1234, 5678};
-uint16_t coilValues[1] = {0};
+// One name per register.  The first name of each area is address 0.
+enum : uint16_t { HR_ANALOG_IN, HR_SECONDS, HR_COUNT };
+enum : uint16_t { COIL_LED, COIL_COUNT };
+
+// The registers are plain arrays that belong to the sketch.
+uint16_t holdingValues[HR_COUNT];
+uint16_t coilValues[COIL_COUNT];
+
+// Named variables: each one IS the register (same memory, no copy).
+// Declare them after the arrays.
+uint16_t& analogIn = holdingValues[HR_ANALOG_IN];
+uint16_t& seconds   = holdingValues[HR_SECONDS];
+modbus::Coil led(coilValues[COIL_LED]);     // behaves like a bool
+
 modbus::RegisterBank::Block blocks[2];
 modbus::RegisterBank bank(blocks, 2);
-modbus::RtuPort port(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
+modbus::RtuPort port(MB_SERIAL, MB_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Server server(port, bank, MB_UNIT);
 
 void setup() {
-    // 1) Configure the UART: Modbus RTU default is 8E1.
+    pinMode(LED_BUILTIN, OUTPUT);
+    // 1) Configure the UART in the Modbus RTU format and start answering.
+    //    In ESP32 the pins are needed, so the UART is opened here.
 #if defined(ESP32)
-    // Modbus RTU uses 8 data bits, even parity, 1 stop bit (SL §2.5.1).
     MB_SERIAL.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    const bool started = server.begin();
 #else
-    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
+    const bool started = server.begin(MB_BAUD, SERIAL_8E1);
 #endif
-    // 2) Publish the arrays the master will read/write.
-    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 2);
-    bank.addBlock(modbus::Area::Coil, 0, coilValues, 1);
-    // 3) Start answering; begin() validates the unit and opens the port.
-    server.begin();
+    // 2) Publish the sketch arrays.
+    bank.addHolding(0, holdingValues, HR_COUNT);
+    bank.addCoils(0, coilValues, COIL_COUNT);
+    // 3) A rejected begin() (bad unit) leaves the server mute: show it.
+    if (!started) {
+        for (;;) { digitalWrite(LED_BUILTIN, HIGH); delay(100); digitalWrite(LED_BUILTIN, LOW); delay(200); }
+    }
 }
 
 void loop() {
-    // Serve the bus on every pass; do not add delay() here.
+    // Serve the bus on every pass; never add delay() here.
     server.task();
+
+    // Sketch -> master: publish the sensor once a second.
+    static uint32_t lastUpdate = 0;
+    if (millis() - lastUpdate >= 1000) {
+        lastUpdate = millis();
+        analogIn = static_cast<uint16_t>(analogRead(A0));
+        seconds++;
+    }
+    // Master -> sketch: the master writes COIL0.
+    digitalWrite(LED_BUILTIN, led ? HIGH : LOW);
 }

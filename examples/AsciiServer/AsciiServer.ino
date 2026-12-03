@@ -2,7 +2,8 @@
  * AsciiServer - educational Modbus ASCII server.
  *
  * What it does:
- *   Answers an ASCII master with one holding register.
+ *   Answers an ASCII master with two named holding registers (HR0 = analog
+ *   input, HR1 = seconds) and one LED coil.
  *   Frame: ':' + hex ADU + LRC + CR + end delimiter (LF by default).
  *
  * Wiring:
@@ -15,9 +16,7 @@
  *   AsciiPort streams into one Frame (no 512/256 B scratch buffers).
  *   Measured: about 676 B static for the server.
  */
-// ASCII server (slave). AVR: Serial; ESP32/STM32: Serial1.
-#include <modbus/Modbus.h>
-#include <modbus/AsciiPort.h>
+#include <ModbusForAllMCUs.h>
 
 #if defined(ESP32)
   #define MB_SERIAL Serial1
@@ -28,31 +27,56 @@
 #else
   #define MB_SERIAL Serial
 #endif
+
 // USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_UNIT 1
 // -1 = no DE pin (auto-direction module).  n = GPIO wired to DE and /RE.
 #define MB_DE_PIN -1
 
-uint16_t holdingValues[1] = {1234};
-modbus::RegisterBank::Block blocks[1];
-modbus::RegisterBank bank(blocks, 1);
-modbus::AsciiPort port(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
+// One name per register; the first name of each area is address 0.
+enum : uint16_t { HR_ANALOG_IN, HR_SECONDS, HR_COUNT };
+enum : uint16_t { COIL_LED, COIL_COUNT };
+
+uint16_t holdingValues[HR_COUNT];
+uint16_t coilValues[COIL_COUNT];
+
+// Named variables: each one IS the register (same memory, no copy).
+uint16_t& analogIn = holdingValues[HR_ANALOG_IN];
+uint16_t& seconds  = holdingValues[HR_SECONDS];
+modbus::Coil led(coilValues[COIL_LED]);
+
+modbus::RegisterBank::Block blocks[2];
+modbus::RegisterBank bank(blocks, 2);
+modbus::AsciiPort port(MB_SERIAL, MB_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Server server(port, bank, MB_UNIT);
 
 void setup() {
-    // 1) Configure the UART: Modbus ASCII is 7E1.
+    pinMode(LED_BUILTIN, OUTPUT);
+    // 1) Configure the UART (Modbus ASCII is 7E1) and start answering.
 #if defined(ESP32)
     MB_SERIAL.begin(MB_BAUD, SERIAL_7E1, MB_RX, MB_TX);
+    const bool started = server.begin();
 #else
-    MB_SERIAL.begin(MB_BAUD, SERIAL_7E1);
+    const bool started = server.begin(MB_BAUD, SERIAL_7E1);
 #endif
-    // 2) Publish the sketch's register array.
-    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1);
-    // 3) Start answering (nothing is served before begin()).
-    server.begin();
+    // 2) Publish the sketch arrays.
+    bank.addHolding(0, holdingValues, HR_COUNT);
+    bank.addCoils(0, coilValues, COIL_COUNT);
+    // 3) A rejected begin() leaves the server mute: show it.
+    if (!started) {
+        for (;;) { digitalWrite(LED_BUILTIN, HIGH); delay(100); digitalWrite(LED_BUILTIN, LOW); delay(200); }
+    }
 }
+
 void loop() {
     // Serve the bus on every pass; do not add delay() here.
     server.task();
+    static uint32_t lastUpdate = 0;
+    if (millis() - lastUpdate >= 1000) {
+        lastUpdate = millis();
+        analogIn = static_cast<uint16_t>(analogRead(A0));
+        seconds++;
+    }
+    digitalWrite(LED_BUILTIN, led ? HIGH : LOW);
 }
