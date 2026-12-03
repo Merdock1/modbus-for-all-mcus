@@ -2409,6 +2409,69 @@ static void test_poll_rejects_bad_lines() {
     TEST_ASSERT_EQUAL_INT8(-1, table.readHolding(1, 0, 1, values, 100));  // full
 }
 
+static void test_poll_rejects_out_of_range_counts() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    static uint16_t words[kMaxReadWords];
+    static bool bits[kMaxReadBits];
+    PollTable limits(client);
+    // One count above the protocol limit of each operation is refused.
+    TEST_ASSERT_EQUAL_INT8(-1, limits.readHolding(1, 0, kMaxReadWords + 1, words, 100));
+    TEST_ASSERT_EQUAL_INT8(-1, limits.readInputs(1, 0, kMaxReadWords + 1, words, 100));
+    TEST_ASSERT_EQUAL_INT8(-1, limits.readCoils(1, 0, kMaxReadBits + 1, bits, 100));
+    TEST_ASSERT_EQUAL_INT8(-1, limits.readDiscretes(1, 0, kMaxReadBits + 1, bits, 100));
+    TEST_ASSERT_EQUAL_INT8(-1, limits.writeHolding(1, 0, kMaxWriteWords + 1, words, 100));
+    TEST_ASSERT_EQUAL_INT8(-1, limits.writeCoils(1, 0, kMaxWriteBits + 1, bits, 100));
+    // A block that would end past register 0xFFFF is refused (address wrap).
+    TEST_ASSERT_EQUAL_INT8(-1, limits.readHolding(1, 0xFFFF, 2, words, 100));
+    TEST_ASSERT_EQUAL_INT8(-1, limits.readCoils(1, 0xFFF0, 32, bits, 100));
+    TEST_ASSERT_EQUAL_INT8(-1, limits.writeHolding(0, 0xFFFF, 2, words, 0));
+    TEST_ASSERT_EQUAL_UINT8(0, limits.lineCount());  // nothing was consumed
+
+    // The exact limits are accepted, in every operation.
+    TEST_ASSERT_EQUAL_INT8(0, limits.readHolding(1, 0, kMaxReadWords, words, 100));
+    TEST_ASSERT_EQUAL_INT8(1, limits.readCoils(1, 0, kMaxReadBits, bits, 100));
+    TEST_ASSERT_EQUAL_INT8(2, limits.writeHolding(1, 0, kMaxWriteWords, words, 0));
+    TEST_ASSERT_EQUAL_INT8(3, limits.writeCoils(1, 0, kMaxWriteBits, bits, 0));
+    // 0xFF85 + 123 == 0x10000: the last register of the block is 0xFFFF.
+    PollTable edge(client);
+    TEST_ASSERT_EQUAL_INT8(0, edge.writeHolding(1, 0xFF85, kMaxWriteWords, words, 0));
+    TEST_ASSERT_EQUAL_INT8(-1, edge.writeHolding(1, 0xFF86, kMaxWriteWords, words, 0));
+}
+
+static void test_poll_broadcast_max_frame() {
+    FakePort port(false, true);  // serial line: broadcast applies
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    static uint16_t words[kMaxWriteWords];
+    for (uint16_t i = 0; i < kMaxWriteWords; ++i) words[i] = i;
+    PollTable table(client);
+    const int8_t line = table.writeHolding(0, 0, kMaxWriteWords, words, 0);
+    TEST_ASSERT_EQUAL_INT8(0, line);
+    TEST_ASSERT_TRUE(table.request(line));
+    table.task();  // built and sent under ASan: the widest legal FC10 PDU
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0x10, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT16(static_cast<uint16_t>(6 + kMaxWriteWords * 2), port.tx[0].size);
+    TEST_ASSERT_TRUE(table.ok(line));
+
+    // The widest coil broadcast too: 1968 bits are 246 data bytes.
+    g_now += 150;  // past the broadcast turnaround
+    static bool bits[kMaxWriteBits];
+    for (uint16_t i = 0; i < kMaxWriteBits; ++i) bits[i] = (i % 2) == 0;
+    PollTable coilTable(client);
+    const int8_t coilLine = coilTable.writeCoils(0, 0, kMaxWriteBits, bits, 0);
+    TEST_ASSERT_EQUAL_INT8(0, coilLine);
+    TEST_ASSERT_TRUE(coilTable.request(coilLine));
+    coilTable.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0x0F, port.tx[1].pdu[0]);
+    const uint16_t coilBytes = static_cast<uint16_t>((kMaxWriteBits + 7) / 8);
+    TEST_ASSERT_EQUAL_UINT16(static_cast<uint16_t>(6 + coilBytes), port.tx[1].size);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(coilBytes), port.tx[1].pdu[5]);
+}
+
 static void test_poll_on_demand_line() {
     FakePort port;
     Client client(port, &now, 1000);
@@ -2592,6 +2655,8 @@ int main(int, char**) {
     RUN_TEST(test_poll_busy_is_not_a_failure);
     RUN_TEST(test_poll_broadcast_write_once);
     RUN_TEST(test_poll_rejects_bad_lines);
+    RUN_TEST(test_poll_rejects_out_of_range_counts);
+    RUN_TEST(test_poll_broadcast_max_frame);
     RUN_TEST(test_poll_on_demand_line);
     RUN_TEST(test_poll_clock_wrap);
     RUN_TEST(test_poll_coils_and_discretes);

@@ -14,6 +14,21 @@ int8_t PollTable::add(Op op, uint8_t id, uint16_t address, uint16_t count,
     const bool isWrite = (op == Op::WriteHolding || op == Op::WriteCoils);
     // A unit 0 line is a broadcast: writes only, never answered.
     if (id == 0 && !isWrite) return -1;
+    // Protocol limits per operation.  A count above them can never be served
+    // and, for a broadcast, would overrun the 253-byte PDU built in
+    // startBroadcast().  Reject it here, where the sketch can see the error.
+    uint16_t maxCount = 0;
+    switch (op) {
+        case Op::ReadHolding:
+        case Op::ReadInputs: maxCount = kMaxReadWords; break;
+        case Op::ReadCoils:
+        case Op::ReadDiscretes: maxCount = kMaxReadBits; break;
+        case Op::WriteHolding: maxCount = kMaxWriteWords; break;
+        case Op::WriteCoils: maxCount = kMaxWriteBits; break;
+    }
+    if (count > maxCount) return -1;
+    // The last register of the block must exist: address + count <= 0x10000.
+    if (static_cast<uint32_t>(address) + count > 0x10000UL) return -1;
     Line& line = lines_[used_];
     line.due = now();          // due at once, also right after the clock wraps
     line.values = values;
@@ -115,19 +130,26 @@ bool PollTable::start(Line& line) {
     return false;
 }
 bool PollTable::startBroadcast(Line& line) {
+    // Size the PDU before writing into it.  add() already rejects out-of-range
+    // counts, but a broadcast must not depend on that check: the Frame has a
+    // fixed 253-byte PDU and an overrun here corrupts the stack.
+    const uint16_t pduSize = (line.op == Op::WriteCoils)
+        ? (line.count == 1 ? 5 : static_cast<uint16_t>(6 + (line.count + 7) / 8))
+        : (line.count == 1 ? 5 : static_cast<uint16_t>(6 + line.count * 2));
+    if (pduSize > kMaxPdu) return false;
     Frame request;
     request.unit = 0;
     request.response = false;
     if (line.op == Op::WriteCoils) {
         const bool* bits = static_cast<const bool*>(line.values);
         if (line.count == 1) {
-            request.size = 5;
+            request.size = pduSize;
             request.pdu[0] = 0x05;
             writeU16(request.pdu + 1, line.address);
             writeU16(request.pdu + 3, bits[0] ? 0xFF00 : 0x0000);
         } else {
             const uint16_t bytes = static_cast<uint16_t>((line.count + 7) / 8);
-            request.size = static_cast<uint16_t>(6 + bytes);
+            request.size = pduSize;
             request.pdu[0] = 0x0F;
             writeU16(request.pdu + 1, line.address);
             writeU16(request.pdu + 3, line.count);
@@ -140,13 +162,13 @@ bool PollTable::startBroadcast(Line& line) {
     } else {
         const uint16_t* words = static_cast<const uint16_t*>(line.values);
         if (line.count == 1) {
-            request.size = 5;
+            request.size = pduSize;
             request.pdu[0] = 0x06;
             writeU16(request.pdu + 1, line.address);
             writeU16(request.pdu + 3, words[0]);
         } else {
             const uint16_t bytes = static_cast<uint16_t>(line.count * 2);
-            request.size = static_cast<uint16_t>(6 + bytes);
+            request.size = pduSize;
             request.pdu[0] = 0x10;
             writeU16(request.pdu + 1, line.address);
             writeU16(request.pdu + 3, line.count);
