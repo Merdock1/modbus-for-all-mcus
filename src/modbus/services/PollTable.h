@@ -72,21 +72,28 @@ class PollTable {
   private:
     enum class Op : uint8_t { ReadHolding, ReadInputs, ReadCoils, ReadDiscretes,
                               WriteHolding, WriteCoils };
+    // Line state flags, packed in one byte to keep each line small on AVR.
+    enum : uint8_t { kDone = 0x01, kOnDemand = 0x02, kQueued = 0x04, kBroadcast = 0x08 };
     struct Line {
         uint32_t due = 0;
         void* values = nullptr;      // uint16_t* or bool*
-        uint32_t everyMs = 0;
+        uint16_t everyMs = 0;        // period; the argument is 16 bits already
         uint16_t address = 0;
         uint16_t count = 0;
         uint8_t id = 0;
         uint8_t fails = 0;
         Result last = Result::Ok;
         Op op = Op::ReadHolding;
-        bool done = false;
-        bool onDemand = false;
-        bool queued = false;
-        bool broadcast = false;
+        uint8_t flags = 0;
+        bool done() const { return (flags & kDone) != 0; }
+        bool onDemand() const { return (flags & kOnDemand) != 0; }
+        bool queued() const { return (flags & kQueued) != 0; }
+        bool broadcast() const { return (flags & kBroadcast) != 0; }
     };
+#if defined(__AVR__)
+    // The easy polling layer must stay within 20 B per line on a 2 KB board.
+    static_assert(sizeof(Line) <= 20, "PollTable::Line exceeds the 20-byte AVR budget");
+#endif
     int8_t add(Op op, uint8_t id, uint16_t address, uint16_t count, void* values,
                uint16_t everyMs);
     bool start(Line& line);
