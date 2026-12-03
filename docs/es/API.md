@@ -395,7 +395,8 @@ un `HardwareSerial`; si no, configura la UART en el sketch.
 
 ```cpp
 TcpServerPort<SERVER, CLIENT, bool SECURE = false>(
-    uint16_t port, uint32_t frameTimeoutMs = 1000, uint32_t idleTimeoutMs = 0);
+    uint16_t port, uint32_t frameTimeoutMs = 1000, uint32_t idleTimeoutMs = 0,
+    uint32_t evictIdleMs = 30000);
 TcpClientPort<CLIENT>(uint32_t frameTimeoutMs = 1000);
 bool connect(IPAddress, uint16_t port);
 void disconnect();
@@ -404,9 +405,12 @@ void setPeerRole(uint8_t slot, uint8_t role);
 CLIENT* clientAt(uint8_t slot);
 ```
 
-MBAP longitud 2..254, protocol id 0; las tramas parciales se almacenan, los
-timeouts de inactividad/trama parcial cierran la conexión y se reutiliza el slot
-inactivo más antiguo. TCP usa transaction ids y permite varias peticiones
+MBAP longitud 2..254, protocol id 0; las tramas parciales se almacenan y los
+timeouts de inactividad/trama parcial cierran la conexión. `task()` acepta como
+mucho `kMaxTcpClients` conexiones nuevas por llamada. Si todos los slots están
+ocupados, la conexión nueva se rechaza en vez de desalojar una activa; solo se
+reemplaza una que lleve inactiva más de `evictIdleMs` (30 s por defecto, 0
+desactiva el desalojo). TCP usa transaction ids y permite varias peticiones
 pendientes. `peerInfo` devuelve IPv4/puerto/slot remotos; `onAccept` y
 `setPeerRole` permiten que un servidor TLS vincule un rol a la conexión antes de
 la primera petición.
