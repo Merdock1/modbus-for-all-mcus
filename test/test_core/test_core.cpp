@@ -1538,6 +1538,22 @@ static void test_aggregator_multi_slave_into_server_bank() {
     TEST_ASSERT_EQUAL_HEX16(0x3333, v);
 }
 
+static void test_aggregator_rejects_address_wrap() {
+    FakePort localPort;
+    StaticBank<16, 4> bank;
+    StartedServer local(localPort, bank, 0);
+    FakePort upstream(true);
+    Client client(upstream, &now, 1000);
+    Aggregator agg(local, &now);
+    // A destination or source block that runs past 0xFFFF is refused: to+count
+    // would wrap and the check would look at the wrong registers.
+    TEST_ASSERT_FALSE(agg.addHolding(client, 5, 0, 0xFFFF, 2, 1000));
+    TEST_ASSERT_FALSE(agg.addHolding(client, 5, 0xFFFF, 0, 2, 1000));
+    // Ending exactly at 0xFFFF is valid.
+    bank.add(holding(0xFFFE), 0, 2);
+    TEST_ASSERT_TRUE(agg.addHolding(client, 5, 0, 0xFFFE, 2, 1000));
+}
+
 static void test_aggregator_updates_read_only_map() {
     FakePort localPort;
     StaticBank<16, 4> bank;
@@ -2722,6 +2738,7 @@ int main(int, char**) {
     RUN_TEST(test_integration_tcp_to_tcp);
     RUN_TEST(test_gateway_forwards_tcp_to_rtu);
     RUN_TEST(test_aggregator_multi_slave_into_server_bank);
+    RUN_TEST(test_aggregator_rejects_address_wrap);
     RUN_TEST(test_aggregator_updates_read_only_map);
     RUN_TEST(test_write_protection_and_global_lock);
     RUN_TEST(test_write_validator_maps_exceptions);
