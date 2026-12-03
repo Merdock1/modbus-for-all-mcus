@@ -6,9 +6,14 @@
 namespace modbus {
 class RtuPort : public Port {
   public:
+    /** dePin = -1 means no driver-enable pin (auto-direction module). */
     RtuPort(Stream& stream, int16_t dePin = -1, bool deDirect = true, uint32_t baud = 9600);
+    /** Same, with a named polarity instead of a bool. */
+    RtuPort(Stream& stream, int16_t dePin, DePolarity polarity, uint32_t baud = 9600);
 #if defined(ARDUINO)
     RtuPort(HardwareSerial& stream, int16_t dePin = -1, bool deDirect = true,
+            uint32_t baud = 9600);
+    RtuPort(HardwareSerial& stream, int16_t dePin, DePolarity polarity,
             uint32_t baud = 9600);
 #endif
     bool begin() override;
