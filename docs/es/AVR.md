@@ -47,6 +47,10 @@ El cliente guarda sólo una trama de petición; las respuestas se procesan en la
 trama del puerto. Cabe con más margen que antes, pero no agregues búferes
 grandes en el camino del cliente.
 
+Los ejemplos educativos `RtuClient`/`AsciiClient` añaden temporizador de sondeo
+y LED de resultado: 984 B y 996 B. La tabla anterior es el programa mínimo del
+presupuesto.
+
 ## Configuración
 
 Se puede sobrescribir en el build o antes de incluir la librería:

@@ -17,6 +17,10 @@ espacio para la aplicación, sobre todo en AVR de 2 KB.
 | Copias de trama | servidor: cero (trama del puerto); cliente: una petición | igual | igual | igual |
 | Memoria dinámica en datos | ninguna | ninguna | ninguna | ninguna |
 
+El pin DE/RE de RS-485 es opcional: `RtuPort(stream, -1, ...)` sirve para
+módulos con control automático de dirección; usa un GPIO con MAX485. Ver
+`examples/README.md`.
+
 ## Por qué estos valores
 
 El ATmega328P tiene 2048 B de RAM. `Server` + `RtuPort` + banco de 32 valores

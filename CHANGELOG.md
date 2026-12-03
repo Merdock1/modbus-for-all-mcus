@@ -12,6 +12,9 @@ Keep a Changelog and Semantic Versioning.  Audit IDs refer to
   the response, with `Area`, first address and count.  Controlled by
   `MODBUS_ENABLE_ON_WRITE` (default 1; set to 0 for zero RAM/flash cost).
   New `RtuServerOnWrite` example.
+- Owner ratification (2026-12-03) of `RegisterBank::update()`,
+  `Server::onAuthorizeRequest()`, 32-bit `RegisterBank::count()` and the
+  immediate broadcast callback contract.
 
 ### Fixed
 

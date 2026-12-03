@@ -23,9 +23,11 @@ modbus::TcpClient upstream;
 modbus::Gateway gateway(downstream, upstream, millis, 1000);
 
 void setup() {
+    // 1) Join WiFi before opening sockets.
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     while (WiFi.status() != WL_CONNECTED) delay(200);
 
+    // 2) Start the listening server, connect upstream and add routes.
     gateway.begin();
     upstream.connect(UPSTREAM_IP, UPSTREAM_PORT);
     gateway.addRoute(/*downstream unit=*/1, /*upstream unit=*/1);
@@ -33,5 +35,6 @@ void setup() {
 }
 
 void loop() {
+    // Forward transactions between both TCP networks.
     gateway.task();
 }

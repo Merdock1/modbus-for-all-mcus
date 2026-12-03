@@ -2,14 +2,18 @@
  * AsciiClient - educational Modbus ASCII master.
  *
  * What it does:
- *   Reads holding register 0 from unit 1, showing the ASCII framing.
+ *   Reads holding register 0 from unit 1 every 500 ms, showing the ASCII frame
+ *   format and a non-blocking polling loop.
  *
- * Wiring: MAX485/UART; use 7E1 if the remote device requires it.
- * USER SETTINGS: MB_SERIAL, MB_BAUD and MB_SLAVE.
+ * Wiring (RS-485):
+ *   MCU TX -> DI, RX -> RO, A/B -> bus, GND.
+ *   MB_DE_PIN = -1 for an auto-direction module; n for MAX485 DE/RE.
+ *   Modbus ASCII uses 7 data bits, even parity, 1 stop bit.
  *
- * Nano: about 991 B static; the sketch must stay small.
+ * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_SLAVE and MB_DE_PIN.
+ *
+ * Nano: about 996 B static; the sketch must stay small.
  */
-// ASCII client (master). AVR: Serial; ESP32/STM32: Serial1.
 #include <modbus/Modbus.h>
 #include <modbus/AsciiPort.h>
 
@@ -22,15 +26,29 @@
 #else
   #define MB_SERIAL Serial
 #endif
+
 // USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_SLAVE 1
+// -1 = no DE pin (auto-direction module).  n = GPIO wired to DE and /RE.
+#define MB_DE_PIN -1
+#define POLL_MS 500
+#define LED_PIN LED_BUILTIN
 
-modbus::AsciiPort port(MB_SERIAL, -1, true, MB_BAUD);
+modbus::AsciiPort port(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
 modbus::Client client(port, millis, 1000);
+
+// These buffers must outlive the asynchronous request (see docs/API.md).
 uint16_t value = 0;
+bool lastOk = false;
+
+void onRead(void*, modbus::Result result, const modbus::Frame&) {
+    lastOk = (result == modbus::Result::Ok);
+}
 
 void setup() {
+    pinMode(LED_PIN, OUTPUT);
+    // ASCII requires 7 data bits, even parity, 1 stop bit.
 #if defined(ESP32)
     MB_SERIAL.begin(MB_BAUD, SERIAL_7E1, MB_RX, MB_TX);
 #else
@@ -38,8 +56,18 @@ void setup() {
 #endif
     port.begin();
 }
+
 void loop() {
-    client.readHolding(MB_SLAVE, 0, 1, &value);
+    // Process the answer/timeout on every pass; never block the loop.
     client.task();
-    delay(100);
+
+    // Start one request every POLL_MS.
+    static uint32_t lastPoll = 0;
+    if (millis() - lastPoll >= POLL_MS) {
+        lastPoll = millis();
+        if (!client.readHolding(MB_SLAVE, 0, 1, &value, &onRead)) {
+            lastOk = false;
+        }
+    }
+    digitalWrite(LED_PIN, lastOk ? HIGH : LOW);
 }
