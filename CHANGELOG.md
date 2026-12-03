@@ -4,6 +4,64 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 `audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
+## [Unreleased] — external "Gemini" report / G7 (2026-12-03)
+
+Fixes for the external report `informe_de_auditor_a_y_mejoras_librer_a_modbus
+geminis.md`, reproduced probe by probe; the evaluation is in
+`audits/ModbusForAllMCUs-contraste-informe-gemini-2026-12-03.md`.
+
+### Fixed
+
+- **G7-1** `PollTable::add()` enforces the protocol limit of each operation
+  (`kMaxReadWords` 125, `kMaxReadBits` 2000, `kMaxWriteWords` 123,
+  `kMaxWriteBits` 1968) and refuses a block that ends past register 0xFFFF.  A
+  line that could never be served used to be accepted and then fail on every
+  pass without a diagnostic; on a broadcast it built the request by hand and
+  overran the 253-byte `Frame::pdu` (stack-buffer-overflow).
+  `startBroadcast()` now sizes its PDU before writing, too.
+- **G7-2** FC2B `readDeviceIdAll()` ends with `BadFrame` when a page says "more
+  follows" but carries no object or repeats the object id.  A faulty server
+  used to keep the client asking for ever with the bus busy.  The timeout
+  covers the whole identification instead of restarting on every page.
+- **G7-3** `Server::setUnit()` applies the address rule of `begin()`: 1..247 on
+  a serial line, any value on TCP.  It returns `bool` and a rejected value
+  leaves the previous unit, so `setUnit(0)` can no longer turn a serial server
+  into a wildcard.  **Compatibility:** return type changed from `void`.
+- **G7-4** `Aggregator::addHolding()` refuses blocks whose `to + count` or
+  `from + count` wrap the 16-bit space; they used to be accepted and then fail
+  silently on every poll.
+- **G7-5** `TcpServerPort::task()` accepts at most `kMaxTcpClients` connections
+  per call, and a full table no longer closes the oldest client: the new
+  connection is refused (counted in `overrunErrors`) unless the oldest has been
+  idle longer than `evictIdleMs` (30 s by default, `setEvictIdleMs()`, 0
+  disables eviction).
+- **G7-10** Gateway contexts are sized and iterated with
+  `MODBUS_GATEWAY_PENDING` (defaults to `MODBUS_MAX_PENDING`) instead of
+  `MODBUS_MAX_ROUTES`.
+
+### Changed
+
+- **G7-6** `PollTable` takes its clock in the constructor
+  (`PollTable(client, clock)`, `millis` by default on Arduino) and keeps it as
+  a member; the shared static `setClock()` is gone, so two tables can use
+  different clocks.  **Compatibility:** `PollTable::setClock()` was removed.
+- **E7-1** `ModbusRtuSlave` and `ModbusRtuMaster` gain
+  `begin(baud, config, rxPin, txPin)` on ESP32.
+- **E7-2** the internal poll line is packed into **17 B on AVR** (was 22):
+  `everyMs` is 16 bits and the four state flags share one byte.
+  `EasyRtuMaster` on Uno drops from 1099 to 1079 B.  A `static_assert` guards
+  the 20-byte budget.
+
+### Documentation
+
+- **G7-7** "never blocks" replaced by the truth: no waiting for replies and no
+  `delay()`, but a serial frame is written inside the call (about 290 ms for a
+  maximum ADU at 9600 bps).  New timing note in `docs/API.md`.
+- **G7-8** security warning: `onAuthorize`/`onAuthorizePeer` receive only the
+  first address; use `onAuthorizeRequest` for range policies.
+- **G7-9** `serverId(data, length)` marked obsolete (it cannot know the
+  capacity).
+
 ## [Unreleased] — easy layer and API ergonomics (2026-12-03)
 
 ### Added
