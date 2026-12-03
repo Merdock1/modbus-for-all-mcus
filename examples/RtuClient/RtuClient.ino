@@ -56,7 +56,10 @@ void setup() {
     MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
 #endif
     // Start the port after the UART format is configured.
-    port.begin();
+    if (!port.begin()) {
+        // The port could not start: blink and stop, instead of polling forever.
+        for (;;) { digitalWrite(LED_PIN, HIGH); delay(100); digitalWrite(LED_PIN, LOW); delay(200); }
+    }
 }
 
 void loop() {

@@ -31,8 +31,13 @@ BearSSL::X509List serverCert(SERVER_CERT);
 BearSSL::PrivateKey serverKey(SERVER_KEY);
 BearSSL::X509List clientCA(CLIENT_CA);
 
+// One name per register; the first name of each area is address 0.
+enum : uint16_t { HR_ANALOG_IN, HR_SECONDS, HR_COUNT };
+uint16_t holdingValues[HR_COUNT] = {0, 0};
+uint16_t& analogIn = holdingValues[HR_ANALOG_IN];
+uint16_t& seconds  = holdingValues[HR_SECONDS];
+
 modbus::TlsServer tlsServer(TLS_PORT);
-uint16_t holdingValues[1] = {1234};
 modbus::RegisterBank::Block blocks[1];
 modbus::RegisterBank bank(blocks, 1);
 modbus::Server server(tlsServer, bank, TLS_UNIT);
@@ -49,11 +54,17 @@ void setup() {
     tlsServer.server().setClientTrustAnchor(&clientCA);
     tlsServer.server().setSSLVersion(BR_TLS12, BR_TLS12);
     // 3) Publish the register and start listening on port 802.
-    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1);
+    bank.addHolding(0, holdingValues, HR_COUNT);
     server.begin();
 }
 
 void loop() {
     // Accept TLS sessions and serve requests.
     server.task();
+    static uint32_t lastUpdate = 0;
+    if (millis() - lastUpdate >= 1000) {
+        lastUpdate = millis();
+        analogIn = static_cast<uint16_t>(analogRead(A0));
+        seconds++;
+    }
 }

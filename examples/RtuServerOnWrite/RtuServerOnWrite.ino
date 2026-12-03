@@ -1,21 +1,22 @@
 /*
- * RtuServerOnWrite - RTU server that reacts once to a master write.
+ * RtuServerOnWrite - react once when the master writes a register.
  *
  * What it does:
- *   Exposes two holding registers (HR0/HR1) and one coil.
- *   HR0 is the sketch's analog input, HR1 a seconds counter and coil 0 an LED.
- *   When the master writes HR0, onWrite() runs once after the response, so the
- *   sketch can save a setpoint or trigger an action without polling values.
+ *   Publishes one register written by the sketch (HR0 = analog input) and one
+ *   command register written by the master (HR1 = setpoint), plus an output
+ *   coil.  When the master writes HR1 the sketch runs onWrite() once, after the
+ *   Modbus response, and applies the output immediately.
  *
- * Wiring (MAX485):
- *   MCU TX -> DI, RX -> RO, DE/RE -> GPIO (MB_DE_PIN), A/B -> bus.
- *   With a module that controls direction automatically, leave MB_DE_PIN = -1.
- *   All bus devices share GND and 120 ohm termination.
+ * Wiring (RS-485): TX -> DI, RX -> RO, A/B -> bus, GND.
+ *   MB_DE_PIN = -1 for an auto-direction module; a GPIO for MAX485.
  *
- * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_UNIT, MB_DE_PIN and LED_PIN.
+ * USER SETTINGS: MB_SERIAL, MB_BAUD, MB_UNIT, MB_DE_PIN and OUTPUT_PIN.
  *
  * Cost: on an Uno, onWrite adds 4 B RAM and about 230 B flash versus
  * MODBUS_ENABLE_ON_WRITE=0.  Disable it in build_flags if not needed.
+ *
+ * Safety: an output that can cause damage must not depend only on what a
+ * master writes.  WriteValidator can reject a value before it is stored.
  */
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
@@ -33,58 +34,73 @@
 // USER SETTINGS: edit the following values
 #define MB_BAUD 9600
 #define MB_UNIT 1
-// -1 = no DE pin (auto-direction RS-485 module, only TX/RX/VCC/GND).
-//  n = GPIO wired to DE and /RE together (MAX485 and similar).
+// -1 = no DE pin (auto-direction module).  n = GPIO wired to DE and /RE.
 #define MB_DE_PIN -1
-#define LED_PIN LED_BUILTIN
+#define OUTPUT_PIN LED_BUILTIN
 
-uint16_t holdingValues[2] = {0, 0};
-uint16_t coilValues[1] = {0};
+// One name per register; the first name of each area is address 0.
+enum : uint16_t { HR_ANALOG_IN, HR_SETPOINT, HR_COUNT };   // sketch, master
+enum : uint16_t { COIL_OUTPUT, COIL_COUNT };
+
+uint16_t holdingValues[HR_COUNT];
+uint16_t coilValues[COIL_COUNT];
+
+// Named variables: each one IS the register (same memory, no copy).
+uint16_t& analogIn = holdingValues[HR_ANALOG_IN];   // written by the sketch
+uint16_t& setpoint = holdingValues[HR_SETPOINT];    // written by the master
+modbus::Coil output(coilValues[COIL_OUTPUT]);       // output state
+
 modbus::RegisterBank::Block blocks[2];
 modbus::RegisterBank bank(blocks, 2);
-modbus::RtuPort port(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
+modbus::RtuPort port(MB_SERIAL, MB_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Server server(port, bank, MB_UNIT);
 
 // Runs once per accepted master write, after the Modbus response was sent.
+// A multiple write notifies once with the whole range, so test the range.
 // It may read or modify the bank; keep it short because it blocks task().
 void onMasterWrite(void* context, modbus::Area area, uint16_t address,
                    uint16_t count) {
     (void)context;
-    (void)count;
-    if (area == modbus::Area::Holding && address == 0) {
-        // The value is already saved in holdingValues[0] here.
-        // Example: EEPROM.put(0, holdingValues[0]);  // one write, not a poll
-        digitalWrite(LED_PIN, holdingValues[0] ? HIGH : LOW);
+    if (area == modbus::Area::Holding &&
+        address <= HR_SETPOINT && address + count > HR_SETPOINT) {
+        // The new setpoint is already stored here.
+        // Example: EEPROM.put(0, setpoint);   // one write, not a poll
+        output = setpoint > 0;
+        digitalWrite(OUTPUT_PIN, output ? HIGH : LOW);
+    }
+    if (area == modbus::Area::Coil &&
+        address <= COIL_OUTPUT && address + count > COIL_OUTPUT) {
+        digitalWrite(OUTPUT_PIN, output ? HIGH : LOW);
     }
 }
 
 void setup() {
-    pinMode(LED_PIN, OUTPUT);
+    pinMode(OUTPUT_PIN, OUTPUT);
+    // 1) Configure the UART in the Modbus RTU format and start answering.
 #if defined(ESP32)
     MB_SERIAL.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    const bool started = server.begin();
 #else
-    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
+    const bool started = server.begin(MB_BAUD, SERIAL_8E1);
 #endif
-    // The register arrays belong to the sketch and are the live map.
-    bank.addBlock(modbus::Area::Holding, 0, holdingValues, 2);
-    bank.addBlock(modbus::Area::Coil, 0, coilValues, 1);
+    // 2) Publish the sketch arrays and install the notification.
+    bank.addHolding(0, holdingValues, HR_COUNT);
+    bank.addCoils(0, coilValues, COIL_COUNT);
     server.onWrite(&onMasterWrite);
-    // Nothing is answered until begin() succeeds.
-    server.begin();
+    // 3) A rejected begin() leaves the server mute: show it.
+    if (!started) {
+        for (;;) { digitalWrite(OUTPUT_PIN, HIGH); delay(100); digitalWrite(OUTPUT_PIN, LOW); delay(200); }
+    }
 }
 
 void loop() {
-    // 1) Serve Modbus on every pass; never leave a delay() here.
+    // Serve the bus on every pass; the output is applied by onWrite(), not here.
     server.task();
 
-    // 2) Sketch -> master: update HR0 (analog) and HR1 (seconds counter).
+    // Sketch -> master: publish the sensor.
     static uint32_t lastUpdate = 0;
     if (millis() - lastUpdate >= 1000) {
         lastUpdate = millis();
-        holdingValues[0] = static_cast<uint16_t>(analogRead(A0));
-        holdingValues[1]++;
+        analogIn = static_cast<uint16_t>(analogRead(A0));
     }
-
-    // 3) Master -> sketch: coil 0 is written by FC05/FC0F.
-    digitalWrite(LED_PIN, coilValues[0] ? HIGH : LOW);
 }

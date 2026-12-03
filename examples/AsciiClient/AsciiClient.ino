@@ -54,7 +54,10 @@ void setup() {
 #else
     MB_SERIAL.begin(MB_BAUD, SERIAL_7E1);
 #endif
-    port.begin();
+    if (!port.begin()) {
+        // The port could not start: blink and stop, instead of polling forever.
+        for (;;) { digitalWrite(LED_PIN, HIGH); delay(100); digitalWrite(LED_PIN, LOW); delay(200); }
+    }
 }
 
 void loop() {
