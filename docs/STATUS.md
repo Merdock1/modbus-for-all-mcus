@@ -8,9 +8,9 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **99** (76 core/services + 23 transport), ASan/UBSan |
-| Example builds | **19/19** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR budget | RTU server 672 B; RTU client 979 B; ASCII server 672 B; ASCII client 991 B |
+| Host tests | **107** (84 core/services + 23 transport), ASan/UBSan |
+| Example builds | **20/20** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
+| AVR budget | RTU server 664 B; RTU client 979 B; ASCII server 676 B; ASCII client 991 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
 
@@ -46,7 +46,7 @@ exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
   validation, no callback on send failure, `setNextTimeout()`, capacity-aware
   `serverId()`.
 - **O1/O2/O3**: RTU receives into the frame, Server no longer owns a request
-  frame, Client keeps only a request frame.  Measured Nano: 672 B RTU server
+  frame, Client keeps only a request frame.  Measured Nano: 676 B RTU server
   (was 1155), 979 B RTU client (was 1470).
 
 ## Contrast audit 2026-12-02 (audit-5)
@@ -75,6 +75,16 @@ and 32-bit `count()`; **MF-13** TX updates `lastByteUs_` and pending-frame
 collision counts as overrun; **MF-15** CR only before the ASCII delimiter;
 **MF-16** invalid arguments set `lastError()`; **MF-20** TLS reports the real
 port; **MF-21** dead field removed.  MF-17/18/19 are documented contracts.
+
+**onWrite (2026-12-03):** optional `Server::onWrite` notification after an
+accepted FC05/06/0F/10/16/17 write, after the response.  Default on; compile it
+out with `MODBUS_ENABLE_ON_WRITE=0` (zero RAM/flash).  Measured Uno cost: 4 B
+RAM / 230 B flash.  New `RtuServerOnWrite` example.
+
+**Verification observations (2026-12-03):** V-1 FC08 restart always records
+event 00 (0000 preserves the old log, FF00 clears it first); V-2 Gateway
+broadcast route/queue requirements documented; V-3 ASCII keeps the next complete
+frame instead of draining it.
 
 ## Re-audit 2026-12-01
 

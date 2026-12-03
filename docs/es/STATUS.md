@@ -8,9 +8,9 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **99** (76 core/servicios + 23 transporte), ASan/UBSan |
-| Ejemplos | **19/19** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR | RTU servidor 672 B; cliente 979 B; ASCII servidor 672 B; cliente 991 B |
+| Tests host | **107** (84 core/servicios + 23 transporte), ASan/UBSan |
+| Ejemplos | **20/20** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
+| AVR | RTU servidor 664 B; cliente 979 B; ASCII servidor 676 B; cliente 991 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
 | CI | host + presupuesto AVR + transporte + compilación estricta + ejemplos |
 
@@ -33,7 +33,7 @@ del núcleo listo para producción.
   archivo/registro en FC14/15, sin callback en fallo de envío,
   `setNextTimeout()` y `serverId()` con capacidad.
 - **O1/O2/O3**: RTU recibe en la trama, el Server no guarda otra trama y el
-  Client sólo guarda la petición. Medido en Nano: 672 B servidor RTU (antes
+  Client sólo guarda la petición. Medido en Nano: 676 B servidor RTU (antes
   1155), 979 B cliente RTU (antes 1470).
 
 ## Contraste de auditorías 2026-12-02 (auditoría 5)
@@ -63,6 +63,16 @@ rotatorio de clientes TCP; **MF-11** `peer==0` ya no elige un cliente;
 **MF-15** CR sólo antes del delimitador ASCII; **MF-16** argumentos inválidos
 fijan `lastError()`; **MF-20** TLS informa el puerto real; **MF-21** campo
 muerto eliminado. MF-17/18/19 quedan como contratos documentados.
+
+**onWrite (2026-12-03):** aviso opcional `Server::onWrite` tras una escritura
+aceptada de FC05/06/0F/10/16/17, después de la respuesta. Activado por defecto;
+se apaga con `MODBUS_ENABLE_ON_WRITE=0` (coste cero). Medido en Uno: 4 B de RAM
+/ 230 B de flash. Nuevo ejemplo `RtuServerOnWrite`.
+
+**Observaciones de verificación (2026-12-03):** V-1 FC08 restart registra
+siempre el evento 00 (0000 conserva el log, FF00 lo borra primero); V-2
+documentados ruta/cola del broadcast en Gateway; V-3 ASCII conserva la siguiente
+trama completa.
 
 ## Límites conocidos / no listo para producción
 

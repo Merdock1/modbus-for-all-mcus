@@ -10,7 +10,7 @@
  *
  * Nano/Uno:
  *   AsciiPort streams into one Frame (no 512/256 B scratch buffers).
- *   Measured: about 672 B static for the server.
+ *   Measured: about 676 B static for the server.
  */
 // ASCII server (slave). AVR: Serial; ESP32/STM32: Serial1.
 #include <modbus/Modbus.h>

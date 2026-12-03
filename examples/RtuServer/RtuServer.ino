@@ -13,7 +13,7 @@
  *
  * Nano/Uno:
  *   32 holding registers by default; FC14/15 are compiled out on ATmega328P.
- *   Measured RTU server: about 672 B static, leaving room for the sketch.
+ *   Measured RTU server: about 676 B static, leaving room for the sketch.
  */
 // RTU server (slave) with two holding registers and one coil.
 // AVR: Serial (pins 0/1). ESP32: Serial1 (16/17 by default). STM32: Serial1.

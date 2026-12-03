@@ -5,10 +5,10 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 **aggregator** built from small modules.
 
 > Status: **5.0.0-beta.2**. Core, services, RTU and TCP transports are
-> implemented; **99 host tests** cover RTU/ASCII/TCP byte-level transports,
+> implemented; **107 host tests** cover RTU/ASCII/TCP byte-level transports,
 > server, client, gateway, aggregator, application write policy, authorization
 > and the function-code set.  The base RTU server/client now fits an Arduino
-> Nano: 672 B server, 979 B client (see [docs/AVR.md](docs/AVR.md)).
+> Nano: 676 B server, 979 B client (see [docs/AVR.md](docs/AVR.md)).
 > TLS client and ESP8266 BearSSL server are experimental; role authorization
 > and OpenSSL peer testing are still pending. The stable 4.x line
 > remains at [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266)
@@ -51,6 +51,11 @@ void setup() {
 }
 void loop() { server.task(); }
 ```
+
+Optional master-write notification: `server.onWrite(callback)` runs once after
+an accepted write (FC05/06/0F/10/16/17) and can save a setpoint or trigger an
+action without polling.  It costs 4 B RAM / ~230 B flash on Uno and can be
+compiled out with `-DMODBUS_ENABLE_ON_WRITE=0`.
 
 ### Client
 

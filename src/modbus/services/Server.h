@@ -36,6 +36,10 @@ class Server {
                                           uint8_t function, uint16_t address);
     typedef bool (*AuthorizeRequestCallback)(void* context, const PeerInfo& peer,
                                              const AuthRequest& request);
+#if MODBUS_ENABLE_ON_WRITE
+    typedef void (*WriteCallback)(void* context, Area area, uint16_t address,
+                                  uint16_t count);
+#endif
     Server(Port& port, RegisterBank& bank, uint8_t unit = 1, DeviceHooks* hooks = nullptr);
     bool begin();
     /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
@@ -65,6 +69,18 @@ class Server {
         authorizeRequestCallback_ = callback;
         authorizeRequestContext_ = context;
     }
+#if MODBUS_ENABLE_ON_WRITE
+    /**
+     * Called after an accepted master write and after its response was sent.
+     * Reports the first written address and the count.  It is not called for
+     * application-side write()/update(), Aggregator, file records or rejected
+     * requests.  Keep it short: it runs inside task().
+     */
+    void onWrite(WriteCallback callback, void* context = nullptr) {
+        writeCallback_ = callback;
+        writeContext_ = context;
+    }
+#endif
     const ServerStats& stats() const { return stats_; }
     const ServerState& state() const { return state_; }
     const PortStats& portStats() const { return port_.stats(); }
@@ -82,6 +98,10 @@ class Server {
     void* authorizePeerContext_ = nullptr;
     AuthorizeRequestCallback authorizeRequestCallback_ = nullptr;
     void* authorizeRequestContext_ = nullptr;
+#if MODBUS_ENABLE_ON_WRITE
+    WriteCallback writeCallback_ = nullptr;
+    void* writeContext_ = nullptr;
+#endif
     ServerStats stats_;
     ServerState state_;
     uint32_t lastRxFrames_ = 0;

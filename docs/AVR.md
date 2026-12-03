@@ -9,8 +9,8 @@ variants in CI and fails above 1600 B static / 400 B worst frame.
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuServer` equivalent) | 660 / 2048 |
-| Free RAM for stack | 1388 |
+| Static RAM (`RtuServer` equivalent) | 664 / 2048 |
+| Free RAM for stack | 1384 |
 | `Pdu::process` frame | 90 |
 | `Server::task` frame | 6 |
 | `RtuPort::parse` frame | 7 |
@@ -20,13 +20,13 @@ The server keeps no request frame of its own: `RtuPort` receives directly into
 its single `Frame` and `Server` processes it in place.  File records are
 compiled out by default on the 328P.  `RegisterBank` stores only user block
 descriptors; this example uses a 32-value holding array.  The `RtuServer`
-example with 2 holding + 1 coil measures 672 B.
+example with 2 holding + 1 coil measures 676 B.
 
 ## ASCII (one UART)
 
 | Variant | Static RAM |
 |---|---:|
-| ASCII server | 672 B |
+| ASCII server | 676 B |
 | ASCII client | 991 B |
 
 ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
@@ -57,3 +57,28 @@ Override in the build or before including the library:
 Raise the limits on Mega 2560 or 32-bit boards.  TCP examples require a network
 stack and are not targeted at the Nano; TLS is physically out of scope for
 8-bit AVR.
+
+## `onWrite` cost and switch
+
+The optional master-write notification is enabled by default everywhere.  On an
+Arduino Uno with `RtuServer`:
+
+| `MODBUS_ENABLE_ON_WRITE` | RAM | Flash |
+|---|---:|---:|
+| `1` (default) | 676 B | 10670 B |
+| `0` | 672 B | 10440 B |
+
+The feature costs **4 B RAM and 230 B flash** when enabled.  With `0` the
+callback typedef, pointer, context and call site are not compiled; sizes return
+to the pre-feature values and `Server::onWrite` does not exist (using it is a
+compile error).
+
+Disable it with PlatformIO:
+
+```ini
+build_flags = -DMODBUS_ENABLE_ON_WRITE=0
+```
+
+In the Arduino IDE, edit `src/modbus/Config.h` and set the default to 0 (or use
+a build property that defines it before the library is included).  The
+`scripts/avr_budget.sh` also builds a server with the switch at 0.

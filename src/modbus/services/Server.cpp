@@ -157,6 +157,12 @@ void Server::task() {
             if (state_.asciiDelimiter != previousDelimiter) port_.setAsciiDelimiter(state_.asciiDelimiter);
             continue;
         }
+#if MODBUS_ENABLE_ON_WRITE
+        // Capture the write range before Pdu::process overwrites the request
+        // with the response.  The callback runs after the response is sent.
+        AuthRequest writeInfo;
+        if (writeCallback_) writeInfo = buildAuthRequest(frame);
+#endif
         RequestInfo info;
         info.unit = frame.unit;
         info.function = function;
@@ -228,6 +234,16 @@ void Server::task() {
             frame.response = true;
             if (port_.send(frame)) ++stats_.responses;
         }
+#if MODBUS_ENABLE_ON_WRITE
+        if (result == Result::Ok && writeCallback_ && writeInfo.isWrite &&
+            (function == 0x05 || function == 0x06 || function == 0x0F ||
+             function == 0x10 || function == 0x16 || function == 0x17)) {
+            const Area area = (function == 0x05 || function == 0x0F)
+                ? Area::Coil : Area::Holding;
+            writeCallback_(writeContext_, area, writeInfo.writeAddress,
+                           writeInfo.writeCount);
+        }
+#endif
         if (state_.asciiDelimiter != previousDelimiter) {
             port_.setAsciiDelimiter(state_.asciiDelimiter);
         }

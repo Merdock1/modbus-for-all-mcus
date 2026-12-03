@@ -83,6 +83,9 @@ llamador; `readDeviceId` devuelve una sola página.
 - ASCII empieza por `:` y termina con CR + delimitador final (LF por defecto);
   máximo 513 caracteres, sin transaction ids. FC08/03 cambia el delimitador
   final y se rechaza con 01 fuera de ASCII.
+- ASCII exige CR antes del delimitador final; una trama terminada sólo con LF
+  se rechaza. Los bytes posteriores a una trama completa se conservan para el
+  siguiente `task()`, así no se pierde una segunda trama completa.
 - TCP usa MBAP; el unit id se conserva para las pasarelas.
 - TLS es la misma capa de PDU sobre un `Port` TLS; es experimental y no debe
   anunciarse como MODBUS/TCP Security.

@@ -123,4 +123,15 @@ build_and_check server 1600 400
 build_and_check client 1600 400
 build_and_check ascii_server 1600 400
 build_and_check ascii_client 1600 400
+
+# The onWrite switch must compile out cleanly on the smallest target.
+check_on_write_off() {
+    local name="onwrite_off"
+    prepare "$name"
+    sed -i 's/build_flags = /build_flags = -DMODBUS_ENABLE_ON_WRITE=0 /' "$TMP/$name/platformio.ini"
+    server_main "$name"
+    (cd "$TMP/$name" && "$PIO" run >/dev/null)
+    echo "AVR onWrite=0 build OK"
+}
+check_on_write_off
 echo "AVR budget OK"

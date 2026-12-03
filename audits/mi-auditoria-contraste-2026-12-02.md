@@ -86,11 +86,11 @@ corregida sin volver al búfer de 256 B.
 
 | Comprobación | Resultado |
 |---|---|
-| `pio test -e native` + `native-transport` | **99/99** con ASan/UBSan |
+| `pio test -e native` + `native-transport` | **107/107** con ASan/UBSan |
 | Compilación estricta `-Werror` | OK |
 | `scripts/avr_budget.sh` | 660 B servidor RTU, 979 B cliente, 672 B ASCII server, 991 B ASCII client; `Pdu::process` 90 B |
 | Sondas 1–27 | MF-31, 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 15, 16, 20, 27 corregidos; MF-14/22/24/28/32 con la lectura indicada |
-| Ejemplos | 19/19 (matriz completa) |
+| Ejemplos | 20/20 (matriz completa) |
 | Interop | `INTEROP OK` |
 
 ## Decisiones que siguen siendo del propietario
@@ -102,3 +102,21 @@ corregida sin volver al búfer de 256 B.
 4. **MF-27:** ESP-IDF nativo vs Arduino como componente; hooks RTOS.
 5. **TLS:** rol X.509 automático, servidor ESP32 y handshake OpenSSL.
 6. **Hardware:** placas disponibles para cerrar MF-14 y las pruebas reales.
+
+## Addendum 2026-12-03 — instrucción `onWrite`
+
+Se implementó la instrucción aprobada `Server::onWrite`:
+
+- aviso una vez por escritura aceptada de FC05/06/0F/10/16/17, después de la
+  respuesta y con `(Area, primera dirección, cantidad)`;
+- no avisa en rechazos, listen-only, FC15, `bank.write/update` ni Aggregator;
+- interruptor `MODBUS_ENABLE_ON_WRITE` (por defecto 1; 0 elimina API, puntero,
+  contexto y llamada);
+- coste medido en Uno: **676 B RAM / 10670 B flash** con 1 y **672 B / 10440 B**
+  con 0 (+4 B RAM, +230 B flash);
+- 8 tests nuevos y ejemplo `RtuServerOnWrite`.
+- V-1 (evento 00 de restart en FC08/01), V-2 (documentación de ruta/cola del
+  broadcast) y V-3 (ASCII conserva la segunda trama) también cerrados; las
+  sondas 6-5 y 6-6 lo confirman.
+
+Con esto la suite queda en **107/107** y la matriz en **20/20**.
