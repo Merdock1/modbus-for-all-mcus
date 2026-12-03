@@ -4,9 +4,7 @@
   "description": "Composition-based Modbus RTU/TCP library: server, client, gateway and aggregator for Arduino-class MCUs (TLS in development).",
   "keywords": ["modbus", "rtu", "tcp", "gateway", "aggregator", "arduino", "esp8266", "esp32", "stm32", "rp2040"],
   "authors": [
-    { "name": "Andre Sarmento Barbosa" },
-    { "name": "Alexander Emelianov" },
-    { "name": "Merdock1", "maintainer": true }
+    { "name": "Fernando Montes de Oca", "url": "https://github.com/Merdock1", "maintainer": true }
   ],
   "license": "BSD-3-Clause",
   "frameworks": "arduino",
