@@ -44,11 +44,12 @@ application configures the server certificate, private key and client CA
 through `server()`.  ESP32 has no secure server in its Arduino core, so it is
 not exposed there.
 
-`Server` has two authorization hooks:
+`Server` has three authorization hooks (the full-range one takes precedence):
 
 ```cpp
 bool onAuthorize(void* ctx, uint32_t peer, uint8_t function, uint16_t address);
 bool onAuthorizePeer(void* ctx, const PeerInfo& peer, uint8_t function, uint16_t address);
+bool onAuthorizeRequest(void* ctx, const PeerInfo& peer, const AuthRequest& request);
 ```
 
 If either hook returns false, `Server` answers exception 01 before

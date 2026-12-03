@@ -48,7 +48,7 @@ static void test_ascii_to_ascii_read_holding() {
     Server server(slavePort, bank, 1);
     Client client(masterPort, &clockNow, 1000);
     masterPort.begin();
-    slavePort.begin();
+    TEST_ASSERT_TRUE(server.begin());
 
     uint16_t value = 0;
     TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
@@ -124,7 +124,7 @@ static void test_ascii_delimiter_change() {
     Server server(slavePort, bank, 1);
     Client client(masterPort, &clockNow, 1000);
     masterPort.begin();
-    slavePort.begin();
+    TEST_ASSERT_TRUE(server.begin());
 
     uint16_t result = 0;
     g_called = false;
@@ -156,6 +156,26 @@ static void test_ascii_bad_lrc_is_ignored() {
     TEST_ASSERT_TRUE(port.stats().crcErrors > 0);
 }
 
+static void test_ascii_cr_only_before_delimiter() {
+    FakeStream stream;
+    AsciiPort port(stream);
+    port.begin();
+    feedAsciiPdu(stream, 5);
+    stream.rx.insert(stream.rx.begin() + 3, static_cast<uint8_t>('\r'));
+    port.task();
+    TEST_ASSERT_NULL(port.receive());
+    TEST_ASSERT_TRUE(port.stats().framingErrors > 0);
+
+    FakeStream nibbleStream;
+    AsciiPort nibblePort(nibbleStream);
+    nibblePort.begin();
+    feedAsciiPdu(nibbleStream, 5);
+    nibbleStream.rx.insert(nibbleStream.rx.begin() + 2,
+                           static_cast<uint8_t>('\r'));
+    nibblePort.task();
+    TEST_ASSERT_NULL(nibblePort.receive());
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -167,6 +187,7 @@ int main(int, char**) {
     RUN_TEST(test_ascii_two_frames_one_task_keeps_first);
     RUN_TEST(test_ascii_delimiter_change);
     RUN_TEST(test_ascii_bad_lrc_is_ignored);
+    RUN_TEST(test_ascii_cr_only_before_delimiter);
     return UNITY_END();
 }
 #endif

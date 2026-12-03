@@ -7,7 +7,7 @@ espacio para la aplicación, sobre todo en AVR de 2 KB.
 | Función | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | Servidor/cliente RTU | sí | sí | sí | sí |
-| Servidor/cliente ASCII | sí (663/990 B) | sí | sí | sí |
+| Servidor/cliente ASCII | sí (672/991 B) | sí | sí | sí |
 | TCP | no (sin pila integrada) | con Ethernet | con pila Ethernet | sí |
 | TLS | **no** (límite físico) | no práctico | según pila | cliente; servidor ESP8266 |
 | Holding registers | bloque del usuario (32) | bloque | bloque | bloque |
@@ -20,8 +20,8 @@ espacio para la aplicación, sobre todo en AVR de 2 KB.
 ## Por qué estos valores
 
 El ATmega328P tiene 2048 B de RAM. `Server` + `RtuPort` + banco de 32 valores
-miden **664 B** estáticos; el cliente RTU mide **979 B** y ASCII **663 B
-servidor / 990 B cliente**. Un banco de 128 valores consumiría 768 B y no dejaría
+miden **672 B** estáticos; el cliente RTU mide **979 B** y ASCII **672 B
+servidor / 991 B cliente**. Un banco de 128 valores consumiría 768 B y no dejaría
 espacio para el sketch. Por eso:
 
 - los ejemplos usan un bloque de 32 valores y `MODBUS_MAX_PENDING=2`;

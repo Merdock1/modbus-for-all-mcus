@@ -27,6 +27,7 @@ class Client {
     bool begin(uint32_t baud, uint8_t config) {
         return port_.configureSerial(baud, config) && port_.begin();
     }
+    bool isSerialLine() const { return port_.isSerialLine(); }
     /** Default timeout for subsequent requests. */
     void setTimeout(uint32_t timeoutMs) { timeoutMs_ = timeoutMs; }
     /**
@@ -93,6 +94,8 @@ class Client {
   private:
     enum class Op : uint8_t { Raw, ReadHolding, ReadInputRegs, ReadCoils, ReadDiscrete, WriteSingle, WriteCoil, WriteCoils, WriteRegs, MaskWrite, ReadWrite, ReadFile, WriteFile, ReadFileMulti, WriteFileMulti, ReadExceptionStatus, Diagnostics, CommEventCounter, CommEventLog, ReportServerId, ReadFifo, ReadDeviceId, ReadDeviceIdAll };
     struct Pending {
+        // These are borrowed pointers owned by the application.  They must
+        // remain valid until the callback runs or the request times out.
         bool used = false;
         bool transactional = false;
         uint16_t transactionId = 0;
@@ -124,6 +127,10 @@ class Client {
                     uint8_t* bytes = nullptr, uint16_t bytesCapacity = 0,
                     uint16_t* aux = nullptr, uint16_t* countOut = nullptr,
                     const FileRecord* records = nullptr, uint8_t recordCount = 0);
+    bool invalidArgument() {
+        lastError_ = Result::InvalidArgument;
+        return false;
+    }
     Pending* match(const Frame& response);
     void complete(Pending& pending, Result result, const Frame& response);
     bool restartDevicePage(Pending& pending);

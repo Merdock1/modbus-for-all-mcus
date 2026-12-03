@@ -10,11 +10,13 @@
 #include "Port.h"
 namespace modbus {
 inline void formatPeerAddress(IPAddress ip, char* out) {
-    const uint32_t raw = static_cast<uint32_t>(ip);
     uint8_t pos = 0;
     for (uint8_t i = 0; i < 4; ++i) {
         if (i) out[pos++] = '.';
-        const uint8_t value = static_cast<uint8_t>((raw >> (24 - 8 * i)) & 0xFFU);
+        // IPAddress stores octets in network order; operator[] is portable
+        // across AVR/ESP32/ESP8266/STM32 (operator uint32_t() is little-endian
+        // on the AVR union and would reverse the address).
+        const uint8_t value = ip[i];
         if (value >= 100) out[pos++] = static_cast<char>('0' + value / 100);
         if (value >= 10) out[pos++] = static_cast<char>('0' + (value / 10) % 10);
         out[pos++] = static_cast<char>('0' + value % 10);
@@ -73,6 +75,7 @@ class TcpServerPort : public Port {
             roles_[i] = 0;
         }
         hasPending_ = false;
+        nextSlot_ = 0;
         stats_ = PortStats();
         for (uint8_t i = 0; i < kMaxTcpClients; ++i) lastActivity_[i] = millis();
         return true;
@@ -80,7 +83,8 @@ class TcpServerPort : public Port {
     void task() override {
         if (hasPending_) return;
         accept();
-        for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+        for (uint8_t n = 0; n < kMaxTcpClients; ++n) {
+            const uint8_t i = static_cast<uint8_t>((nextSlot_ + n) % kMaxTcpClients);
             if (!used_[i]) continue;
             if (!clients_[i].connected()) {
                 drop(i, false);
@@ -127,6 +131,7 @@ class TcpServerPort : public Port {
                 pending_.response = false;
                 state_[i] = 0;
                 hasPending_ = true;
+                nextSlot_ = static_cast<uint8_t>((i + 1U) % kMaxTcpClients);
                 return;
             }
         }
@@ -140,6 +145,7 @@ class TcpServerPort : public Port {
         if (frame.size < 1 || frame.size > kMaxPdu) return false;
         CLIENT* client = find(frame.peer);
         if (!client) return false;
+        const uint8_t slot = static_cast<uint8_t>(frame.peer & 0xFFU);
         uint8_t header[7];
         writeU16(header, frame.transactionId);
         writeU16(header + 2, 0);
@@ -150,6 +156,10 @@ class TcpServerPort : public Port {
         if (ok) {
             ++stats_.txFrames;
             stats_.txBytes += static_cast<uint32_t>(frame.size) + 7U;
+        } else {
+            // A partial MBAP/PDU cannot be resumed: the stream is desynced.
+            ++stats_.protocolErrors;
+            drop(slot, false);
         }
         return ok;
     }
@@ -204,17 +214,12 @@ class TcpServerPort : public Port {
         }
     }
     CLIENT* find(uint32_t peer) {
-        if (peer != 0) {
-            const uint8_t slot = static_cast<uint8_t>(peer & 0xFFU);
-            const uint16_t generation = static_cast<uint16_t>(peer >> 8);
-            if (slot < kMaxTcpClients && used_[slot] && clients_[slot].connected() &&
-                generation_[slot] == generation) {
-                return &clients_[slot];
-            }
-            return nullptr;
-        }
-        for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-            if (used_[i] && clients_[i].connected()) return &clients_[i];
+        if (peer == 0) return nullptr;  // no implicit "first connected client"
+        const uint8_t slot = static_cast<uint8_t>(peer & 0xFFU);
+        const uint16_t generation = static_cast<uint16_t>(peer >> 8);
+        if (slot < kMaxTcpClients && used_[slot] && clients_[slot].connected() &&
+            generation_[slot] == generation) {
+            return &clients_[slot];
         }
         return nullptr;
     }
@@ -231,6 +236,7 @@ class TcpServerPort : public Port {
     bool used_[kMaxTcpClients] = {};
     uint8_t header_[kMaxTcpClients][7] = {};
     uint8_t state_[kMaxTcpClients] = {};
+    uint8_t nextSlot_ = 0;
     uint16_t need_[kMaxTcpClients] = {};
     uint32_t lastActivity_[kMaxTcpClients] = {};
     uint16_t generation_[kMaxTcpClients] = {};
@@ -322,6 +328,9 @@ class TcpClientPort : public Port {
         if (ok) {
             ++stats_.txFrames;
             stats_.txBytes += static_cast<uint32_t>(frame.size) + 7U;
+        } else {
+            ++stats_.protocolErrors;
+            client_.stop();
         }
         return ok;
     }
@@ -347,7 +356,6 @@ class TcpClientPort : public Port {
     uint16_t need_ = 0;
     uint32_t lastActivity_ = 0;
     uint32_t frameTimeoutMs_;
-    uint32_t idleTimeoutMs_;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;

@@ -10,7 +10,7 @@ services/    Server, Client, Gateway, Aggregator
 
 - `core/` has no Arduino/network dependency and is host-testable.
 - `Port` is the only seam: `begin`, `task`, `receive()` (returns a pointer to
-  the port-owned frame), `send`, plus `connected`, `isSerialLine`,
+  the port-owned frame; `task()` must not read over it until delivered), `send`, plus `connected`, `isSerialLine`,
   `isAsciiLine`, `stats`, `setAsciiDelimiter`, `peerInfo` and
   `discardInput`.
 - A `Port` moves complete frames; it never parses a function code.
@@ -44,6 +44,7 @@ event log, ASCII delimiter) and statistics. Optional policy:
 ```cpp
 server.onAuthorize(policy, ctx);   // deny -> exception 01
 server.onAuthorizePeer(policyPeer, ctx); // IP, port, slot, TLS flag, role
+server.onAuthorizeRequest(policyRange, ctx); // full read/write range
 server.onError(errorCallback, ctx); // RequestInfo (unit, FC, address)
 ```
 
@@ -65,6 +66,7 @@ bank.addBlock(modbus::Area::Holding, 100, constants, 4,
               modbus::BlockAccess::ReadOnly);
 bank.setWriteValidator(validate, &app); // Ok / IllegalValue / ServerBusy
 bank.setReadOnly(true);                 // service mode
+bank.update(holding(100), value);       // owner-side refresh of a read-only map
 ```
 
 ## Client

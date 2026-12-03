@@ -34,6 +34,15 @@ bool recordOk(uint16_t record) {
     return record <= 0x270F;  // APP §6.14: record number 0..9999
 }
 #endif
+#if MODBUS_ENABLE_DIAGNOSTICS
+bool validAsciiDelimiter(uint8_t value) {
+    if (value == ':' || value == '\r' || value >= 0x80) return false;
+    if (value >= '0' && value <= '9') return false;
+    if (value >= 'A' && value <= 'F') return false;
+    if (value >= 'a' && value <= 'f') return false;
+    return true;
+}
+#endif
 bool allPresent(const RegisterBank& bank, Area area, uint16_t start, uint16_t count) {
     for (uint16_t i = 0; i < count; ++i) {
         if (!bank.contains(Address{area, static_cast<uint16_t>(start + i)})) return false;
@@ -127,18 +136,26 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                 frame.pdu[0] = 0x08;
                 return Result::Ok;
             }
+            if (frame.size != 5) return exception(frame, fc, Result::IllegalValue);
+            const uint16_t data = readU16(frame.pdu + 3);
             if (sub == 0x0001) {              // restart communications
+                if (data != 0x0000 && data != 0xFF00) {
+                    return exception(frame, fc, Result::IllegalValue);
+                }
                 if (state) {
                     state->listenOnly = false;
                     for (uint8_t i = 0; i < 8; ++i) state->counters[i] = 0;
                     state->diagnosticRegister = 0;
                     state->eventCount = 0;
-                    state->eventLogLength = 0;
-                    state->addEvent(0x00);
+                    if (data == 0xFF00) {
+                        state->eventLogLength = 0;
+                        state->addEvent(0x00);  // restart event
+                    }
                 }
                 return Result::Ok;
             }
             if (sub == 0x0004) {              // force listen only
+                if (data != 0x0000) return exception(frame, fc, Result::IllegalValue);
                 if (state) {
                     state->listenOnly = true;
                     state->addEvent(0x04);
@@ -148,13 +165,16 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             }
             uint16_t out = 0;
             if (sub == 0x0002) {
+                if (data != 0x0000) return exception(frame, fc, Result::IllegalValue);
                 out = state ? state->diagnosticRegister : 0;
             } else if (sub == 0x000A) {
+                if (data != 0x0000) return exception(frame, fc, Result::IllegalValue);
                 if (state) {
                     for (uint8_t i = 0; i < 8; ++i) state->counters[i] = 0;
                     state->diagnosticRegister = 0;
                 }
             } else if (sub >= 0x000B && sub <= 0x0012) {
+                if (data != 0x0000) return exception(frame, fc, Result::IllegalValue);
                 if (state) out = state->counters[static_cast<uint8_t>(sub - 0x000B)];
                 else if (hooks) {
                     Result r = hooks->diagnostics(sub, 0, out);
@@ -164,6 +184,9 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                 if (!state || !state->isAscii || frame.pdu[4] != 0x00) {
                     return exception(frame, fc, Result::IllegalFunction);
                 }
+                if (!validAsciiDelimiter(frame.pdu[3])) {
+                    return exception(frame, fc, Result::IllegalValue);
+                }
                 state->asciiDelimiter = frame.pdu[3];
                 writeU16(frame.pdu + 1, sub);
                 frame.pdu[3] = state->asciiDelimiter;
@@ -171,6 +194,7 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
                 frame.size = 5;
                 return Result::Ok;
             } else if (sub == 0x0014) {
+                if (data != 0x0000) return exception(frame, fc, Result::IllegalValue);
                 if (state) state->counters[7] = 0;
             } else {
                 return exception(frame, fc, Result::IllegalFunction);
@@ -338,20 +362,33 @@ Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, Server
             if (!hooks) return exception(frame, fc, Result::IllegalFunction);
             uint16_t offset = 2;
             const uint16_t end = static_cast<uint16_t>(frame.size);
+            // First pass: validate every sub-request without side effects.
+            // A rejected request must not leave earlier file records written.
             while (offset < end) {
                 if (end - offset < 7) return exception(frame, fc, Result::IllegalValue);
                 const uint8_t* rec = frame.pdu + offset;
                 const uint16_t file = readU16(rec + 1);
                 const uint16_t record = readU16(rec + 3);
                 const uint16_t length = readU16(rec + 5);
-                if (rec[0] != 0x06 || length < 1 || length > kMaxFileRecordReadWords ||
+                if (rec[0] != 0x06 || length < 1 || length > kMaxFileRecordWriteWords ||
                     (end - offset) < static_cast<uint16_t>(7 + 2 * length)) {
                     return exception(frame, fc, Result::IllegalValue);
                 }
                 if (!fileOk(file) || !recordOk(record)) {
                     return exception(frame, fc, Result::IllegalAddress);
                 }
-                uint16_t words[kMaxFileRecordReadWords];
+                offset = static_cast<uint16_t>(offset + 7 + 2 * length);
+            }
+            // Second pass: apply.  The specification does not require a
+            // transaction across sub-requests; a backend failure can leave
+            // earlier sub-requests written.
+            offset = 2;
+            while (offset < end) {
+                const uint8_t* rec = frame.pdu + offset;
+                const uint16_t file = readU16(rec + 1);
+                const uint16_t record = readU16(rec + 3);
+                const uint16_t length = readU16(rec + 5);
+                uint16_t words[kMaxFileRecordWriteWords];
                 for (uint16_t i = 0; i < length; ++i) words[i] = readU16(rec + 7 + i * 2);
                 Result result = hooks->writeFile(file, record, length, words);
                 if (result != Result::Ok) return exception(frame, fc, result);

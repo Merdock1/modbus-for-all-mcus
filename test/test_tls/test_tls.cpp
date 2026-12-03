@@ -32,6 +32,7 @@ class FakeTlsClient {
     }
     void stop() { if (link_) link_->up = false; }
     int connect(IPAddress, uint16_t) { link_ = std::make_shared<Link>(); return 1; }
+    IPAddress remoteIP() const { return IPAddress(10, 0, 0, 7); }
     std::shared_ptr<Link> link_;
 };
 
@@ -66,6 +67,16 @@ static void test_tls_mbap_transaction() {
     TEST_ASSERT_EQUAL_HEX16(0x1234, value);
 }
 
+static void test_tls_peer_info_uses_real_port() {
+    TlsClientPort<FakeTlsClient> tls;
+    TEST_ASSERT_TRUE(tls.connect(IPAddress(10, 0, 0, 7), 1502));
+    PeerInfo info;
+    TEST_ASSERT_TRUE(tls.peerInfo(0, info));
+    TEST_ASSERT_EQUAL_UINT16(1502, info.port);
+    TEST_ASSERT_EQUAL_STRING("10.0.0.7", info.address);
+    TEST_ASSERT_TRUE(info.secure);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -73,6 +84,7 @@ void loop() {}
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_tls_mbap_transaction);
+    RUN_TEST(test_tls_peer_info_uses_real_port);
     return UNITY_END();
 }
 #endif

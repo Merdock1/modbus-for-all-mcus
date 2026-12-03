@@ -64,7 +64,7 @@ static void test_rtu_to_rtu_read_holding() {
     Client client(masterPort, &clockNow, 1000);
 
     masterPort.begin();
-    slavePort.begin();
+    TEST_ASSERT_TRUE(server.begin());
     uint16_t value = 0;
     TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
 
@@ -91,7 +91,7 @@ static void test_rtu_oversize_frame_is_rejected() {
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(slavePort, bank, 1);
-    slavePort.begin();
+    TEST_ASSERT_TRUE(server.begin());
 
     // 257-byte ADU: one address + 254 PDU bytes + two CRC bytes.
     for (uint16_t i = 0; i < 257; ++i) slaveStream.rx.push_back(0x01);
@@ -135,7 +135,7 @@ static void test_rtu_bad_crc_is_ignored() {
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1234);
     Server server(slavePort, bank, 1);
-    slavePort.begin();
+    TEST_ASSERT_TRUE(server.begin());
 
     const uint8_t bad[] = {0x01, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00};
     for (uint8_t byte : bad) slaveStream.rx.push_back(byte);
@@ -144,6 +144,75 @@ static void test_rtu_bad_crc_is_ignored() {
     server.task();
     TEST_ASSERT_TRUE(masterStream.rx.empty());
     TEST_ASSERT_EQUAL_UINT32(1, slavePort.stats().crcErrors);
+}
+
+static uint16_t modbusCrc(const uint8_t* data, uint16_t length) {
+    uint16_t crc = 0xFFFF;
+    for (uint16_t i = 0; i < length; ++i) {
+        crc ^= data[i];
+        for (uint8_t b = 0; b < 8; ++b) {
+            crc = (crc & 1U) ? static_cast<uint16_t>((crc >> 1) ^ 0xA001U)
+                             : static_cast<uint16_t>(crc >> 1);
+        }
+    }
+    return crc;
+}
+
+static void test_rtu_pending_frame_is_not_overwritten() {
+    FakeStream stream;
+    RtuPort port(stream, -1, true, 9600);
+    StaticBank<16, 2> bank;
+    bank.add(holding(0), 0, 10);
+    Server server(port, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+
+    // A frame for another slave, already complete in the UART buffer.
+    uint8_t foreign[8] = {2, 0x06, 0x00, 0x07, 0x00, 0x63, 0, 0};
+    const uint16_t foreignCrc = modbusCrc(foreign, 6);
+    foreign[6] = static_cast<uint8_t>(foreignCrc & 0xFF);
+    foreign[7] = static_cast<uint8_t>(foreignCrc >> 8);
+    stream.rx.insert(stream.rx.end(), foreign, foreign + sizeof(foreign));
+    server.task();
+
+    // While that frame waits for t3.5, the next request starts arriving.
+    advance(6000);
+    uint8_t request[8] = {1, 0x06, 0x00, 0x01, 0x00, 0x05, 0, 0};
+    const uint16_t requestCrc = modbusCrc(request, 6);
+    request[6] = static_cast<uint8_t>(requestCrc & 0xFF);
+    request[7] = static_cast<uint8_t>(requestCrc >> 8);
+    stream.rx.insert(stream.rx.end(), request, request + 4);
+    server.task();
+
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(7), value));
+    TEST_ASSERT_EQUAL_HEX16(0, value);  // foreign write must never be applied
+    TEST_ASSERT_EQUAL_UINT32(0, server.stats().requests);
+
+    advance(6000);
+    stream.rx.insert(stream.rx.end(), request + 4, request + 8);
+    server.task();
+    advance(6000);
+    server.task();
+    TEST_ASSERT_TRUE(bank.read(holding(1), value));
+    TEST_ASSERT_EQUAL_HEX16(5, value);
+    TEST_ASSERT_EQUAL_UINT32(1, server.stats().requests);
+}
+
+static void test_rtu_send_waits_t3_5_after_tx() {
+    FakeStream master;
+    FakeStream slave;
+    master.peer = &slave;
+    RtuPort port(master, -1, true, 9600);
+    TEST_ASSERT_TRUE(port.begin());
+    Frame frame;
+    frame.unit = 1;
+    frame.size = 1;
+    frame.pdu[0] = 0x03;
+    g_modbusMicros = 1000;
+    TEST_ASSERT_TRUE(port.send(frame));
+    const unsigned long firstEnd = g_modbusMicros;
+    TEST_ASSERT_TRUE(port.send(frame));
+    TEST_ASSERT_TRUE(g_modbusMicros - firstEnd >= 4000);
 }
 
 #if defined(ARDUINO)
@@ -156,6 +225,8 @@ int main(int, char**) {
     RUN_TEST(test_rtu_oversize_frame_is_rejected);
     RUN_TEST(test_rtu_random_bytes_do_not_crash);
     RUN_TEST(test_rtu_bad_crc_is_ignored);
+    RUN_TEST(test_rtu_pending_frame_is_not_overwritten);
+    RUN_TEST(test_rtu_send_waits_t3_5_after_tx);
     return UNITY_END();
 }
 #endif

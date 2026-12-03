@@ -55,6 +55,7 @@ void AsciiPort::resetFrame() {
     nibble_ = 0;
     lrcInTrailing_ = false;
     trailingLrc_ = 0;
+    crPending_ = false;
     frame_.size = 0;
 }
 bool AsciiPort::begin() {
@@ -64,6 +65,7 @@ bool AsciiPort::begin() {
     }
     hasFrame_ = false;
     inFrame_ = false;
+    crPending_ = false;
     resetFrame();
     lastCharMs_ = static_cast<uint32_t>(millis());
     resetStats();
@@ -139,6 +141,8 @@ Frame* AsciiPort::receive() {
     return &frame_;
 }
 void AsciiPort::task() {
+    // Do not decode over a frame that receive() has not delivered yet.
+    if (hasFrame_) return;
     while (stream_.available() > 0) {
         const int raw = stream_.read();
         if (raw < 0) break;
@@ -151,22 +155,42 @@ void AsciiPort::task() {
             continue;
         }
         if (!inFrame_) continue;
-        if (static_cast<uint8_t>(c) == endDelimiter_) {
-            finishFrame();
-            if (hasFrame_) {
-                bool dropped = false;
-                while (stream_.available() > 0) {
-                    const int rest = stream_.read();
-                    if (rest < 0) break;
-                    ++stats_.rxBytes;
-                    if (static_cast<char>(rest) == ':') dropped = true;
+        if (crPending_) {
+            if (static_cast<uint8_t>(c) == endDelimiter_) {
+                crPending_ = false;
+                finishFrame();
+                if (hasFrame_) {
+                    bool dropped = false;
+                    while (stream_.available() > 0) {
+                        const int rest = stream_.read();
+                        if (rest < 0) break;
+                        ++stats_.rxBytes;
+                        if (static_cast<char>(rest) == ':') dropped = true;
+                    }
+                    if (dropped) ++stats_.overrunErrors;
+                    return;
                 }
-                if (dropped) ++stats_.overrunErrors;
-                return;
+                continue;
             }
+            // CR is only legal immediately before the end delimiter.
+            crPending_ = false;
+            inFrame_ = false;
+            resetFrame();
+            ++stats_.framingErrors;
+            if (c == ':') inFrame_ = true;
             continue;
         }
-        if (c == '\r') continue;
+        if (static_cast<uint8_t>(c) == endDelimiter_) {
+            // A frame without the mandatory CR is malformed.
+            inFrame_ = false;
+            resetFrame();
+            ++stats_.framingErrors;
+            continue;
+        }
+        if (c == '\r') {
+            crPending_ = true;
+            continue;
+        }
         const int8_t value = hexValue(c);
         if (value < 0) {
             inFrame_ = false;
