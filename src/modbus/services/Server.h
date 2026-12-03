@@ -40,12 +40,22 @@ class Server {
     typedef void (*WriteCallback)(void* context, Area area, uint16_t address,
                                   uint16_t count);
 #endif
+/**
+     * @param port  transport that delivers requests.
+     * @param bank  register table the server reads and writes.
+     * @param unit  Modbus unit id 1..247 (0 or >247 makes begin() fail).
+     * @param hooks optional device identity and diagnostics callbacks.
+     */
     Server(Port& port, RegisterBank& bank, uint8_t unit = 1, DeviceHooks* hooks = nullptr);
+/** Start the transport.  Until it succeeds the server ignores every request. */
     bool begin();
     /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
     bool begin(uint32_t baud, uint8_t config);
+/** Serve at most one request.  Call it from loop(); it never blocks. */
     void task();
+/** Change the unit id; 1..247 is valid, and begin() must succeed again. */
     void setUnit(uint8_t unit) { unit_ = unit; }
+/** Replace the device-identity/diagnostics callbacks (stored in flash). */
     void setHooks(DeviceHooks* hooks) { hooks_ = hooks; }
     void onError(ErrorCallback callback, void* context = nullptr) {
         errorCallback_ = callback;
