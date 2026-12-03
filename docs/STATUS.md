@@ -86,6 +86,17 @@ event 00 (0000 preserves the old log, FF00 clears it first); V-2 Gateway
 broadcast route/queue requirements documented; V-3 ASCII keeps the next complete
 frame instead of draining it.
 
+## Owner-ratified API changes (2026-12-03)
+
+The owner ratified the four API changes proposed after audit-5:
+
+1. `RegisterBank::update()` for owner-side refresh of a read-only map.
+2. `Server::onAuthorizeRequest()` with the full read/write range (legacy FC17
+   hooks keep the double invocation).
+3. `RegisterBank::count()` returning `uint32_t`.
+4. Immediate broadcast callback documented as the contract (no deferred
+   callback; does not add a response path).
+
 ## Re-audit 2026-12-01
 
 - **R1/R2**: ASCII PDU limit fixed; streaming decoder fits Nano (1053/1230 B).

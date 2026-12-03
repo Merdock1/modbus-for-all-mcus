@@ -45,6 +45,10 @@ The client keeps only a request frame; responses are processed in the port's
 frame.  It fits with more margin than before, but do not add large local
 buffers to the client path.
 
+The educational `RtuClient`/`AsciiClient` examples add a polling timer and an
+LED result indicator: 984 B and 996 B respectively.  The table above is the
+minimal budget harness.
+
 ## Configuration
 
 Override in the build or before including the library:

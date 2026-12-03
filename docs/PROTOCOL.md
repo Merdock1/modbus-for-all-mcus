@@ -93,6 +93,20 @@ buffer; `readDeviceId` returns a single page.
 - A complete RTU frame already buffered while another frame is pending is
   retained for the next `task()`; two complete frames read without a t3.5 gap
   cannot be separated by a polled UART and are dropped by CRC.
+
+### Transmission waits
+
+`task()` can take as long as the response needs to leave the UART.  These waits
+are deliberate and happen inside `send()`:
+
+| Wait | Where | Duration |
+|---|---|---|
+| t3.5 silence before TX | `RtuPort::send` | up to ≈4 ms at 9600; 1.75 ms above 19200 |
+| DE/RE margin | `RtuPort::send`, `AsciiPort::send` | 50 µs before and 50 µs after, only with a DE pin |
+| `flush()` | both serial ports | proportional: 8 bytes ≈9 ms at 9600; 256 bytes ≈293 ms at 9600 and ≈24 ms at 115200 |
+
+Consequence: do not put `delay()` in the sketch's `loop()` and keep the loop
+fast; a blocking user task delays the response and can make the master time out.
 - Client exception responses are reported as `Result::ExceptionReceived`; the
   wire code is available from `Client::lastException()`.
 

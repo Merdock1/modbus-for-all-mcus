@@ -25,14 +25,15 @@ modbus::RegisterBank bank(blocks, 1);
 modbus::Server server(port, bank, 0);
 
 void setup() {
+    // 1) Publish the sketch's register array.
     bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1);
-    
-
+    // 2) Join WiFi, then start listening on port 502.
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     while (WiFi.status() != WL_CONNECTED) delay(200);
     server.begin();
 }
 
 void loop() {
+    // Accept connections and serve requests on every pass.
     server.task();
 }

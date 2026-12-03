@@ -38,16 +38,22 @@ modbus::RegisterBank bank(blocks, 1);
 modbus::Server server(tlsServer, bank, TLS_UNIT);
 
 void setup() {
+    // 1) Join WiFi and sync the clock for certificate validity.
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     while (WiFi.status() != WL_CONNECTED) delay(200);
     // Mutual TLS validates the client certificate dates; sync the clock first.
     configTime(0, 0, "pool.ntp.org");
     for (uint8_t i = 0; i < 20 && time(nullptr) < 1600000000; ++i) delay(500);
+    // 2) Configure the server certificate and require a client certificate.
     tlsServer.server().setRSACert(&serverCert, &serverKey);
     tlsServer.server().setClientTrustAnchor(&clientCA);
     tlsServer.server().setSSLVersion(BR_TLS12, BR_TLS12);
+    // 3) Publish the register and start listening on port 802.
     bank.addBlock(modbus::Area::Holding, 0, holdingValues, 1);
     server.begin();
 }
 
-void loop() { server.task(); }
+void loop() {
+    // Accept TLS sessions and serve requests.
+    server.task();
+}

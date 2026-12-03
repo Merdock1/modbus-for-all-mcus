@@ -17,6 +17,10 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 | Frame copies | server: zero (port frame in place); client: one request | same | same | same |
 | Dynamic allocation in data path | none | none | none | none |
 
+The RS-485 DE/RE pin is optional: `RtuPort(stream, -1, ...)` is for modules with
+automatic direction control; use a GPIO for MAX485-style transceivers.  See
+`examples/README.md`.
+
 ## Why these defaults
 
 ATmega328P has 2048 B RAM.  `Server` + `RtuPort` + a 32-entry bank measured

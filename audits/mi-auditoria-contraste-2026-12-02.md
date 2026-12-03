@@ -120,3 +120,16 @@ Se implementó la instrucción aprobada `Server::onWrite`:
   sondas 6-5 y 6-6 lo confirman.
 
 Con esto la suite queda en **107/107** y la matriz en **20/20**.
+
+## Addendum 2026-12-03 (segundo) — ejemplo y ratificación
+
+- E-1: los ejemplos serie documentan `MB_DE_PIN = -1` (módulo con dirección
+  automática) frente a un GPIO para MAX485; los gateways y el agregador usan
+  defines con nombre.
+- E-3: los cuatro clientes usan `millis()`, callback, comprobación de retorno y
+  LED de resultado; ningún `loop()` contiene `delay()`.
+- E-4: `setup()` y `loop()` de los ejemplos tienen comentarios por paso.
+- E-5: tabla de esperas de transmisión (t3.5, DE/RE y `flush()`) en
+  `docs/PROTOCOL.md` y su traducción.
+- Ratificados por el propietario: `update()`, `onAuthorizeRequest()`, `count()`
+  de 32 bits y callback de broadcast inmediato.

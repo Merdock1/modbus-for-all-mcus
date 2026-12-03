@@ -8,6 +8,9 @@
   de la respuesta, con `Area`, primera dirección y cantidad. Se controla con
   `MODBUS_ENABLE_ON_WRITE` (por defecto 1; 0 = coste cero en RAM/flash). Nuevo
   ejemplo `RtuServerOnWrite`.
+- Ratificación del propietario (2026-12-03) de `RegisterBank::update()`,
+  `Server::onAuthorizeRequest()`, `count()` de 32 bits y el contrato de callback
+  de broadcast inmediato.
 
 ### Corregido
 
