@@ -1,5 +1,20 @@
 #pragma once
 #include <stdint.h>
+#if defined(ARDUINO) && defined(__AVR__)
+  #include <Arduino.h>
+#endif
+/**
+ * Text of a diagnostic.  On AVR the literals live in flash and the type is
+ * the one Serial.print() reads directly; elsewhere it is a plain C string.
+ * Do not wrap it in String: that copies the text to RAM on AVR.
+ */
+#if defined(ARDUINO) && defined(__AVR__)
+  #define MODBUS_TEXT(s) F(s)
+namespace modbus { typedef const __FlashStringHelper* Text; }
+#else
+  #define MODBUS_TEXT(s) (s)
+namespace modbus { typedef const char* Text; }
+#endif
 namespace modbus {
 /**
  * Local status/error space.  It deliberately does not share numeric values
@@ -29,29 +44,29 @@ enum class Result : uint8_t {
     InvalidArgument = 0xEA,
     ExceptionReceived = 0xEB
 };
-inline const char* toString(Result r) {
+inline Text toString(Result r) {
     switch (r) {
-        case Result::Ok: return "ok";
-        case Result::IllegalFunction: return "illegal function";
-        case Result::IllegalAddress: return "illegal data address";
-        case Result::IllegalValue: return "illegal data value";
-        case Result::ServerFailure: return "server device failure";
-        case Result::Acknowledge: return "acknowledge";
-        case Result::ServerBusy: return "server device busy";
-        case Result::MemoryParity: return "memory parity error";
-        case Result::GatewayPathUnavailable: return "gateway path unavailable";
-        case Result::GatewayTargetFailed: return "gateway target failed to respond";
-        case Result::NoResponse: return "no response";
-        case Result::BadFrame: return "bad frame";
-        case Result::Timeout: return "timeout";
-        case Result::Busy: return "transport busy";
-        case Result::CrcError: return "crc error";
-        case Result::FrameError: return "framing error";
-        case Result::ConnectionLost: return "connection lost";
-        case Result::ProtocolError: return "protocol error";
-        case Result::InvalidArgument: return "invalid argument";
-        case Result::ExceptionReceived: return "modbus exception";
-        default: return "unknown";
+        case Result::Ok: return MODBUS_TEXT("ok");
+        case Result::IllegalFunction: return MODBUS_TEXT("illegal function");
+        case Result::IllegalAddress: return MODBUS_TEXT("illegal data address");
+        case Result::IllegalValue: return MODBUS_TEXT("illegal data value");
+        case Result::ServerFailure: return MODBUS_TEXT("server device failure");
+        case Result::Acknowledge: return MODBUS_TEXT("acknowledge");
+        case Result::ServerBusy: return MODBUS_TEXT("server device busy");
+        case Result::MemoryParity: return MODBUS_TEXT("memory parity error");
+        case Result::GatewayPathUnavailable: return MODBUS_TEXT("gateway path unavailable");
+        case Result::GatewayTargetFailed: return MODBUS_TEXT("gateway target failed to respond");
+        case Result::NoResponse: return MODBUS_TEXT("no response");
+        case Result::BadFrame: return MODBUS_TEXT("bad frame");
+        case Result::Timeout: return MODBUS_TEXT("timeout");
+        case Result::Busy: return MODBUS_TEXT("transport busy");
+        case Result::CrcError: return MODBUS_TEXT("crc error");
+        case Result::FrameError: return MODBUS_TEXT("framing error");
+        case Result::ConnectionLost: return MODBUS_TEXT("connection lost");
+        case Result::ProtocolError: return MODBUS_TEXT("protocol error");
+        case Result::InvalidArgument: return MODBUS_TEXT("invalid argument");
+        case Result::ExceptionReceived: return MODBUS_TEXT("modbus exception");
+        default: return MODBUS_TEXT("unknown");
     }
 }
 enum class Exception : uint8_t {
@@ -80,19 +95,19 @@ inline Exception toException(uint8_t code) {
         default: return Exception::None;
     }
 }
-inline const char* toString(Exception e) {
+inline Text toString(Exception e) {
     switch (e) {
-        case Exception::None: return "none";
-        case Exception::IllegalFunction: return "illegal function";
-        case Exception::IllegalAddress: return "illegal data address";
-        case Exception::IllegalValue: return "illegal data value";
-        case Exception::ServerFailure: return "server device failure";
-        case Exception::Acknowledge: return "acknowledge";
-        case Exception::ServerBusy: return "server device busy";
-        case Exception::MemoryParity: return "memory parity error";
-        case Exception::GatewayPathUnavailable: return "gateway path unavailable";
-        case Exception::GatewayTargetFailed: return "gateway target failed to respond";
-        default: return "unknown exception";
+        case Exception::None: return MODBUS_TEXT("none");
+        case Exception::IllegalFunction: return MODBUS_TEXT("illegal function");
+        case Exception::IllegalAddress: return MODBUS_TEXT("illegal data address");
+        case Exception::IllegalValue: return MODBUS_TEXT("illegal data value");
+        case Exception::ServerFailure: return MODBUS_TEXT("server device failure");
+        case Exception::Acknowledge: return MODBUS_TEXT("acknowledge");
+        case Exception::ServerBusy: return MODBUS_TEXT("server device busy");
+        case Exception::MemoryParity: return MODBUS_TEXT("memory parity error");
+        case Exception::GatewayPathUnavailable: return MODBUS_TEXT("gateway path unavailable");
+        case Exception::GatewayTargetFailed: return MODBUS_TEXT("gateway target failed to respond");
+        default: return MODBUS_TEXT("unknown exception");
     }
 }
 inline bool isException(Result r) {
