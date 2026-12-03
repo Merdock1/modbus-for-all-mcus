@@ -76,7 +76,7 @@ void setup() {
     client.begin();
 }
 void loop() {
-    client.task();                      // never blocks
+    client.task();                      // no waiting: sends one frame per call
     static uint32_t lastPoll = 0;
     if (millis() - lastPoll >= 500) {
         lastPoll = millis();

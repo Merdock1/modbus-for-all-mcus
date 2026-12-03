@@ -126,7 +126,11 @@ class ModbusRtuMaster {
     }
     /** Run this line once as soon as the bus is free. */
     bool request(int8_t line) { return table_.request(line); }
-    /** Never blocks: completes the pending exchange and starts the next one. */
+    /**
+     * Completes the pending exchange and starts the next one.  It never waits
+     * for a reply; on a serial line it returns after the frame has been sent
+     * (see the timing note in docs/API.md).
+     */
     void task() { table_.task(); }
     /** Last exchange of this line succeeded. */
     bool ok(int8_t line) const { return table_.ok(line); }

@@ -72,7 +72,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Agrega una línea de sondeo y devuelve su índice o -1 |
 | `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Con unidad 0 es broadcast: se envía una vez y no hay respuesta |
 | `request(line)` | Ejecuta esa línea una vez cuando el bus esté libre |
-| `task()` | Nunca bloquea: completa el intercambio pendiente y arranca el siguiente |
+| `task()` | Completa el intercambio pendiente y arranca el siguiente; no espera respuestas |
 | `ok(line)`, `fails(line)`, `lastResult(line)` | Calidad de dato por línea |
 | `client()` | API completa cuando haga falta |
 
@@ -217,6 +217,13 @@ escritura) y ambos deben autorizar. Las funciones sin dirección de registro
 tienen `hasAddress=false` y reciben 0 en el hook antiguo. `onAuthorizeRequest`
 tiene prioridad si está instalado.
 
+> **Aviso de seguridad.**  `onAuthorize` y `onAuthorizePeer` reciben solo la
+> *primera* dirección de la petición, nunca la cantidad.  Una política escrita
+> con ellos («a partir del registro 100, solo lectura») se puede eludir pidiendo
+> la dirección 99 con una cantidad que llegue hasta 100..108.  Se mantienen por
+> compatibilidad; para control de acceso por rangos usa `onAuthorizeRequest`,
+> que recibe `readAddress/readCount` y `writeAddress/writeCount`.
+
 ```cpp
 struct PeerInfo {
     char address[16];  // IPv4 en texto, vacío si no se conoce
@@ -347,9 +354,11 @@ virtual const char* deviceId(uint8_t objectId);
 virtual uint8_t deviceIdConformity(); // 0x81/0x82/0x83
 ```
 
-La forma heredada `serverId(uint8_t*, uint16_t&)` sigue siendo llamada por la
-sobrecarga con capacidad, así que los hooks existentes compilan. FC11 escribe
-Server ID, run indicator y datos adicionales en el orden de APP. FC14/15 validan
+La forma heredada `serverId(uint8_t*, uint16_t&)` está obsoleta: la sobrecarga
+con capacidad todavía la llama para que los hooks existentes compilen, pero no
+recibe la capacidad y un hook que escriba más de 249 bytes desborda la trama.
+Implementa la sobrecarga de tres argumentos. FC11 escribe Server ID, run
+indicator y datos adicionales en el orden de APP. FC14/15 validan
 archivo 1..0xFFFF y registro 0..0x270F antes de llamar al hook.
 
 ## Puertos
@@ -390,6 +399,13 @@ RTU usa CRC-16, ADU de 4..256 bytes, framing t3.5 y guarda t1.5 intra-trama.
 LRC + CR + delimitador final (LF por defecto), 7 bits de datos y paridad par a
 nivel de sketch. `configureSerial()` sólo funciona si el puerto se construyó con
 un `HardwareSerial`; si no, configura la UART en el sketch.
+
+**Tiempos.**  La escritura de una trama serie es síncrona dentro de `send()` (y
+por tanto de `task()`): los bytes salen a la velocidad configurada y la llamada
+retorna tras el último.  Una ADU máxima de 256 bytes tarda unos 290 ms a
+9600 bps, y una respuesta de 10 bytes unos 9 ms.  Ninguna llamada espera una
+respuesta; el timeout se comprueba después, en las siguientes llamadas a
+`task()`.
 
 ### TcpServerPort / TcpClientPort
 
