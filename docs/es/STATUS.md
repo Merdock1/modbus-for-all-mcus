@@ -1,4 +1,4 @@
-# Estado — 5.0.0-beta.2, candidato del núcleo
+# Estado — 5.0.0-beta.2 + correcciones auditoría 5 (pendiente re-auditoría)
 
 Alcance completado: **RTU, ASCII y TCP** servidor/cliente, gateway y agregador,
 desde ATmega328P (Nano/Uno) hasta ESP32. TLS es experimental y no forma parte
@@ -8,9 +8,9 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **79** (64 core/servicios + 15 transporte), ASan/UBSan |
+| Tests host | **99** (76 core/servicios + 23 transporte), ASan/UBSan |
 | Ejemplos | **19/19** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR | RTU servidor 664 B; cliente 979 B; ASCII servidor 663 B; cliente 990 B |
+| AVR | RTU servidor 672 B; cliente 979 B; ASCII servidor 672 B; cliente 991 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
 | CI | host + presupuesto AVR + transporte + compilación estricta + ejemplos |
 
@@ -33,8 +33,36 @@ del núcleo listo para producción.
   archivo/registro en FC14/15, sin callback en fallo de envío,
   `setNextTimeout()` y `serverId()` con capacidad.
 - **O1/O2/O3**: RTU recibe en la trama, el Server no guarda otra trama y el
-  Client sólo guarda la petición. Medido en Nano: 664 B servidor RTU (antes
+  Client sólo guarda la petición. Medido en Nano: 672 B servidor RTU (antes
   1155), 979 B cliente RTU (antes 1470).
+
+## Contraste de auditorías 2026-12-02 (auditoría 5)
+
+El informe externo reprodujo once defectos sobre `5ad1868`. Todo el bloque A
+está corregido con pruebas de regresión:
+
+- **MF-31**: `RtuPort::task()` ya no lee sobre una trama no entregada;
+  `AsciiPort` tiene la misma guarda. Era una regresión de O1.
+- **MF-01**: la IPv4 se formatea con `IPAddress::operator[]`; el stub del host
+  ahora reproduce la unión little-endian real de los cores Arduino.
+- **MF-02**: una escritura TCP/TLS parcial cierra la conexión y suma
+  `protocolErrors`; no se intenta resincronizar.
+- **MF-03**: el broadcast del Gateway pasa por `Client::requestRaw()`, respeta
+  turnaround/pendiente, rechaza lecturas broadcast y usa la cola FIFO.
+- **MF-09**: `onAuthorizeRequest` ve el rango completo; para FC17 los hooks
+  antiguos se llaman dos veces (lectura y escritura) y ambos deben autorizar.
+
+Bloque B/C: **MF-04** servidor bloqueado hasta `begin()`; **MF-05** contador de
+overrun acumulado por diferencia; **MF-06** `RegisterBank::update()` permite al
+propietario refrescar un mapa de sólo lectura sin abrir la escritura remota;
+**MF-07** FC15 valida todos los subpedidos antes de escribir; **MF-08** FC08
+valida longitud, datos de restart y delimitador ASCII; **MF-10** reparto
+rotatorio de clientes TCP; **MF-11** `peer==0` ya no elige un cliente;
+**MF-12** cruce de 0xFFFF y `count()` de 32 bits; **MF-13** TX actualiza
+`lastByteUs_` y la colisión con una trama pendiente cuenta como overrun;
+**MF-15** CR sólo antes del delimitador ASCII; **MF-16** argumentos inválidos
+fijan `lastError()`; **MF-20** TLS informa el puerto real; **MF-21** campo
+muerto eliminado. MF-17/18/19 quedan como contratos documentados.
 
 ## Límites conocidos / no listo para producción
 
@@ -47,6 +75,10 @@ del núcleo listo para producción.
    `docs/PLATFORMS.md`.
 5. Los ejemplos ASCII configuran 7E1; verificar que el equipo remoto use el mismo
    formato.
+6. Hoja de ruta: frescura/calidad por esclavo del Aggregator (MF-24), filtro de
+   funciones peligrosas en Gateway (MF-25), ejemplo de reconexión TCP (MF-26),
+   ESP-IDF/RTOS nativo (MF-27), rendimiento (MF-29/30) y política de desalojo
+   TCP (MF-32).
 
 No declarar TLS de producción hasta que pase el plan de `docs/TLS.md` en la
 placa objetivo.

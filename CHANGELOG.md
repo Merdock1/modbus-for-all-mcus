@@ -4,6 +4,41 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 `audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
+## [Unreleased] — audit-5 contrast (2026-12-02)
+
+### Fixed
+
+- **MF-31** `RtuPort` no longer overwrites an undelivered frame; `AsciiPort`
+  has the same guard.  Regression of the O1 receive-in-place optimization.
+- **MF-01** IPv4 text uses `IPAddress::operator[]`, fixing the reversed address
+  on AVR/ESP cores; the host stub now has the real byte-union semantics.
+- **MF-02** A partial TCP/TLS write closes the connection and counts a protocol
+  error instead of leaving a desynchronized socket open.
+- **MF-03** Gateway broadcasts go through `Client`, with pending-slot checks,
+  turnaround, read rejection and FIFO retry.
+- **MF-04** `Server` is blocked until a successful `begin()`.
+- **MF-05** FC08 overrun counter is accumulated by delta and survives
+  `0x14`/`0x0A`/`0x01` clears.
+- **MF-06** `RegisterBank::update()` lets the owner refresh a read-only map;
+  remote writes still answer 03.
+- **MF-07** FC15 validates every sub-request before calling `writeFile()`.
+- **MF-08** FC08 validates per-subfunction length/data and ASCII delimiters.
+- **MF-10/MF-11** round-robin TCP slots; `peer==0` is rejected.
+- **MF-12** multiregister wrap rejected; `count()` is 32-bit.
+- **MF-13** RTU TX updates `lastByteUs_`; pending-frame collision counts as an
+  overrun.
+- **MF-15** ASCII CR is only legal immediately before the end delimiter.
+- **MF-16** invalid client arguments set `lastError()`.
+- **MF-20/MF-21** TLS reports the real port; dead client field removed.
+
+### Documented
+
+- MF-17/18/19: broadcast callback immediacy, client buffer lifetime, and
+  logical-vs-frame statistics counters.
+- MF-14, MF-24–MF-27, MF-29, MF-30, MF-32 remain roadmap items (hardware
+  timing, aggregator freshness, gateway function filter, reconnect, ESP-IDF/
+  RTOS, performance, TCP eviction policy).
+
 ## [5.0.0-beta.2] — audit 2026-12-02
 
 ### Added

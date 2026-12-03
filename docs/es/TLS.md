@@ -31,12 +31,14 @@ class TlsClientPort : public Port {
 };
 ```
 
-`Server` tiene dos hooks de autorización:
+`Server` tiene tres hooks de autorización (el de rango completo tiene prioridad):
 
 ```cpp
 bool onAuthorize(void* ctx, uint32_t peer, uint8_t function, uint16_t address);
 bool onAuthorizePeer(void* ctx, const PeerInfo& peer,
                      uint8_t function, uint16_t address);
+bool onAuthorizeRequest(void* ctx, const PeerInfo& peer,
+                        const AuthRequest& request);
 ```
 
 Si cualquiera devuelve `false`, el servidor responde excepción 01 antes de
@@ -53,6 +55,22 @@ tlsServer.onAccept(validateClient, &app);
 
 El analizador de la extensión de rol X.509 sigue pendiente; el hook sólo
 garantiza que la aplicación pueda vincular su decisión a la conexión.
+
+## Requisitos SEC y decisión de diseño
+
+| ID | Requisito | Decisión |
+|---|---|---|
+| R-01/32/34 | TLS ≥1.2, sin SSL/1.0/1.1 | fijar versión mínima |
+| R-02/06/10/41/44 | autenticación mutua X.509v3 | el servidor exige certificado de cliente |
+| R-14/39/61 | ECDHE-RSA/ECDSA-AES128-GCM-SHA256 | lista blanca inicial |
+| R-37/50/54 | sin NULL/MD5/SHA-1 | deshabilitar en la pila |
+| R-57/58/60 | fragmento 512, renegociación | configurar en la pila |
+| R-16…R-31 | rol opcional OID 1.3.6.1.4.1.50316.802.1 | la aplicación valida y llama `setPeerRole` |
+| R-05 | MBAP sin cambios dentro de TLS | `TlsPort` sólo transporta bytes |
+| R-65 | rol no autorizado -> excepción 01 | hooks de `Server` antes de `Pdu::process` |
+
+La pila TLS y el almacenamiento de claves son responsabilidad del sketch; la
+librería no llama `setInsecure()` ni guarda claves en el repositorio.
 
 ## Matriz de plataformas
 

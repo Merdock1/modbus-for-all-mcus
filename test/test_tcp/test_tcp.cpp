@@ -20,6 +20,7 @@ struct Link {
     size_t spos = 0;
     IPAddress ip;
     bool connected = true;
+    long writeBudget = -1;
     std::vector<uint8_t>& in(bool server) { return server ? c2s : s2c; }
     std::vector<uint8_t>& out(bool server) { return server ? s2c : c2s; }
     size_t& pos(bool server) { return server ? cpos : spos; }
@@ -49,13 +50,20 @@ class FakeClient {
     }
     size_t write(uint8_t value) {
         if (!link_) return 0;
+        if (link_->writeBudget == 0) return 0;
+        if (link_->writeBudget > 0) --link_->writeBudget;
         link_->out(server_).push_back(value);
         return 1;
     }
     size_t write(const uint8_t* data, size_t size) {
         if (!link_) return 0;
-        link_->out(server_).insert(link_->out(server_).end(), data, data + size);
-        return size;
+        size_t accepted = size;
+        if (link_->writeBudget >= 0 && static_cast<size_t>(link_->writeBudget) < accepted) {
+            accepted = static_cast<size_t>(link_->writeBudget);
+        }
+        if (link_->writeBudget >= 0) link_->writeBudget -= static_cast<long>(accepted);
+        link_->out(server_).insert(link_->out(server_).end(), data, data + accepted);
+        return accepted;
     }
     void stop() { if (link_) link_->connected = false; }
     void flush() {}
@@ -120,7 +128,7 @@ static void test_tcp_to_tcp_read_holding() {
     Server server(serverPort, bank, 1);
     Client client(clientPort, &clockNow, 1000);
 
-    serverPort.begin();
+    TEST_ASSERT_TRUE(server.begin());
     clientPort.begin();
     TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 1), 502));
 
@@ -139,7 +147,7 @@ static void test_tcp_partial_header_waits() {
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     Server server(serverPort, bank, 1);
-    serverPort.begin();
+    TEST_ASSERT_TRUE(server.begin());
     clientPort.begin();
     TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 2), 502));
 
@@ -164,7 +172,7 @@ static void test_tcp_idle_timeout_closes_connection() {
     TestTcpClient clientPort;
     StaticBank<128, 32> bank;
     Server server(serverPort, bank, 1);
-    serverPort.begin();
+    TEST_ASSERT_TRUE(server.begin());
     clientPort.begin();
     TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 4), 502));
     std::shared_ptr<Link> link = pendingLinks().front();
@@ -177,6 +185,9 @@ static void test_tcp_idle_timeout_closes_connection() {
 }
 
 static void test_tcp_peer_info_and_role() {
+    char address[16];
+    formatPeerAddress(IPAddress(192, 168, 1, 50), address);
+    TEST_ASSERT_EQUAL_STRING("192.168.1.50", address);
     TestTcpServer serverPort(502);
     serverPort.onAccept(&onAccept);
     serverPort.begin();
@@ -196,13 +207,97 @@ static void test_tcp_peer_info_and_role() {
     TEST_ASSERT_NOT_NULL(serverPort.clientAt(0));
 }
 
+static void test_tcp_partial_write_closes_server_connection() {
+    TestTcpServer serverPort(502);
+    serverPort.begin();
+    TestTcpClient clientPort;
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 5), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    serverPort.task();  // accept
+    Frame response;
+    response.peer = 0x100;
+    response.size = 4;
+    response.pdu[0] = 0x03;
+    response.pdu[1] = 0x02;
+    response.pdu[2] = 0x12;
+    response.pdu[3] = 0x34;
+    link->writeBudget = 3;
+    TEST_ASSERT_FALSE(serverPort.send(response));
+    TEST_ASSERT_FALSE(link->connected);
+    TEST_ASSERT_TRUE(serverPort.stats().protocolErrors > 0);
+    TEST_ASSERT_FALSE(serverPort.send(response));  // connection is gone
+}
+
+static void test_tcp_send_with_zero_peer_is_rejected() {
+    TestTcpServer serverPort(502);
+    serverPort.begin();
+    TestTcpClient clientPort;
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 6), 502));
+    serverPort.task();
+    Frame response;
+    response.peer = 0;
+    response.size = 2;
+    response.pdu[0] = 0x03;
+    response.pdu[1] = 0x02;
+    TEST_ASSERT_FALSE(serverPort.send(response));
+}
+
+static void test_tcp_client_partial_write_disconnects() {
+    TestTcpClient clientPort;
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 7), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    Frame request;
+    request.transactionId = 1;
+    request.unit = 1;
+    request.size = 5;
+    request.pdu[0] = 0x03;
+    link->writeBudget = 3;
+    TEST_ASSERT_FALSE(clientPort.send(request));
+    TEST_ASSERT_FALSE(link->connected);
+    TEST_ASSERT_TRUE(clientPort.stats().protocolErrors > 0);
+}
+
+static void feedReadRequest(std::shared_ptr<Link> link, uint16_t tid) {
+    const uint8_t request[] = {
+        static_cast<uint8_t>(tid >> 8), static_cast<uint8_t>(tid),
+        0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01
+    };
+    link->c2s.insert(link->c2s.end(), request, request + sizeof(request));
+}
+
+static void test_tcp_round_robin_does_not_starve_clients() {
+    TestTcpServer serverPort(502);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1234);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    TestTcpClient first;
+    TestTcpClient second;
+    first.begin();
+    second.begin();
+    TEST_ASSERT_TRUE(first.connect(IPAddress(127, 0, 0, 8), 502));
+    TEST_ASSERT_TRUE(second.connect(IPAddress(127, 0, 0, 9), 502));
+    std::shared_ptr<Link> firstLink = pendingLinks().front();
+    std::shared_ptr<Link> secondLink = pendingLinks().back();
+    server.task();  // accept both
+    for (uint16_t i = 0; i < 2; ++i) {
+        feedReadRequest(firstLink, static_cast<uint16_t>(0x100 + i));
+        feedReadRequest(secondLink, static_cast<uint16_t>(0x200 + i));
+        server.task();
+    }
+    TEST_ASSERT_FALSE(secondLink->s2c.empty());
+}
+
 static void test_tcp_partial_pdu_times_out() {
     TestTcpServer serverPort(502, 100);
     TestTcpClient clientPort;
     StaticBank<128, 32> bank;
     bank.add(holding(0), 0x1111);
     Server server(serverPort, bank, 1);
-    serverPort.begin();
+    TEST_ASSERT_TRUE(server.begin());
     clientPort.begin();
     TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 3), 502));
     std::shared_ptr<Link> link = pendingLinks().front();
@@ -229,6 +324,10 @@ int main(int, char**) {
     RUN_TEST(test_tcp_partial_pdu_times_out);
     RUN_TEST(test_tcp_idle_timeout_closes_connection);
     RUN_TEST(test_tcp_peer_info_and_role);
+    RUN_TEST(test_tcp_partial_write_closes_server_connection);
+    RUN_TEST(test_tcp_send_with_zero_peer_is_rejected);
+    RUN_TEST(test_tcp_client_partial_write_disconnects);
+    RUN_TEST(test_tcp_round_robin_does_not_starve_clients);
     return UNITY_END();
 }
 #endif

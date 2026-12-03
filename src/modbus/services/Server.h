@@ -15,12 +15,27 @@ struct RequestInfo {
     uint8_t function = 0;
     uint16_t address = 0;
 };
+/**
+ * Full view of a request for authorization.  FC17 carries both ranges; the
+ * legacy hooks are then called twice (read range, then write range).
+ */
+struct AuthRequest {
+    uint8_t function = 0;
+    bool isWrite = false;
+    bool hasAddress = false;
+    uint16_t readAddress = 0;
+    uint16_t readCount = 0;
+    uint16_t writeAddress = 0;
+    uint16_t writeCount = 0;
+};
 class Server {
   public:
     typedef void (*ErrorCallback)(void* context, Result result, const RequestInfo& request);
     typedef bool (*AuthorizeCallback)(void* context, uint32_t peer, uint8_t function, uint16_t address);
     typedef bool (*AuthorizePeerCallback)(void* context, const PeerInfo& peer,
                                           uint8_t function, uint16_t address);
+    typedef bool (*AuthorizeRequestCallback)(void* context, const PeerInfo& peer,
+                                             const AuthRequest& request);
     Server(Port& port, RegisterBank& bank, uint8_t unit = 1, DeviceHooks* hooks = nullptr);
     bool begin();
     /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
@@ -45,6 +60,11 @@ class Server {
         authorizePeerCallback_ = callback;
         authorizePeerContext_ = context;
     }
+    /** Complete-range policy; takes precedence over the legacy hooks. */
+    void onAuthorizeRequest(AuthorizeRequestCallback callback, void* context = nullptr) {
+        authorizeRequestCallback_ = callback;
+        authorizeRequestContext_ = context;
+    }
     const ServerStats& stats() const { return stats_; }
     const ServerState& state() const { return state_; }
     const PortStats& portStats() const { return port_.stats(); }
@@ -60,10 +80,15 @@ class Server {
     void* authorizeContext_ = nullptr;
     AuthorizePeerCallback authorizePeerCallback_ = nullptr;
     void* authorizePeerContext_ = nullptr;
+    AuthorizeRequestCallback authorizeRequestCallback_ = nullptr;
+    void* authorizeRequestContext_ = nullptr;
     ServerStats stats_;
     ServerState state_;
     uint32_t lastRxFrames_ = 0;
     uint32_t lastPortErrors_ = 0;
-    bool blocked_ = false;
+    uint32_t lastOverrunErrors_ = 0;
+    // A Server must be started explicitly.  Until begin() succeeds, task()
+    // must not answer requests (audit MF-04).
+    bool blocked_ = true;
 };
 }

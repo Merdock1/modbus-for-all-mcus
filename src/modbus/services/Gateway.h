@@ -27,13 +27,14 @@ class Gateway {
     struct QueueItem {
         Frame frame;
         uint8_t upstreamUnit = 0;
+        bool broadcast = false;
         bool used = false;
     };
     static void onUpstream(void* context, Result result, const Frame& response);
     void sendException(const Frame& request, uint8_t code);
     int8_t routeFor(uint8_t unit) const;
     Context* freeContext();
-    bool enqueue(const Frame& request, uint8_t upstreamUnit);
+    bool enqueue(const Frame& request, uint8_t upstreamUnit, bool broadcast = false);
     void pump();
     Port& downstream_;
     Client upstreamClient_;

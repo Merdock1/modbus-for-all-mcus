@@ -70,32 +70,44 @@ void Gateway::onUpstream(void* raw, Result result, const Frame& response) {
     context->used = false;
     self->pump();
 }
-bool Gateway::enqueue(const Frame& request, uint8_t upstreamUnit) {
+bool Gateway::enqueue(const Frame& request, uint8_t upstreamUnit, bool broadcast) {
     if (queueCount_ >= kGatewayQueue) return false;
     QueueItem& item = queue_[(queueHead_ + queueCount_) % kGatewayQueue];
     item.frame = request;
     item.upstreamUnit = upstreamUnit;
+    item.broadcast = broadcast;
     item.used = true;
     ++queueCount_;
     return true;
 }
 void Gateway::pump() {
     while (queueCount_ > 0) {
-        Context* context = freeContext();
-        if (!context) return;
         QueueItem& item = queue_[queueHead_];
         if (!item.used) { queueHead_ = static_cast<uint8_t>((queueHead_ + 1) % kGatewayQueue); --queueCount_; continue; }
+        Frame up = item.frame;
+        up.unit = item.upstreamUnit;
+        up.transactionId = 0;
+        up.peer = 0;
+        up.response = false;
+        if (item.broadcast) {
+            up.unit = 0;  // broadcast address is always 0, independent of route
+            if (!upstreamClient_.requestRaw(up, nullptr, nullptr)) {
+                if (upstreamClient_.lastError() == Result::Busy) return;  // retry later
+                // Invalid broadcast (for example a read): drop it silently.
+            }
+            item.used = false;
+            queueHead_ = static_cast<uint8_t>((queueHead_ + 1) % kGatewayQueue);
+            --queueCount_;
+            continue;
+        }
+        Context* context = freeContext();
+        if (!context) return;
         context->used = true;
         context->owner = this;
         context->unit = item.frame.unit;
         context->function = item.frame.pdu[0];
         context->transactionId = item.frame.transactionId;
         context->peer = item.frame.peer;
-        Frame up = item.frame;
-        up.unit = item.upstreamUnit;
-        up.transactionId = 0;
-        up.peer = 0;
-        up.response = false;
         if (!upstreamClient_.requestRaw(up, &Gateway::onUpstream, context)) {
             context->used = false;
             return;
@@ -120,11 +132,17 @@ void Gateway::task() {
             continue;
         }
         if (request.broadcast) {
+            if (!upstreamClient_.isSerialLine()) continue;  // TCP has no broadcast
             Frame up = request;
-            up.unit = routes_[route].upstream;
+            up.unit = 0;
             up.transactionId = 0;
             up.peer = 0;
-            upstreamClient_.sendOnly(up);
+            if (!upstreamClient_.requestRaw(up, nullptr, nullptr)) {
+                if (upstreamClient_.lastError() == Result::Busy) {
+                    enqueue(request, 0, true);
+                }
+                // A broadcast read is rejected by Client and simply dropped.
+            }
             continue;
         }
         Context* context = freeContext();

@@ -23,12 +23,14 @@ class RegisterBank {
   bool setBlockAccess(Area, uint16_t start, BlockAccess);
 
   Result checkWrite(Address, uint16_t value) const;
+  bool update(Address, uint16_t value);
+  bool update(Address, const uint16_t* values, uint16_t count);
   bool write(Address, uint16_t value);
   bool write(Address, const uint16_t* values, uint16_t count);
   bool read(Address, uint16_t& value) const;
   bool read(Address, uint16_t* values, uint16_t count) const;
   bool contains(Address) const;
-  uint16_t count() const;
+  uint32_t count() const;
   uint8_t blockCount() const;
   void clear();
 
@@ -47,6 +49,13 @@ class RegisterBank {
   resultado del validador.
 - `write` devuelve `false` para direcciones no mapeadas, de sólo lectura o con
   el banco bloqueado; no ejecuta el validador (lo hace la capa PDU).
+- `update` es la vía de actualización del propietario: valida el rango mapeado
+  pero ignora bloques de sólo lectura, el bloqueo global y el validador remoto.
+  Permite que `Aggregator` refresque un mapa publicado de sólo lectura; las
+  escrituras remotas siguen usando `write`/la política PDU.
+- `read`/`write`/`update` multiregistro rechazan rangos que cruzan 0xFFFF;
+  `count()` es `uint32_t`, por lo que bancos de más de 65535 palabras informan
+  el total correcto.
 - `StaticBank<N, B=16>` guarda `N` valores y hasta `B` bloques:
 
 ```cpp
@@ -71,6 +80,7 @@ void setHooks(DeviceHooks*);
 void onError(ErrorCallback, void* context = nullptr);
 void onAuthorize(AuthorizeCallback, void* context = nullptr);
 void onAuthorizePeer(AuthorizePeerCallback, void* context = nullptr);
+void onAuthorizeRequest(AuthorizeRequestCallback, void* context = nullptr);
 
 const ServerStats& stats() const;
 const ServerState& state() const;
@@ -78,14 +88,30 @@ const PortStats& portStats() const;
 RegisterBank& bank();
 ```
 
-`begin()` rechaza la unidad 0 (y >247) en línea serie. Un `begin()` rechazado
-deja el servidor **bloqueado**: los `task()` posteriores no hacen nada hasta un
-`begin()` correcto. `begin(baud, config)` está disponible cuando el puerto posee
+`begin()` rechaza la unidad 0 (y >247) en línea serie. El servidor queda
+**bloqueado hasta un begin correcto**: `task()` antes de `begin()` no hace nada,
+y un begin rechazado lo mantiene bloqueado. `begin(baud, config)` está disponible cuando el puerto posee
 un `HardwareSerial`; en ESP32 pasa los pines a `Serial1.begin()` y llama luego a
 `server.begin()`.
 
 La autorización se ejecuta antes de `Pdu::process`; si deniega, responde
-excepción 01 (y calla en broadcast). `onAuthorizePeer` recibe:
+excepción 01 (y calla en broadcast). `onAuthorizePeer` recibe `PeerInfo`; el
+nuevo `onAuthorizeRequest` recibe el rango completo:
+
+```cpp
+struct AuthRequest {
+    uint8_t function;
+    bool isWrite;
+    bool hasAddress;
+    uint16_t readAddress, readCount;
+    uint16_t writeAddress, writeCount;
+};
+```
+
+Para FC17 los hooks antiguos se llaman dos veces (rango de lectura y de
+escritura) y ambos deben autorizar. Las funciones sin dirección de registro
+tienen `hasAddress=false` y reciben 0 en el hook antiguo. `onAuthorizeRequest`
+tiene prioridad si está instalado.
 
 ```cpp
 struct PeerInfo {
@@ -117,6 +143,7 @@ void task();
 
 void setTimeout(uint32_t);
 void setNextTimeout(uint32_t);  // una petición; 0 restaura el valor por defecto
+bool isSerialLine() const;
 
 uint16_t requestRaw(const Frame&, Callback, void* = nullptr);
 bool readHolding(...); bool readInputRegisters(...);
@@ -142,6 +169,8 @@ void resetStats();
 - Los helpers devuelven `false` por argumentos inválidos, transporte ocupado,
   tabla de pendientes llena o fallo inmediato de envío. Un fallo de envío se
   informa **una vez** por el retorno/`lastError()`; **no** se invoca el callback.
+- Los argumentos inválidos fijan `lastError() = InvalidArgument` aunque no se
+  encole nada.
 - Al completar una transacción el callback recibe `Ok`,
   `ExceptionReceived`, `BadFrame`, `Timeout` o `ConnectionLost`.
 - `Result::ExceptionReceived` significa que el remoto respondió con excepción;
@@ -152,6 +181,19 @@ void resetStats();
   cada envío serie para que una respuesta tardía no satisfaga la siguiente.
 - Las escrituras broadcast (unidad 0, FC05/06/0F/10/16) se envían sin respuesta
   y bloquean 100 ms de turnaround; las lecturas broadcast se rechazan.
+
+### Vida útil de los búferes y contrato del callback
+
+`readHolding()` y los demás helpers asíncronos sólo encolan la petición. Los
+punteros `values`, `bits`, `bytes`, `length`, `count` y `records` deben seguir
+siendo válidos hasta que se ejecute el callback o venza el timeout. Un arreglo
+local de una función que retorna antes de `task()` **no** es válido: usa un
+miembro, un búfer estático o un ring de la aplicación.
+
+En una escritura broadcast el callback (si se pasa) se ejecuta dentro de la
+llamada, antes de retornar, porque no hay respuesta; es comportamiento
+documentado. `ClientStats::requests/responses` cuentan peticiones lógicas, así
+que la paginación FC2B puede enviar más tramas que `requests`.
 
 ## DeviceHooks
 
@@ -194,6 +236,9 @@ bool configureSerial(uint32_t baud, uint8_t config);
 bool peerInfo(uint32_t peer, PeerInfo&);
 void discardInput();
 ```
+
+Mientras hay una trama pendiente, `task()` no lee sobre ella; el puntero es
+estable hasta que `receive()` la entrega. Es el contrato MF-31 del búfer O1.
 
 ### RtuPort / AsciiPort
 

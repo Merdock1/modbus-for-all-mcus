@@ -23,12 +23,14 @@ class RegisterBank {
   bool setBlockAccess(Area, uint16_t start, BlockAccess);
 
   Result checkWrite(Address, uint16_t value) const;
+  bool update(Address, uint16_t value);
+  bool update(Address, const uint16_t* values, uint16_t count);
   bool write(Address, uint16_t value);
   bool write(Address, const uint16_t* values, uint16_t count);
   bool read(Address, uint16_t& value) const;
   bool read(Address, uint16_t* values, uint16_t count) const;
   bool contains(Address) const;
-  uint16_t count() const;
+  uint32_t count() const;
   uint8_t blockCount() const;
   void clear();
 
@@ -46,6 +48,12 @@ class RegisterBank {
   `IllegalValue` for a read-only/locked block, or the validator's result.
 - `write` returns `false` for unmapped/read-only/locked addresses; it does not
   run the validator (the PDU layer does).
+- `update` is the owner-side update path: it validates the mapped range but
+  ignores read-only blocks, the global lock and the remote validator.  It lets
+  `Aggregator` refresh a published read-only map; remote writes still use
+  `write`/the PDU policy.
+- Multi-register `read`/`write`/`update` reject a range that crosses 0xFFFF;
+  `count()` is `uint32_t` so banks above 65535 words report correctly.
 - `StaticBank<N, B=16>` stores `N` values and up to `B` blocks:
 
 ```cpp
@@ -70,6 +78,7 @@ void setHooks(DeviceHooks*);
 void onError(ErrorCallback, void* context = nullptr);
 void onAuthorize(AuthorizeCallback, void* context = nullptr);
 void onAuthorizePeer(AuthorizePeerCallback, void* context = nullptr);
+void onAuthorizeRequest(AuthorizeRequestCallback, void* context = nullptr);
 
 const ServerStats& stats() const;
 const ServerState& state() const;
@@ -77,14 +86,30 @@ const PortStats& portStats() const;
 RegisterBank& bank();
 ```
 
-`begin()` rejects unit 0 (and units >247) on a serial line.  A rejected begin
-leaves the server **blocked**: later `task()` calls do nothing until a successful
-`begin()`.  `begin(baud, config)` is available when the port owns a
+`begin()` rejects unit 0 (and units >247) on a serial line.  A server is
+**blocked until a begin succeeds**: `task()` before `begin()` does nothing, and
+a rejected begin keeps it blocked.  `begin(baud, config)` is available when the port owns a
 `HardwareSerial`; on ESP32 pass the pins to `Serial1.begin()` yourself and call
 `server.begin()`.
 
 Authorization runs before `Pdu::process`; denial answers exception 01 (and is
-silent for broadcast).  `onAuthorizePeer` receives:
+silent for broadcast).  `onAuthorizePeer` receives `PeerInfo`; the newer
+`onAuthorizeRequest` receives the full range:
+
+```cpp
+struct AuthRequest {
+    uint8_t function;
+    bool isWrite;
+    bool hasAddress;
+    uint16_t readAddress, readCount;
+    uint16_t writeAddress, writeCount;
+};
+```
+
+For FC17 the legacy hooks are called twice (read range and write range) and both
+must authorize.  Functions without a register address have `hasAddress=false`
+and receive address 0 in the legacy hook.  `onAuthorizeRequest` takes
+precedence when installed.
 
 ```cpp
 struct PeerInfo {
@@ -119,6 +144,7 @@ void task();
 
 void setTimeout(uint32_t);
 void setNextTimeout(uint32_t);  // one request; 0 restores the default
+bool isSerialLine() const;
 
 uint16_t requestRaw(const Frame&, Callback, void* = nullptr);
 bool readHolding(uint8_t unit, uint16_t address, uint16_t count,
@@ -156,6 +182,8 @@ void resetStats();
 - The high-level helpers return `false` for invalid arguments, busy transport,
   full pending table or an immediate send failure.  A send failure is reported
   once via the return value/`lastError()`; the callback is **not** invoked.
+- Invalid arguments set `lastError() = InvalidArgument` even though nothing is
+  queued.
 - For a completed transaction the callback receives `Ok`,
   `ExceptionReceived`, `BadFrame`, `Timeout` or `ConnectionLost`.
 - `Result::ExceptionReceived` means the remote answered with an exception;
@@ -166,6 +194,19 @@ void resetStats();
   before a new serial send, so a late answer cannot satisfy the next request.
 - Broadcast writes (unit 0, FC05/06/0F/10/16) are sent without a response and
   impose a 100 ms turnaround; broadcast reads are rejected as invalid.
+
+### Buffer lifetime and callback contract
+
+`readHolding()` and the other asynchronous helpers only queue the request.  The
+`values`, `bits`, `bytes`, `length`, `count` and `records` pointers must stay
+valid until the callback fires or the request times out.  A local array in a
+function that returns before `task()` is **not** valid.  Use a member, a static
+buffer or an application-owned ring.
+
+For a broadcast write the callback (when supplied) runs inside the call, before
+it returns, because there is no response; this is documented behaviour, not an
+error.  `ClientStats::requests/responses` count logical requests, so FC2B
+pagination can send more frames than `requests`.
 
 ## DeviceHooks
 
@@ -208,6 +249,10 @@ bool configureSerial(uint32_t baud, uint8_t config);
 bool peerInfo(uint32_t peer, PeerInfo&);
 void discardInput();
 ```
+
+While a frame is pending, `task()` does not read over it; the pointer is stable
+until `receive()` returns it.  This is the MF-31 contract for the in-place O1
+buffer.
 
 ### RtuPort / AsciiPort
 

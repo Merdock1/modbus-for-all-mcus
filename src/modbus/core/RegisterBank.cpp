@@ -74,6 +74,25 @@ Result RegisterBank::checkWrite(Address address, uint16_t value) const {
     }
     return Result::Ok;
 }
+bool RegisterBank::update(Address address, uint16_t value) {
+    Block* b = findBlock(address);
+    if (!b) return false;
+    b->values[address.offset - b->start] = value;
+    return true;
+}
+bool RegisterBank::update(Address address, const uint16_t* values, uint16_t count) {
+    if (!values || count == 0) return false;
+    if (static_cast<uint32_t>(address.offset) + count > 0x10000UL) return false;
+    for (uint16_t i = 0; i < count; ++i) {
+        if (!contains(Address{address.area, static_cast<uint16_t>(address.offset + i)})) {
+            return false;
+        }
+    }
+    for (uint16_t i = 0; i < count; ++i) {
+        update(Address{address.area, static_cast<uint16_t>(address.offset + i)}, values[i]);
+    }
+    return true;
+}
 bool RegisterBank::write(Address address, uint16_t value) {
     Block* b = findBlock(address);
     if (!b) return false;
@@ -83,6 +102,7 @@ bool RegisterBank::write(Address address, uint16_t value) {
 }
 bool RegisterBank::write(Address address, const uint16_t* values, uint16_t count) {
     if (!values || count == 0) return false;
+    if (static_cast<uint32_t>(address.offset) + count > 0x10000UL) return false;
     for (uint16_t i = 0; i < count; ++i) {
         const Address current{address.area, static_cast<uint16_t>(address.offset + i)};
         const Block* b = findBlock(current);
@@ -101,15 +121,16 @@ bool RegisterBank::read(Address address, uint16_t& value) const {
 }
 bool RegisterBank::read(Address address, uint16_t* values, uint16_t count) const {
     if (!values || count == 0) return false;
+    if (static_cast<uint32_t>(address.offset) + count > 0x10000UL) return false;
     for (uint16_t i = 0; i < count; ++i) {
         if (!read(Address{address.area, static_cast<uint16_t>(address.offset + i)}, values[i])) return false;
     }
     return true;
 }
 bool RegisterBank::contains(Address address) const { return findBlock(address) != nullptr; }
-uint16_t RegisterBank::count() const {
+uint32_t RegisterBank::count() const {
     uint32_t total = 0;
     for (uint8_t i = 0; i < used_; ++i) total += blocks_[i].count;
-    return static_cast<uint16_t>(total);
+    return total;
 }
 }

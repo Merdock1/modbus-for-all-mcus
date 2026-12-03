@@ -49,6 +49,7 @@ class AsciiPort : public Port {
     Frame frame_;
     bool hasFrame_ = false;
     bool inFrame_ = false;
+    bool crPending_ = false;
     bool highNibble_ = false;
     uint8_t nibble_ = 0;
     uint16_t decodedCount_ = 0;

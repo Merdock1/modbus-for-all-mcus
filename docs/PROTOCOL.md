@@ -14,14 +14,14 @@ Serial Line V1.02.
 | 0x05 | Write Single Coil | RegisterBank |
 | 0x06 | Write Single Register | RegisterBank |
 | 0x07 | Read Exception Status | `DeviceHooks::exceptionStatus()`; exception 01 without hooks |
-| 0x08 | Diagnostics | 0x00 echo, 0x01 restart (no response in listen-only), 0x02 register, 0x03 ASCII end delimiter, 0x04 listen-only, 0x0A clear, 0x0B-0x12 counters (NAK/busy/overrun included), 0x14 clear overrun |
+| 0x08 | Diagnostics | 0x00 echo, 0x01 restart (00 00 preserves event log, FF00 clears; no response in listen-only), 0x02 register, 0x03 ASCII end delimiter (validated), 0x04 listen-only, 0x0A clear, 0x0B-0x12 counters, 0x14 clear overrun; non-echo subfunctions require exactly 5 bytes and data 0 (except 0x01) |
 | 0x0B | Get Comm Event Counter | status word + event count from `ServerState` |
 | 0x0C | Get Comm Event Log | status, event count, message count and up to 64 event bytes |
 | 0x0F | Write Multiple Coils | RegisterBank, limit 1968 |
 | 0x10 | Write Multiple Registers | RegisterBank, limit 123 |
 | 0x11 | Report Server ID | `serverId()` (capacity-aware), `runIndicator()` and `additionalData()` in APP field order |
 | 0x14 | Read File Record | `DeviceHooks::readFile()`, file 1..0xFFFF / record 0..0x270F |
-| 0x15 | Write File Record | `DeviceHooks::writeFile()`, same address validation |
+| 0x15 | Write File Record | all sub-requests validated before `writeFile()`; backend failure mid-request is not transactional |
 | 0x16 | Mask Write Register | RegisterBank |
 | 0x17 | Read/Write Multiple Registers | RegisterBank, read <=125 / write <=121 |
 | 0x18 | Read FIFO Queue | `DeviceHooks::readFifo()`, max 31 values; two-byte byte count (APP §6.18) |
@@ -87,6 +87,9 @@ buffer; `readDeviceId` returns a single page.
   MODBUS/TCP Security.
 - On serial lines a broadcast write (unit 0) is sent once, never answered, and
   blocks new requests for 100 ms; broadcast reads are rejected.
+- A complete RTU frame already buffered while another frame is pending is
+  retained for the next `task()`; two complete frames read without a t3.5 gap
+  cannot be separated by a polled UART and are dropped by CRC.
 - Client exception responses are reported as `Result::ExceptionReceived`; the
   wire code is available from `Client::lastException()`.
 

@@ -53,6 +53,11 @@ respeta bloques de sólo lectura y el bloqueo global.
 - `Server::onError` recibe `RequestInfo` (unidad, FC, dirección).
 - `Server::onAuthorize` permite denegar con excepción 01 antes de procesar.
 - `Server::onAuthorizePeer` recibe `PeerInfo` (IPv4, puerto, slot, TLS y rol).
+- TCP/TLS: una escritura corta cierra la conexión y suma `protocolErrors`; el
+  stream no se reutiliza tras un MBAP/PDU parcial.
+- `Server` no responde hasta un `begin()` correcto; un begin rechazado lo deja
+  bloqueado. Los helpers del cliente fijan `lastError()=InvalidArgument` ante
+  argumentos inválidos, incluso si retornan antes de enviar.
 
 ## Qué se verifica en cada transporte
 

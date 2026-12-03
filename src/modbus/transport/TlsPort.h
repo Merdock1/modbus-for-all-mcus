@@ -29,12 +29,14 @@ class TlsClientPort : public Port {
     bool connect(const char* host, uint16_t port = 802) {
         if (!client_.connect(host, port)) return false;
         peer_ = 1;
+        peerPort_ = port;
         resetConnection();
         return true;
     }
     bool connect(IPAddress ip, uint16_t port = 802) {
         if (!client_.connect(ip, port)) return false;
         peer_ = 1;
+        peerPort_ = port;
         resetConnection();
         return true;
     }
@@ -99,6 +101,9 @@ class TlsClientPort : public Port {
         if (ok) {
             ++stats_.txFrames;
             stats_.txBytes += static_cast<uint32_t>(frame.size) + 7U;
+        } else {
+            ++stats_.protocolErrors;
+            client_.stop();
         }
         return ok;
     }
@@ -108,7 +113,7 @@ class TlsClientPort : public Port {
         info.connection = 0;
         info.secure = true;
         info.role = role_;
-        info.port = 802;
+        info.port = peerPort_;
         IPAddress ip;
         if (!peerIpOf(client_, ip, 0)) return false;
         formatPeerAddress(ip, info.address);
@@ -126,6 +131,7 @@ class TlsClientPort : public Port {
     }
     CLIENT client_;
     uint32_t peer_ = 1;
+    uint16_t peerPort_ = 802;
     uint8_t role_ = 0;
     uint8_t header_[7] = {};
     uint8_t state_ = 0;

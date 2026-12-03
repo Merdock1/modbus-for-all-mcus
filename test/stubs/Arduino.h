@@ -13,15 +13,25 @@
 
 class IPAddress {
   public:
-    IPAddress(uint32_t value = 0) : value_(value) {}
-    IPAddress(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
-        : value_((static_cast<uint32_t>(a) << 24) | (static_cast<uint32_t>(b) << 16) |
-                 (static_cast<uint32_t>(c) << 8) | d) {}
-    operator uint32_t() const { return value_; }
-    bool operator==(const IPAddress& other) const { return value_ == other.value_; }
-    explicit operator bool() const { return value_ != 0; }
+    IPAddress() { address_.dword = 0; }
+    IPAddress(uint32_t value) { address_.dword = value; }
+    IPAddress(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
+        address_.bytes[0] = a;
+        address_.bytes[1] = b;
+        address_.bytes[2] = c;
+        address_.bytes[3] = d;
+    }
+    operator uint32_t() const { return address_.dword; }
+    uint8_t operator[](int index) const { return address_.bytes[index]; }
+    bool operator==(const IPAddress& other) const {
+        return address_.dword == other.address_.dword;
+    }
+    explicit operator bool() const { return address_.dword != 0; }
   private:
-    uint32_t value_;
+    union {
+        uint8_t bytes[4];
+        uint32_t dword;
+    } address_;
 };
 
 class Stream {

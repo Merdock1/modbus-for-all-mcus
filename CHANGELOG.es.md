@@ -1,5 +1,38 @@
 # Registro de cambios
 
+## [Sin publicar] — contraste auditoría 5 (2026-12-02)
+
+### Corregido
+
+- **MF-31**: `RtuPort` no sobrescribe una trama no entregada; `AsciiPort` tiene
+  la misma guarda. Regresión de la optimización O1.
+- **MF-01**: IPv4 usa `IPAddress::operator[]`; se corrige la dirección invertida
+  en AVR/ESP y el stub del host usa la unión de bytes real.
+- **MF-02**: una escritura TCP/TLS parcial cierra la conexión y cuenta error de
+  protocolo en vez de dejar un socket desincronizado.
+- **MF-03**: el broadcast del Gateway pasa por `Client`, con pendiente,
+  turnaround, rechazo de lecturas y reintento por FIFO.
+- **MF-04**: `Server` queda bloqueado hasta un `begin()` correcto.
+- **MF-05**: el contador de overrun de FC08 se acumula por diferencia y
+  sobrevive a los clears 0x14/0x0A/0x01.
+- **MF-06**: `RegisterBank::update()` permite al propietario refrescar un mapa
+  de sólo lectura; la escritura remota sigue respondiendo 03.
+- **MF-07**: FC15 valida todos los subpedidos antes de llamar a `writeFile()`.
+- **MF-08**: FC08 valida longitud/datos por subfunción y delimitadores ASCII.
+- **MF-10/MF-11**: slots TCP rotatorios; `peer==0` se rechaza.
+- **MF-12**: se rechaza el cruce multiregistro; `count()` es de 32 bits.
+- **MF-13**: la TX RTU actualiza `lastByteUs_`; la colisión con trama pendiente
+  cuenta como overrun.
+- **MF-15**: el CR ASCII sólo vale antes del delimitador final.
+- **MF-16**: argumentos inválidos del cliente fijan `lastError()`.
+- **MF-20/MF-21**: TLS informa el puerto real; se elimina el campo muerto.
+
+### Documentado
+
+- MF-17/18/19: inmediatez del callback broadcast, vida útil de búferes y
+  contadores lógicos/físicos.
+- MF-14, MF-24–MF-27, MF-29, MF-30 y MF-32 quedan en la hoja de ruta.
+
 ## [5.0.0-beta.2] — auditoría 2026-12-02
 
 ### Añadido
