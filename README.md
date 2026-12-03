@@ -146,4 +146,6 @@ different.
 
 ## License
 
-BSD 3-Clause. Original credits: Andre Sarmento Barbosa and Alexander Emelianov.
+BSD 3-Clause, see [LICENSE.txt](LICENSE.txt).  The 5.0 line is a new code base;
+the projects it grew from and the ideas it borrows are credited in
+[ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
