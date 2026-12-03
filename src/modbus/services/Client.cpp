@@ -452,7 +452,9 @@ bool Client::restartDevicePage(Pending& pending) {
     }
     pending.transactionId = request_.transactionId;
     pending.function = request_.pdu[0];
-    pending.started = clock_ ? static_cast<uint32_t>(clock_()) : 0;
+    // The timeout covers the whole identification, not one page: a server that
+    // answers slowly must not be able to extend the operation indefinitely by
+    // sending one page just before each deadline.
     if (!port_.send(request_)) {
         lastError_ = port_.connected() ? Result::Busy : Result::ConnectionLost;
         return false;
@@ -680,11 +682,22 @@ void Client::task() {
                 if (!valid) {
                     result = Result::BadFrame;
                 } else if (response.pdu[4] == 0xFF && response.pdu[5] != 0xFF) {
-                    pending->deviceNext = response.pdu[5];
-                    if (!restartDevicePage(*pending)) {
-                        result = lastError_;
+                    const uint8_t nextId = response.pdu[5];
+                    // "More follows" must make progress: at least one object,
+                    // and a next object id beyond the one just requested.  A
+                    // faulty or hostile server otherwise keeps the client
+                    // asking for ever.  0xFF in the first request means "all
+                    // objects", so the first answer may point anywhere.
+                    const bool firstPage = (pending->deviceNext == 0xFF);
+                    if (objects == 0 || (!firstPage && nextId <= pending->deviceNext)) {
+                        result = Result::BadFrame;
                     } else {
-                        continue;  // same pending slot, next page
+                        pending->deviceNext = nextId;
+                        if (!restartDevicePage(*pending)) {
+                            result = lastError_;
+                        } else {
+                            continue;  // same pending slot, next page
+                        }
                     }
                 } else {
                     *pending->countOut = pending->deviceLength;
