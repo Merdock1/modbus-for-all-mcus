@@ -45,6 +45,9 @@ class Stream {
 };
 
 extern unsigned long g_modbusMicros;
+extern unsigned long g_rtuPinWrites;
+extern int g_rtuLastPinValue;
+extern int g_rtuLastPinNumber;
 unsigned long micros();
 unsigned long millis();
 void pinMode(uint8_t pin, uint8_t mode);

@@ -4,12 +4,17 @@ AsciiPort::AsciiPort(Stream& stream, int16_t dePin, bool deDirect, uint32_t baud
     : stream_(stream), dePin_(dePin), deDirect_(deDirect), timeoutMs_(1000) {
     (void)baud;
 }
+AsciiPort::AsciiPort(Stream& stream, int16_t dePin, DePolarity polarity, uint32_t baud)
+    : AsciiPort(stream, dePin, polarity == DePolarity::ActiveHigh, baud) {}
 #if defined(ARDUINO)
 AsciiPort::AsciiPort(HardwareSerial& stream, int16_t dePin, bool deDirect, uint32_t baud)
     : stream_(stream), hardware_(&stream), dePin_(dePin), deDirect_(deDirect),
       timeoutMs_(1000) {
     (void)baud;
 }
+AsciiPort::AsciiPort(HardwareSerial& stream, int16_t dePin, DePolarity polarity,
+                     uint32_t baud)
+    : AsciiPort(stream, dePin, polarity == DePolarity::ActiveHigh, baud) {}
 #endif
 bool AsciiPort::configureSerial(uint32_t baud, uint8_t config) {
 #if defined(ARDUINO)

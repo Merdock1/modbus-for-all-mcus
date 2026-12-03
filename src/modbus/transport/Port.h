@@ -3,6 +3,12 @@
 #include "../core/Frame.h"
 namespace modbus {
 /**
+ * Polarity of the RS-485 driver-enable pin.  ActiveHigh is the MAX485 case
+ * (DE driven high while transmitting); ActiveLow inverts both edges.
+ */
+enum class DePolarity : uint8_t { ActiveHigh, ActiveLow };
+
+/**
  * Origin of one request, as much as the transport can prove.  For a TCP/TLS
  * server, address/port/connection identify the socket; for a TLS session the
  * application may set role after validating the peer certificate.  Serial
