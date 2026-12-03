@@ -4,6 +4,14 @@
 // Memory and feature configuration.  Defaults keep an ATmega328P (Nano/Uno,
 // 2 KB RAM) usable for the RTU server/client base; 32-bit targets get the full
 // feature set.  Override any macro from the build or before including Modbus.h.
+//
+// Sizes (no RAM is spent until the object exists):
+//   MODBUS_MAX_PENDING     outstanding client requests; entries are in RAM.
+//   MODBUS_MAX_ROUTES      Gateway routes; each route is 3 bytes.
+//   MODBUS_MAX_SLAVES      Aggregator slaves; each entry is a poll slot.
+//   MODBUS_MAX_TCP_CLIENTS TCP slots of TcpServer; each keeps a socket.
+// Feature switches: a function compiled out answers IllegalFunction, and its
+// code, tables and callbacks cost nothing in RAM or flash.
 
 #ifndef MODBUS_MAX_PENDING
   #if defined(__AVR__)
@@ -49,6 +57,22 @@
   #else
     #define MODBUS_ENABLE_DIAGNOSTICS 1
   #endif
+#endif
+
+// Easy layer sizing.  Only the easy layer (ModbusEasy.h) and PollTable use it.
+#ifndef MODBUS_EASY_POLLS
+  #define MODBUS_EASY_POLLS 4
+#endif
+#ifndef MODBUS_EASY_BLOCKS
+  #define MODBUS_EASY_BLOCKS 4
+#endif
+// A line that fails this many times in a row is polled at most every slow
+// period, until it answers again.  It is never stopped completely.
+#ifndef MODBUS_EASY_SLOW_AFTER
+  #define MODBUS_EASY_SLOW_AFTER 3
+#endif
+#ifndef MODBUS_EASY_SLOW_MS
+  #define MODBUS_EASY_SLOW_MS 5000
 #endif
 
 // Optional notification after a master write.  Default on everywhere; set to 0
