@@ -134,4 +134,47 @@ check_on_write_off() {
     echo "AVR onWrite=0 build OK"
 }
 check_on_write_off
+# F-1 guard: printing a diagnostic must not pull the texts into RAM.
+# On AVR the literals live in flash, so reading a diagnostic may cost only a
+# few bytes of code, never a copy of every string into RAM.
+check_text_budget() {
+    local base="$TMP/text_plain" print="$TMP/text_print"
+    for d in "$base" "$print"; do
+        mkdir -p "$d/lib/Modbus/src" "$d/src"
+        cp -r src/modbus "$d/lib/Modbus/src/"
+        cp src/ModbusForAllMCUs.h "$d/lib/Modbus/src/"
+        cp library.properties "$d/lib/Modbus/"
+        cp -f "$TMP/server/platformio.ini" "$d/platformio.ini"
+    done
+    cat > "$base/src/main.cpp" <<'CPP'
+#include <Arduino.h>
+#include <modbus/Modbus.h>
+volatile int keep;
+void setup() {}
+void loop() { keep = static_cast<int>(modbus::Result::Timeout); }
+CPP
+    cat > "$print/src/main.cpp" <<'CPP'
+#include <Arduino.h>
+#include <modbus/Modbus.h>
+volatile modbus::Text keep;
+void setup() {}
+void loop() { static uint8_t n; ++n; keep = modbus::toString(static_cast<modbus::Result>(n)); }
+CPP
+    local dir
+    for dir in "$base" "$print"; do (cd "$dir" && "$PIO" run >/dev/null); done
+    local size base_ram print_ram
+    size() {
+        local elf="$1/.pio/build/uno/firmware.elf" text data bss
+        read -r text data bss _ _ < <("$SIZE" "$elf" | tail -1)
+        echo $((data + bss))
+    }
+    base_ram=$(size "$base")
+    print_ram=$(size "$print")
+    local delta=$((print_ram - base_ram))
+    echo "== AVR toString text budget =="
+    echo "  RAM without toString: $base_ram B; with toString: $print_ram B; delta $delta B (limit 16)"
+    [ "$delta" -le 16 ] || { echo "ERROR: toString() copied texts to RAM"; exit 1; }
+}
+check_text_budget
+
 echo "AVR budget OK"

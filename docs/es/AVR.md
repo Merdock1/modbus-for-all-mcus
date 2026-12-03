@@ -72,6 +72,40 @@ dejaría espacio útil al sketch. Por eso los ejemplos usan 32 valores,
 reactiva un grupo opcional, el compilador emite `#warning` y la RAM pasa a ser
 responsabilidad del usuario.
 
+## Capa fácil y registros con nombre (2026-12-03, Uno)
+
+| Sketch | RAM | Flash |
+|---|---:|---:|
+| `RtuServer` con registros con nombre | 680 B | 10994 B |
+| `RtuServerOnWrite` | 682 B | — |
+| `EasyRtuSlave` (`ModbusEasy.h`) | 700 B | 11162 B |
+| `EasyRtuMaster` (tabla de 4 líneas) | 1099 B | 13596 B |
+| `EasyRtuSlave` en Blue Pill | 1876 B | 22668 B |
+
+- Una referencia con nombre (`uint16_t& x = arr[N];`) cuesta **0 B**.
+- Un `modbus::Coil` cuesta **2 B** de RAM cada uno.
+- El esclavo fácil cuesta **20 B** más que `RtuServer` (el límite de la
+  instrucción era 24 B). Una línea de sondeo cuesta unos 32 B en este ejemplo
+  (tabla de 4 líneas + estado por línea).
+- `MODBUS_EASY_POLLS` y `MODBUS_EASY_BLOCKS` dimensionan la tabla y los bloques;
+  bajarlos a 2 ahorra RAM en un Nano.
+
+## Textos de diagnóstico (F-1)
+
+`modbus::toString()` devuelve `modbus::Text`: en AVR los literales quedan en
+flash (`F()`), así que leer un diagnóstico no copia nada a RAM.
+
+| Programa en Uno | RAM |
+|---|---:|
+| Sketch mínimo | 11 B |
+| El mismo sketch llamando a `toString()` | 12 B |
+
+Diferencia medida: **1 B**. `scripts/avr_budget.sh` impone un límite de 16 B, así
+que una regresión que copie las cadenas (lo que pasa si el sketch las envuelve
+en `String`) rompe CI. En AVR, `Serial.print(toString(r))` **sí** construye un
+`String` (unos 177 B de RAM en ese mismo sketch): imprime a través de un
+`modbus::Text` o no metas el resultado en `String`.
+
 ## Coste de `onWrite` y su interruptor
 
 El aviso de escritura del maestro está activado por defecto en todas las placas.
