@@ -131,6 +131,35 @@ Un bloque de sólo lectura o `bank.setReadOnly(true)` responde excepción 03; un
 `WriteValidator` puede responder 03/04/06. Las escrituras múltiples se validan
 antes de cambiar cualquier valor.
 
+### Aviso de escritura del maestro (`onWrite`)
+
+```cpp
+#if MODBUS_ENABLE_ON_WRITE  // por defecto 1
+typedef void (*WriteCallback)(void* context, Area area, uint16_t address,
+                              uint16_t count);
+void onWrite(WriteCallback callback, void* context = nullptr);
+#endif
+```
+
+Se ejecuta una vez por escritura aceptada, después de enviar la respuesta:
+
+| FC | área | dirección / cantidad |
+|---|---|---|
+| 05, 0F | `Area::Coil` | primera bobina / 1 o cantidad |
+| 06, 10, 16 | `Area::Holding` | primer registro / 1 o cantidad |
+| 17 | `Area::Holding` | rango de **escritura** (no el de lectura) |
+
+**No** se llama en peticiones rechazadas (excepción/autorización), FC15,
+listen-only, `bank.write()`, `bank.update()` ni actualizaciones del Aggregator.
+Sí se llama en broadcast y aunque el maestro escriba el mismo valor. El
+callback corre dentro de `server.task()` después de la respuesta; debe ser
+breve, no llamar a `server.task()` y puede leer/modificar el banco.
+
+Con `MODBUS_ENABLE_ON_WRITE=0` se compilan fuera callback, puntero, contexto y
+llamada; `Server::onWrite` deja de existir (error de compilación si se usa) y
+RAM/flash vuelven al valor anterior. El coste medido y las macros de build están
+en [`AVR.md`](AVR.md).
+
 ## Client
 
 ```cpp
@@ -295,7 +324,9 @@ void task();
 ```
 
 Unidad desconocida: silencio en serie y 0A en TCP. Broadcast se reenvía pero no
-se responde. Las excepciones del destino se reenvían sin modificar; timeout es
+se responde; requiere un `addRoute(0, unidadDestino)` explícito (la dirección
+broadcast siempre sale como unidad 0) y los broadcasts que no caben en la cola
+de 4 se descartan en silencio. Las excepciones del destino se reenvían sin modificar; timeout es
 0B, fallo de envío 04, cola llena/ocupado 06. Las peticiones TCP→serie usan una
 cola FIFO acotada.
 
@@ -322,10 +353,13 @@ agrega holding registers.
 | `MODBUS_ENABLE_FILE_RECORDS` | 0 | 1 |
 | `MODBUS_ENABLE_DEVICE_ID` | 0 | 1 |
 | `MODBUS_ENABLE_DIAGNOSTICS` | 0 | 1 |
+| `MODBUS_ENABLE_ON_WRITE` | 1 | 1 |
 
 En ATmega328P/168, reactivar un grupo opcional emite `#warning` porque compite
 con el sketch por 2 KB de RAM. Define la macro antes de incluir la librería o en
 `build_flags`.
+`MODBUS_ENABLE_ON_WRITE=0` elimina `Server::onWrite` y cuesta cero RAM/flash; es
+el único interruptor opcional que no emite `#warning` en AVR.
 
 ## Errores
 

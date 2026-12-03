@@ -2,6 +2,13 @@
 
 ## [Sin publicar] — contraste auditoría 5 (2026-12-02)
 
+### Añadido
+
+- `Server::onWrite()` avisa una vez por escritura aceptada del maestro, después
+  de la respuesta, con `Area`, primera dirección y cantidad. Se controla con
+  `MODBUS_ENABLE_ON_WRITE` (por defecto 1; 0 = coste cero en RAM/flash). Nuevo
+  ejemplo `RtuServerOnWrite`.
+
 ### Corregido
 
 - **MF-31**: `RtuPort` no sobrescribe una trama no entregada; `AsciiPort` tiene
@@ -26,6 +33,10 @@
 - **MF-15**: el CR ASCII sólo vale antes del delimitador final.
 - **MF-16**: argumentos inválidos del cliente fijan `lastError()`.
 - **MF-20/MF-21**: TLS informa el puerto real; se elimina el campo muerto.
+- **V-1**: FC08/0x0001 registra siempre el evento de reinicio; `0000` conserva
+  el log anterior y `FF00` lo borra primero.
+- **V-2**: documentado el requisito de ruta/cola del broadcast en Gateway.
+- **V-3**: ASCII conserva la siguiente trama completa en vez de vaciarla.
 
 ### Documentado
 

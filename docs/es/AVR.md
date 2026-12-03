@@ -9,8 +9,8 @@ variantes en CI y falla por encima de 1600 B estáticos o 400 B de peor marco.
 
 | Elemento | Bytes |
 |---|---:|
-| RAM estática (`RtuServer` equivalente) | 660 / 2048 |
-| RAM libre para pila | 1388 |
+| RAM estática (`RtuServer` equivalente) | 664 / 2048 |
+| RAM libre para pila | 1384 |
 | Marco `Pdu::process` | 90 |
 | Marco `Server::task` | 6 |
 | Marco `RtuPort::parse` | 7 |
@@ -21,13 +21,13 @@ directamente en su único `Frame` y `Server` lo procesa **in situ**. Un
 `RtuPort::task()` no vuelve a leer mientras `receive()` no haya entregado la
 trama pendiente. FC14/15 se compilan fuera por defecto. `RegisterBank` sólo
 guarda descriptores de bloque; el ejemplo `RtuServer` con 2 holding + 1 bobina
-mide 672 B.
+mide 676 B.
 
 ## ASCII, una UART
 
 | Variante | RAM estática |
 |---|---:|
-| Servidor ASCII | 672 B |
+| Servidor ASCII | 676 B |
 | Cliente ASCII | 991 B |
 
 ASCII se decodifica en streaming sobre un único `Frame`, sin búferes de 512/256
@@ -67,3 +67,27 @@ dejaría espacio útil al sketch. Por eso los ejemplos usan 32 valores,
 `MODBUS_MAX_PENDING=2` y compilan fuera FC14/15, FC08 y FC2B. Si la aplicación
 reactiva un grupo opcional, el compilador emite `#warning` y la RAM pasa a ser
 responsabilidad del usuario.
+
+## Coste de `onWrite` y su interruptor
+
+El aviso de escritura del maestro está activado por defecto en todas las placas.
+En un Arduino Uno con `RtuServer`:
+
+| `MODBUS_ENABLE_ON_WRITE` | RAM | Flash |
+|---|---:|---:|
+| `1` (por defecto) | 676 B | 10670 B |
+| `0` | 672 B | 10440 B |
+
+El coste es **4 B de RAM y 230 B de flash**. Con `0` no se compilan typedef,
+puntero, contexto ni llamada; los tamaños vuelven a los valores anteriores y
+`Server::onWrite` no existe (usarlo da error de compilación).
+
+Desactivarlo con PlatformIO:
+
+```ini
+build_flags = -DMODBUS_ENABLE_ON_WRITE=0
+```
+
+En Arduino IDE, editar `src/modbus/Config.h` y poner el valor por defecto a 0
+(o usar una propiedad de build que lo defina antes de incluir la librería).
+`scripts/avr_budget.sh` compila además un servidor con el interruptor a 0.

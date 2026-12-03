@@ -31,6 +31,7 @@ compile() {
 }
 echo "Building examples"
 compile RtuServer uno 1600
+compile RtuServerOnWrite uno 1700
 compile RtuClient uno 1600
 compile RtuServer nanoatmega328 1600
 compile RtuClient nanoatmega328 1600

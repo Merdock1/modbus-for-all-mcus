@@ -82,6 +82,9 @@ buffer; `readDeviceId` returns a single page.
 - ASCII starts with `:` and ends with CR + an end delimiter (LF by default);
   max 513 characters, no transaction ids. FC08/03 changes the **end**
   delimiter (`CHAR 00`) and is rejected with exception 01 on non-ASCII.
+- ASCII requires CR before the end delimiter; a frame terminated only by LF is
+  rejected.  Bytes after a completed frame are kept for the next `task()`, so a
+  second complete frame is not lost.
 - TCP uses MBAP; unit id is preserved for gateways.
 - TLS is the same PDU layer over a TLS `Port`; experimental, not certified as
   MODBUS/TCP Security.

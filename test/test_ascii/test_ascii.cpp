@@ -108,7 +108,12 @@ static void test_ascii_two_frames_one_task_keeps_first() {
     Frame* frame = port.receive();
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT16(1, frame->size);
-    TEST_ASSERT_TRUE(port.stats().overrunErrors > 0);
+    TEST_ASSERT_EQUAL_UINT32(0, port.stats().overrunErrors);
+    TEST_ASSERT_NULL(port.receive());
+    port.task();  // the second frame was preserved
+    frame = port.receive();
+    TEST_ASSERT_NOT_NULL(frame);
+    TEST_ASSERT_EQUAL_UINT16(1, frame->size);
     TEST_ASSERT_NULL(port.receive());
 }
 
