@@ -12,7 +12,9 @@ inline unsigned long pollClockMillis() { return millis(); }
  * Periodic request table for a master: describe once what to read or write and
  * how often, then call task() from loop().  One transaction is in flight at a
  * time, lines are served round-robin, and every line keeps its own status, so
- * the sketch knows which data is fresh.  Nothing here blocks.
+ * the sketch knows which data is fresh.  task() never waits for a reply; on
+ * a serial line it returns once the frame has left the wire (see the timing
+ * note in docs/API.md).
  *
  *   uint16_t sensors[9];
  *   table.readHolding(2, 0, 9, sensors, 200);   // every 200 ms
@@ -55,7 +57,10 @@ class PollTable {
                       const bool* values, uint16_t everyMs);
     /** Run this line as soon as the bus is free (on-demand lines). */
     bool request(int8_t entry);
-    /** One non-blocking pass: completes the pending exchange, then starts one. */
+    /**
+     * One pass: completes the pending exchange, then starts at most one new
+     * one.  No waiting for replies; a serial frame is written inside the call.
+     */
     void task();
     /** True when the last exchange of this line succeeded. */
     bool ok(int8_t entry) const;

@@ -71,7 +71,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Add a polling line, returns its index or -1 |
 | `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Writes to unit 0 are broadcast: sent once, no answer |
 | `request(line)` | Run this line once as soon as the bus is free |
-| `task()` | Never blocks: completes the pending exchange and starts the next |
+| `task()` | Completes the pending exchange and starts the next; no waiting for replies |
 | `ok(line)`, `fails(line)`, `lastResult(line)` | Per-line data quality |
 | `client()` | Full API when needed |
 
@@ -219,6 +219,13 @@ For FC17 the legacy hooks are called twice (read range and write range) and both
 must authorize.  Functions without a register address have `hasAddress=false`
 and receive address 0 in the legacy hook.  `onAuthorizeRequest` takes
 precedence when installed.
+
+> **Security warning.**  `onAuthorize` and `onAuthorizePeer` receive only the
+> *first* address of the request, never the count.  A policy written with them
+> ("registers from 100 up are read-only") can be bypassed by asking for address
+> 99 with a count that reaches into 100..108.  They are kept for compatibility;
+> for any access control by range use `onAuthorizeRequest`, which receives
+> `readAddress/readCount` and `writeAddress/writeCount`.
 
 ```cpp
 struct PeerInfo {
@@ -375,9 +382,11 @@ virtual const char* deviceId(uint8_t objectId);
 virtual uint8_t deviceIdConformity(); // 0x81/0x82/0x83
 ```
 
-The legacy `serverId(uint8_t*, uint16_t&)` is still called by the capacity-aware
-overload, so existing hooks compile.  FC11 writes Server ID, run indicator and
-additional data in APP order.  FC14/15 validate file 1..0xFFFF and record
+The legacy `serverId(uint8_t*, uint16_t&)` is obsolete: the capacity-aware
+overload still calls it so existing hooks compile, but it receives no capacity
+and a hook that writes more than 249 bytes overruns the frame.  Implement the
+three-argument overload.  FC11 writes Server ID, run indicator and additional
+data in APP order.  FC14/15 validate file 1..0xFFFF and record
 0..0x270F before calling the hook.
 
 ## Ports
@@ -422,6 +431,12 @@ RTU uses CRC-16, 4..256 byte ADUs, t3.5 framing and a t1.5 intra-frame guard.
 LRC + CR + end delimiter (default LF), 7 data bits/even parity at the sketch
 level.  `configureSerial()` only works when the port was constructed from a
 `HardwareSerial`; otherwise configure the UART in the sketch.
+
+**Timing.**  Writing a serial frame is synchronous inside `send()` (and so
+inside `task()`): the bytes leave at the configured baud rate and the call
+returns after the last one.  A maximum 256-byte ADU takes about 290 ms at
+9600 bps, and a 10-byte response about 9 ms.  No call waits for a reply; the
+timeout is checked later, on the following `task()` calls.
 
 ### TcpServerPort / TcpClientPort
 

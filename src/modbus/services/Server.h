@@ -51,7 +51,12 @@ class Server {
     bool begin();
     /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
     bool begin(uint32_t baud, uint8_t config);
-/** Serve at most one request.  Call it from loop(); it never blocks. */
+/**
+ * Serve at most one request.  Call it from loop().  It never waits for a
+ * request or a reply, and uses no delay(); on a serial line the response is
+ * written out inside the call, so it returns after the frame has left the
+ * wire (see the timing note in docs/API.md).
+ */
     void task();
 /**
      * Change the unit id.  On a serial line only 1..247 is accepted, the same
