@@ -2016,6 +2016,473 @@ static void test_register_bank_rejects_multiregister_wrap() {
     TEST_ASSERT_EQUAL_UINT32(1, bank.count());
 }
 
+// In host builds Text is const char*; on AVR it is a flash pointer that is
+// only readable through Arduino printing, so this test runs on the host.
+static void test_to_string_covers_every_code() {
+    const Result results[] = {
+        Result::Ok, Result::IllegalFunction, Result::IllegalAddress,
+        Result::IllegalValue, Result::ServerFailure, Result::Acknowledge,
+        Result::ServerBusy, Result::MemoryParity, Result::GatewayPathUnavailable,
+        Result::GatewayTargetFailed, Result::NoResponse, Result::BadFrame,
+        Result::Timeout, Result::Busy, Result::CrcError, Result::FrameError,
+        Result::ConnectionLost, Result::ProtocolError, Result::InvalidArgument,
+        Result::ExceptionReceived
+    };
+    for (Result r : results) {
+        const Text text = toString(r);
+        TEST_ASSERT_NOT_NULL(text);
+        TEST_ASSERT_TRUE(strlen(text) > 0);
+        TEST_ASSERT_TRUE(strcmp(text, "unknown") != 0);
+    }
+    const Exception exceptions[] = {
+        Exception::None, Exception::IllegalFunction, Exception::IllegalAddress,
+        Exception::IllegalValue, Exception::ServerFailure, Exception::Acknowledge,
+        Exception::ServerBusy, Exception::MemoryParity,
+        Exception::GatewayPathUnavailable, Exception::GatewayTargetFailed
+    };
+    for (Exception e : exceptions) {
+        const Text text = toString(e);
+        TEST_ASSERT_NOT_NULL(text);
+        TEST_ASSERT_TRUE(strlen(text) > 0);
+        TEST_ASSERT_TRUE(strcmp(text, "unknown exception") != 0);
+    }
+    // An unassigned code reports the unknown text instead of a null pointer.
+    TEST_ASSERT_EQUAL_STRING("unknown", toString(static_cast<Result>(0x7F)));
+    TEST_ASSERT_EQUAL_STRING("unknown exception", toString(static_cast<Exception>(0x7F)));
+}
+
+static void test_register_bank_area_shortcuts() {
+    StaticBank<32, 4> bank;
+    uint16_t holdingValues[2] = {0, 0};
+    uint16_t coilValues[2] = {0, 0};
+    uint16_t inputValues[1] = {7};
+    uint16_t discreteValues[1] = {1};
+    TEST_ASSERT_TRUE(bank.addHolding(5, holdingValues, 2));
+    TEST_ASSERT_TRUE(bank.addCoils(0, coilValues, 2));
+    TEST_ASSERT_TRUE(bank.addInputs(0, inputValues, 1));
+    TEST_ASSERT_TRUE(bank.addDiscretes(0, discreteValues, 1));
+    TEST_ASSERT_TRUE(bank.contains(holding(5)));
+    TEST_ASSERT_TRUE(bank.contains(coil(1)));
+    TEST_ASSERT_TRUE(bank.contains(input(0)));
+    TEST_ASSERT_TRUE(bank.contains(discrete(0)));
+    // Inputs and discrete inputs are never written by the master (FC04/FC02 only).
+    FakePort port;
+    StartedServer server(port, bank, 1);
+    const uint8_t writeInput[] = {0x06, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, writeInput, sizeof(writeInput)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x86, port.tx[0].pdu[0]);
+    const uint8_t readInput[] = {0x04, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, readInput, sizeof(readInput)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x04, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_HEX16(7, readU16(port.tx[1].pdu + 2));
+}
+
+static void test_register_bank_pointer() {
+    StaticBank<16, 4> bank;
+    uint16_t values[4] = {0, 0, 0, 0};
+    TEST_ASSERT_TRUE(bank.addHolding(100, values, 4));
+    uint16_t* first = bank.pointer(holding(100));
+    uint16_t* last = bank.pointer(holding(103));
+    TEST_ASSERT_NOT_NULL(first);
+    TEST_ASSERT_NOT_NULL(last);
+    TEST_ASSERT_EQUAL_PTR(&values[0], first);
+    TEST_ASSERT_EQUAL_PTR(&values[3], last);
+    TEST_ASSERT_NULL(bank.pointer(holding(99)));
+    TEST_ASSERT_NULL(bank.pointer(holding(104)));
+    TEST_ASSERT_NULL(bank.pointer(coil(0)));
+    *first = 0x1234;
+    TEST_ASSERT_EQUAL_HEX16(0x1234, values[0]);
+    // Works on a read-only block too: pointer() is owner-side access.
+    uint16_t constant = 42;
+    TEST_ASSERT_TRUE(bank.addHolding(200, &constant, 1, BlockAccess::ReadOnly));
+    uint16_t* locked = bank.pointer(holding(200));
+    TEST_ASSERT_NOT_NULL(locked);
+    *locked = 43;
+    TEST_ASSERT_EQUAL_HEX16(43, constant);
+}
+
+static void test_coil_bool_semantics() {
+    uint16_t storage[2] = {5, 0};
+    Coil first(storage[0]);
+    Coil second(storage[1]);
+    TEST_ASSERT_TRUE(static_cast<bool>(first));   // any non-zero reads as true
+    TEST_ASSERT_FALSE(static_cast<bool>(second));
+    first = false;
+    TEST_ASSERT_EQUAL_HEX16(0, storage[0]);
+    first = true;
+    TEST_ASSERT_EQUAL_HEX16(1, storage[0]);       // exactly 1, like the server
+    storage[1] = 7;
+    second = first;                               // copies the value, not the binding
+    TEST_ASSERT_EQUAL_HEX16(1, storage[1]);
+    second = false;
+    TEST_ASSERT_EQUAL_HEX16(1, storage[0]);       // still bound to its own element
+    TEST_ASSERT_EQUAL_HEX16(0, storage[1]);
+}
+
+static void test_coil_with_master_writes() {
+    FakePort port;
+    StaticBank<16, 4> bank;
+    uint16_t holdingValues[1] = {0};
+    uint16_t coilValues[1] = {0};
+    TEST_ASSERT_TRUE(bank.addHolding(0, holdingValues, 1));
+    TEST_ASSERT_TRUE(bank.addCoils(0, coilValues, 1));
+    Coil led(coilValues[0]);
+    StartedServer server(port, bank, 1);
+    const uint8_t writeCoil[] = {0x05, 0x00, 0x00, 0xFF, 0x00};
+    port.push(request(1, writeCoil, sizeof(writeCoil)));
+    server.task();
+    TEST_ASSERT_TRUE(static_cast<bool>(led));     // FC05 reaches the Coil
+    led = false;                                  // sketch side
+    const uint8_t readCoil[] = {0x01, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, readCoil, sizeof(readCoil)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x01, port.tx[1].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, port.tx[1].pdu[2] & 0x01);
+}
+
+static void test_named_reference_and_pointer_binding() {
+    StaticBank<8, 2> bank;
+    TEST_ASSERT_TRUE(bank.add(holding(3), 0, 2));
+    uint16_t& setpoint = *bank.pointer(holding(3));
+    uint16_t& measured = *bank.pointer(holding(4));
+    setpoint = 235;
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(3), value));
+    TEST_ASSERT_EQUAL_HEX16(235, value);
+    measured = 220;
+    TEST_ASSERT_TRUE(bank.read(holding(4), value));
+    TEST_ASSERT_EQUAL_HEX16(220, value);
+    uint16_t rawCoil = 0;
+    Coil spare(rawCoil);
+    spare = true;
+    TEST_ASSERT_EQUAL_HEX16(1, rawCoil);
+}
+
+// ---- PollTable (easy layer) ------------------------------------------------
+
+static void pollAnswerHolding(FakePort& port, uint8_t unit, uint16_t first,
+                              std::initializer_list<uint16_t> values) {
+    Frame response = request(unit, nullptr, 0);
+    response.transactionId = 0;
+    response.size = static_cast<uint16_t>(2 + values.size() * 2);
+    response.pdu[0] = 0x03;
+    response.pdu[1] = static_cast<uint8_t>(values.size() * 2);
+    uint16_t index = 0;
+    for (uint16_t value : values) {
+        writeU16(response.pdu + 2 + index * 2, value);
+        ++index;
+    }
+    (void)first;
+    response.response = true;
+    port.push(response);
+}
+
+static void test_poll_schedule_respects_intervals() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t fast[1] = {0};
+    uint16_t slow[1] = {0};
+    TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, fast, 100));
+    TEST_ASSERT_EQUAL_INT8(1, table.readHolding(1, 10, 1, slow, 500));
+    g_now = 1000;
+    table.task();                       // starts line 0
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    pollAnswerHolding(port, 1, 0, {0xAAAA});
+    table.task();                       // completes 0, starts 1
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    pollAnswerHolding(port, 1, 10, {0xBBBB});
+    table.task();                       // completes 1
+    g_now += 100;                       // line 0 due again (line 1 still not)
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(3, port.tx.size());
+    TEST_ASSERT_EQUAL_HEX16(0, readU16(port.tx[2].pdu + 1));  // line 0, address 0
+    g_now += 50;                        // line 1 is not due (500 ms)
+    pollAnswerHolding(port, 1, 0, {0x1111});
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(3, port.tx.size());
+    TEST_ASSERT_EQUAL_HEX16(0x1111, fast[0]);
+    TEST_ASSERT_EQUAL_HEX16(0xBBBB, slow[0]);
+}
+
+static void test_poll_single_transaction_in_flight() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t a[1] = {0};
+    uint16_t b[1] = {0};
+    TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, a, 10));
+    TEST_ASSERT_EQUAL_INT8(1, table.readHolding(1, 1, 1, b, 10));
+    table.task();
+    table.task();
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());  // never two in flight
+}
+
+static void test_poll_fair_rotation_serves_slow_line() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t fast[1] = {0};
+    uint16_t slow[1] = {0};
+    TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, fast, 1));
+    TEST_ASSERT_EQUAL_INT8(1, table.readHolding(2, 0, 1, slow, 100));
+    for (uint8_t i = 0; i < 4; ++i) {
+        table.task();
+        pollAnswerHolding(port, 1, 0, {0x1111});
+        table.task();
+        g_now += 1;
+    }
+    bool sawSlow = false;
+    for (const Frame& frame : port.tx) {
+        if (frame.unit == 2) sawSlow = true;
+    }
+    TEST_ASSERT_TRUE(sawSlow);
+}
+
+static void test_poll_success_updates_values_and_status() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t values[2] = {0, 0};
+    const int8_t line = table.readHolding(3, 0, 2, values, 100);
+    TEST_ASSERT_EQUAL_INT8(0, line);
+    TEST_ASSERT_FALSE(table.ok(line));          // not ok before the first answer
+    table.task();
+    pollAnswerHolding(port, 3, 0, {0x1234, 0x5678});
+    table.task();
+    TEST_ASSERT_TRUE(table.ok(line));
+    TEST_ASSERT_EQUAL_UINT8(0, table.fails(line));
+    TEST_ASSERT_EQUAL_HEX16(0x1234, values[0]);
+    TEST_ASSERT_EQUAL_HEX16(0x5678, values[1]);
+    TEST_ASSERT_TRUE(table.lastResult(line) == Result::Ok);
+}
+
+static void test_poll_timeout_keeps_previous_values() {
+    FakePort port;
+    Client client(port, &now, 100);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t values[1] = {0xBEEF};
+    const int8_t line = table.readHolding(1, 0, 1, values, 50);
+    table.task();
+    g_now += 200;                               // no answer
+    table.task();
+    TEST_ASSERT_FALSE(table.ok(line));
+    TEST_ASSERT_EQUAL_UINT8(1, table.fails(line));
+    TEST_ASSERT_TRUE(table.lastResult(line) == Result::Timeout);
+    TEST_ASSERT_EQUAL_HEX16(0xBEEF, values[0]);
+}
+
+static void test_poll_slave_exception_is_reported() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t values[1] = {0};
+    const int8_t line = table.readHolding(1, 0, 1, values, 100);
+    table.task();
+    const uint8_t exception[] = {0x83, 0x02};
+    port.push(response(1, 0, exception, sizeof(exception)));
+    table.task();
+    TEST_ASSERT_TRUE(table.lastResult(line) == Result::ExceptionReceived);
+    TEST_ASSERT_FALSE(table.ok(line));
+    TEST_ASSERT_EQUAL_UINT8(1, table.fails(line));
+}
+
+static void test_poll_slow_down_and_recover() {
+    FakePort port;
+    Client client(port, &now, 50);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t values[1] = {0};
+    const int8_t line = table.readHolding(1, 0, 1, values, 100);
+    // Three consecutive timeouts push the line to the slow period.
+    for (uint8_t i = 0; i < MODBUS_EASY_SLOW_AFTER; ++i) {
+        table.task();
+        g_now += 200;
+        table.task();
+        g_now += 100;
+    }
+    TEST_ASSERT_EQUAL_UINT8(MODBUS_EASY_SLOW_AFTER, table.fails(line));
+    const uint32_t attempts = static_cast<uint32_t>(port.tx.size());
+    g_now += 200;                                  // normal interval, still slowed
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(attempts, port.tx.size());
+    g_now += MODBUS_EASY_SLOW_MS;                  // slow period reached
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(attempts + 1, port.tx.size());
+    pollAnswerHolding(port, 1, 0, {0x0001});
+    table.task();                                  // recovery
+    TEST_ASSERT_EQUAL_UINT8(0, table.fails(line));
+    TEST_ASSERT_TRUE(table.ok(line));
+    g_now += 100;                                  // normal cadence again
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(attempts + 2, port.tx.size());
+}
+
+static void test_poll_other_line_keeps_cadence_while_one_fails() {
+    FakePort port;
+    Client client(port, &now, 50);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t failing[1] = {0};
+    uint16_t healthy[1] = {0};
+    TEST_ASSERT_EQUAL_INT8(0, table.readHolding(1, 0, 1, failing, 100));
+    TEST_ASSERT_EQUAL_INT8(1, table.readHolding(2, 0, 1, healthy, 100));
+    // Unit 1 never answers; unit 2 always does.  Answer whatever is pending.
+    for (uint8_t i = 0; i < 16; ++i) {
+        table.task();
+        if (!port.tx.empty() && port.tx.back().unit == 2) {
+            pollAnswerHolding(port, 2, 0, {0x0002});
+        }
+        table.task();
+        g_now += 60;   // longer than the 50 ms timeout of the dead line
+    }
+    TEST_ASSERT_TRUE(table.fails(0) >= MODBUS_EASY_SLOW_AFTER);
+    TEST_ASSERT_TRUE(table.ok(1));
+    TEST_ASSERT_EQUAL_UINT8(0, table.fails(1));
+    TEST_ASSERT_EQUAL_HEX16(0x0002, healthy[0]);
+}
+
+static void test_poll_busy_is_not_a_failure() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t first[1] = {0};
+    uint16_t second[1] = {0};
+    // Fill the pending table by hand so Client answers Busy to the table.
+    TEST_ASSERT_TRUE(client.readHolding(9, 0, 1, first, &onResponse, nullptr));
+    const int8_t line = table.readHolding(1, 0, 1, second, 100);
+    table.task();
+    TEST_ASSERT_EQUAL_UINT8(0, table.fails(line));
+    g_called = false;
+    client.task();
+    pollAnswerHolding(port, 9, 0, {0x0009});
+    client.task();
+    table.task();                        // bus free again: line 0 is sent
+    TEST_ASSERT_EQUAL_UINT8(0, table.fails(line));
+    TEST_ASSERT_TRUE(table.lastResult(line) == Result::Ok);
+}
+
+static void test_poll_broadcast_write_once() {
+    FakePort port(false, true);                 // serial line: broadcast applies
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t command[1] = {5};
+    const int8_t line = table.writeHolding(0, 7, 1, command, 0);  // on demand
+    TEST_ASSERT_EQUAL_INT8(0, line);
+    TEST_ASSERT_TRUE(table.request(line));
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0, port.tx[0].unit);
+    TEST_ASSERT_EQUAL_HEX16(7, readU16(port.tx[0].pdu + 1));
+    TEST_ASSERT_TRUE(table.ok(line));    // sent once, no answer expected
+    // Must not block the table: a normal line still runs after the turnaround.
+    uint16_t values[1] = {0};
+    const int8_t normal = table.readHolding(1, 0, 1, values, 100);
+    g_now += 150;                        // past the 100 ms broadcast turnaround
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(1, port.tx[1].unit);
+    TEST_ASSERT_TRUE(table.fails(normal) == 0);
+}
+
+static void test_poll_rejects_bad_lines() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable table(client);
+    uint16_t values[1] = {0};
+    TEST_ASSERT_EQUAL_INT8(-1, table.readHolding(0, 0, 1, values, 100));  // read to unit 0
+    TEST_ASSERT_EQUAL_INT8(-1, table.readCoils(1, 0, 1, nullptr, 100));   // no buffer
+    for (uint8_t i = 0; i < MODBUS_EASY_POLLS; ++i) {
+        TEST_ASSERT_EQUAL_INT8(static_cast<int8_t>(i), table.readHolding(1, i, 1, values, 100));
+    }
+    TEST_ASSERT_EQUAL_INT8(-1, table.readHolding(1, 0, 1, values, 100));  // full
+}
+
+static void test_poll_on_demand_line() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t values[1] = {0};
+    const int8_t line = table.readHolding(1, 0, 1, values, 0);  // on demand
+    for (uint8_t i = 0; i < 5; ++i) {
+        g_now += 1000;
+        table.task();
+    }
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());  // never runs by itself
+    TEST_ASSERT_TRUE(table.request(line));
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    pollAnswerHolding(port, 1, 0, {0x0042});
+    table.task();
+    TEST_ASSERT_EQUAL_HEX16(0x42, values[0]);
+}
+
+static void test_poll_clock_wrap() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    uint16_t values[1] = {0};
+    g_now = 0xFFFFFF00UL;               // 256 ms before millis() wraps
+    const int8_t line = table.readHolding(1, 0, 1, values, 100);
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    pollAnswerHolding(port, 1, 0, {0x0001});
+    table.task();
+    TEST_ASSERT_TRUE(table.ok(line));
+    g_now = 0x00000010UL;               // wrapped past the maximum
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    TEST_ASSERT_TRUE(table.fails(line) == 0);
+}
+
+static void test_poll_coils_and_discretes() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable::setClock(&now);
+    PollTable table(client);
+    bool coils[10] = {false};
+    bool discretes[10] = {false};
+    const int8_t coilLine = table.readCoils(1, 0, 10, coils, 100);
+    TEST_ASSERT_EQUAL_INT8(0, coilLine);
+    table.task();
+    const uint8_t coilAnswer[] = {0x01, 0x02, 0x49, 0x02};
+    port.push(response(1, 0, coilAnswer, sizeof(coilAnswer)));
+    table.task();
+    TEST_ASSERT_TRUE(coils[0]);
+    TEST_ASSERT_TRUE(coils[9]);
+    const int8_t discreteLine = table.readDiscretes(1, 0, 10, discretes, 100);
+    TEST_ASSERT_EQUAL_INT8(1, discreteLine);
+    table.task();
+    const uint8_t discreteAnswer[] = {0x02, 0x02, 0x01, 0x00};
+    port.push(response(1, 0, discreteAnswer, sizeof(discreteAnswer)));
+    table.task();
+    TEST_ASSERT_TRUE(discretes[0]);
+    TEST_ASSERT_FALSE(discretes[1]);
+    // Writing coils from a bool array uses FC0F.
+    bool commands[3] = {true, false, true};
+    const int8_t writeLine = table.writeCoils(1, 0, 3, commands, 0);
+    TEST_ASSERT_TRUE(writeLine >= 0);
+    TEST_ASSERT_TRUE(table.request(writeLine));
+    table.task();
+    const Frame& last = port.tx.back();
+    TEST_ASSERT_EQUAL_UINT8(0x0F, last.pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, last.pdu[5]);   // one data byte
+    TEST_ASSERT_EQUAL_UINT8(0x05, last.pdu[6]);   // coils 0 and 2 on
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -2108,6 +2575,26 @@ int main(int, char**) {
     RUN_TEST(test_client_next_request_timeout);
     RUN_TEST(test_client_invalid_argument_sets_last_error);
     RUN_TEST(test_register_bank_rejects_multiregister_wrap);
+    RUN_TEST(test_to_string_covers_every_code);
+    RUN_TEST(test_register_bank_area_shortcuts);
+    RUN_TEST(test_register_bank_pointer);
+    RUN_TEST(test_coil_bool_semantics);
+    RUN_TEST(test_coil_with_master_writes);
+    RUN_TEST(test_named_reference_and_pointer_binding);
+    RUN_TEST(test_poll_schedule_respects_intervals);
+    RUN_TEST(test_poll_single_transaction_in_flight);
+    RUN_TEST(test_poll_fair_rotation_serves_slow_line);
+    RUN_TEST(test_poll_success_updates_values_and_status);
+    RUN_TEST(test_poll_timeout_keeps_previous_values);
+    RUN_TEST(test_poll_slave_exception_is_reported);
+    RUN_TEST(test_poll_slow_down_and_recover);
+    RUN_TEST(test_poll_other_line_keeps_cadence_while_one_fails);
+    RUN_TEST(test_poll_busy_is_not_a_failure);
+    RUN_TEST(test_poll_broadcast_write_once);
+    RUN_TEST(test_poll_rejects_bad_lines);
+    RUN_TEST(test_poll_on_demand_line);
+    RUN_TEST(test_poll_clock_wrap);
+    RUN_TEST(test_poll_coils_and_discretes);
     return UNITY_END();
 }
 #endif
