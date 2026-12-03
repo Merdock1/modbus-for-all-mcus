@@ -49,6 +49,40 @@ The educational `RtuClient`/`AsciiClient` examples add a polling timer and an
 LED result indicator: 984 B and 996 B respectively.  The table above is the
 minimal budget harness.
 
+## Easy layer and named registers (2026-12-03, Uno)
+
+| Sketch | RAM | Flash |
+|---|---:|---:|
+| `RtuServer` with named registers | 680 B | 10994 B |
+| `RtuServerOnWrite` | 682 B | — |
+| `EasyRtuSlave` (`ModbusEasy.h`) | 700 B | 11162 B |
+| `EasyRtuMaster` (4-line table) | 1099 B | 13596 B |
+| `EasyRtuSlave` on Blue Pill | 1876 B | 22668 B |
+
+- A named reference (`uint16_t& x = arr[N];`) costs **0 B**.
+- A `modbus::Coil` costs **2 B** of RAM each.
+- The easy slave costs **20 B** more than `RtuServer` (limit set by the
+  instruction was 24 B).  A poll line costs about 32 B in this example
+  (table of 4 lines + entry state).
+- `MODBUS_EASY_POLLS` and `MODBUS_EASY_BLOCKS` size the table and the bank
+  slots; lowering them to 2 saves RAM on a Nano.
+
+## Diagnostic texts (F-1)
+
+`modbus::toString()` returns `modbus::Text`: on AVR the literals stay in flash
+(`F()`), so reading a diagnostic copies nothing to RAM.
+
+| Uno program | RAM |
+|---|---:|
+| Minimal sketch | 11 B |
+| Same sketch that calls `toString()` | 12 B |
+
+Measured delta: **1 B**.  `scripts/avr_budget.sh` enforces a 16 B limit, so a
+regression that copies the strings (which is what happens if a sketch wraps the
+result in `String`) fails CI.  On AVR, `Serial.print(toString(r))` **does** build
+a `String` internally (about 177 B of RAM in the same sketch): print through a
+`modbus::Text`, or keep the result out of `String`.
+
 ## Configuration
 
 Override in the build or before including the library:
