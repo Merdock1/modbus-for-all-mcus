@@ -60,6 +60,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `coils(first, values, count)` | FC01/05/0F map |
 | `inputs(first, values, count)` / `discretes(...)` | FC04 / FC02, read-only for the master |
 | `begin(baud = 9600, config = SERIAL_8E1)` | Configure UART and start; `false` on a bad address |
+| `begin(baud, config, rxPin, txPin)` | ESP32 only: the same, on the given UART pins |
 | `task()` | Serve the bus; never put `delay()` around it |
 | `errorCount()` | CRC + framing errors seen on the bus |
 | `onWrite(callback)` | Once per accepted master write |
@@ -68,6 +69,8 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `ModbusRtuMaster` | Meaning |
 |---|---|
 | `ModbusRtuMaster(HardwareSerial&, int16_t dePin = -1, uint32_t timeoutMs = 1000)` | Owns UART, port, client and table |
+| `begin(baud = 9600, config = SERIAL_8E1)` | Configure UART and start the table |
+| `begin(baud, config, rxPin, txPin)` | ESP32 only: the same, on the given UART pins |
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Add a polling line, returns its index or -1 |
 | `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Writes to unit 0 are broadcast: sent once, no answer |
 | `request(line)` | Run this line once as soon as the bus is free |
