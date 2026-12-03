@@ -427,7 +427,8 @@ level.  `configureSerial()` only works when the port was constructed from a
 
 ```cpp
 TcpServerPort<SERVER, CLIENT, bool SECURE = false>(
-    uint16_t port, uint32_t frameTimeoutMs = 1000, uint32_t idleTimeoutMs = 0);
+    uint16_t port, uint32_t frameTimeoutMs = 1000, uint32_t idleTimeoutMs = 0,
+    uint32_t evictIdleMs = 30000);
 TcpClientPort<CLIENT>(uint32_t frameTimeoutMs = 1000);
 bool connect(IPAddress, uint16_t port);
 void disconnect();
@@ -436,9 +437,12 @@ void setPeerRole(uint8_t slot, uint8_t role);
 CLIENT* clientAt(uint8_t slot);
 ```
 
-MBAP length 2..254, protocol id 0; partial frames are buffered, idle/partial
-timeouts close the connection, the oldest idle slot is reused when full.  TCP
-uses transaction ids and allows several pending requests.  `peerInfo` returns
+MBAP length 2..254, protocol id 0; partial frames are buffered and idle/partial
+timeouts close the connection.  `task()` accepts at most `kMaxTcpClients` new
+connections per call.  When every slot is busy, a new connection is refused
+instead of evicting a live one; only a connection idle longer than
+`evictIdleMs` (default 30 s, 0 disables eviction) may be replaced.  TCP uses
+transaction ids and allows several pending requests.  `peerInfo` returns
 the remote IPv4/port/slot; `onAccept`/`setPeerRole` let a TLS server bind a role
 to the connection before the first request.
 

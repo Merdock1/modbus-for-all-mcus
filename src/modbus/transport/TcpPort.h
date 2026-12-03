@@ -45,8 +45,15 @@ template <class SERVER, class CLIENT, bool SECURE = false>
 class TcpServerPort : public Port {
   public:
     explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000,
-                           uint32_t idleTimeoutMs = 0)
-        : server_(port), frameTimeoutMs_(frameTimeoutMs), idleTimeoutMs_(idleTimeoutMs) {}
+                           uint32_t idleTimeoutMs = 0, uint32_t evictIdleMs = 30000)
+        : server_(port), frameTimeoutMs_(frameTimeoutMs), idleTimeoutMs_(idleTimeoutMs),
+          evictIdleMs_(evictIdleMs) {}
+    /**
+     * How long a connection must have been idle before a new one may take its
+     * slot when all are busy.  0 disables eviction: excess connections are
+     * refused instead.  Default 30 s.
+     */
+    void setEvictIdleMs(uint32_t ms) { evictIdleMs_ = ms; }
     SERVER& server() { return server_; }
     typedef void (*AcceptCallback)(void* context, uint8_t slot, CLIENT& client);
     /** Called after a connection occupies a slot, before any frame is served. */
@@ -181,7 +188,9 @@ class TcpServerPort : public Port {
     void resetStats() override { stats_ = PortStats(); }
   private:
     void accept() {
-        for (;;) {
+        // Bound the work per task(): a burst of connections must not keep the
+        // sketch inside accept() (watchdog reset on ESP8266/ESP32).
+        for (uint8_t accepted = 0; accepted < kMaxTcpClients; ++accepted) {
             CLIENT incoming = server_.accept();
             if (!incoming) return;
             int8_t slot = -1;
@@ -189,7 +198,9 @@ class TcpServerPort : public Port {
                 if (!clients_[i]) { slot = static_cast<int8_t>(i); break; }
             }
             if (slot < 0) {
-                // close the oldest idle connection and reuse its slot
+                // Every slot is busy.  Only a connection that has been idle for
+                // evictIdleMs_ may be evicted; otherwise the new one is refused,
+                // so a burst of connections cannot push out live SCADA clients.
                 uint8_t oldest = 0;
                 int32_t oldestAge = static_cast<int32_t>(millis() - lastActivity_[0]);
                 for (uint8_t i = 1; i < kMaxTcpClients; ++i) {
@@ -198,6 +209,11 @@ class TcpServerPort : public Port {
                         oldestAge = age;
                         oldest = i;
                     }
+                }
+                if (evictIdleMs_ == 0 || oldestAge < static_cast<int32_t>(evictIdleMs_)) {
+                    ++stats_.overrunErrors;  // no free slot and nothing idle to evict
+                    incoming.stop();
+                    return;
                 }
                 drop(oldest, false);
                 slot = static_cast<int8_t>(oldest);
@@ -245,6 +261,7 @@ class TcpServerPort : public Port {
     void* acceptContext_ = nullptr;
     uint32_t frameTimeoutMs_;
     uint32_t idleTimeoutMs_;
+    uint32_t evictIdleMs_;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;
