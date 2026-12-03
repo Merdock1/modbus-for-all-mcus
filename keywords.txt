@@ -1,0 +1,118 @@
+#######################################
+# Modbus for All MCUs - Arduino IDE syntax colouring
+# Format: KEYWORD<TAB>KEYWORD_TOKENTYPE (tab separated, not spaces)
+#######################################
+
+#######################################
+# Register bank and areas
+#######################################
+RegisterBank	KEYWORD1
+StaticBank	KEYWORD1
+Area	KEYWORD2
+BlockAccess	KEYWORD2
+Address	KEYWORD2
+holding	KEYWORD2
+coil	KEYWORD2
+input	KEYWORD2
+discrete	KEYWORD2
+
+#######################################
+# Services
+#######################################
+Server	KEYWORD1
+Client	KEYWORD1
+Gateway	KEYWORD1
+Aggregator	KEYWORD1
+PollTable	KEYWORD1
+DeviceHooks	KEYWORD1
+Coil	KEYWORD1
+
+#######################################
+# Transports
+#######################################
+Port	KEYWORD1
+RtuPort	KEYWORD1
+AsciiPort	KEYWORD1
+TcpServerPort	KEYWORD1
+TcpClientPort	KEYWORD1
+TcpServer	KEYWORD1
+TcpClient	KEYWORD1
+TlsClient	KEYWORD1
+TlsServer	KEYWORD1
+DePolarity	KEYWORD2
+
+#######################################
+# Easy layer
+#######################################
+ModbusRtuSlave	KEYWORD1
+ModbusRtuMaster	KEYWORD1
+
+#######################################
+# Results
+#######################################
+Result	KEYWORD2
+Exception	KEYWORD2
+PortStats	KEYWORD2
+ServerStats	KEYWORD2
+ClientStats	KEYWORD2
+PeerInfo	KEYWORD2
+AuthRequest	KEYWORD2
+Text	KEYWORD2
+toString	KEYWORD2
+
+#######################################
+# Methods
+#######################################
+begin	KEYWORD2
+task	KEYWORD2
+addBlock	KEYWORD2
+addHolding	KEYWORD2
+addCoils	KEYWORD2
+addInputs	KEYWORD2
+addDiscretes	KEYWORD2
+pointer	KEYWORD2
+update	KEYWORD2
+checkWrite	KEYWORD2
+setWriteValidator	KEYWORD2
+setReadOnly	KEYWORD2
+onWrite	KEYWORD2
+onAuthorize	KEYWORD2
+onAuthorizePeer	KEYWORD2
+onAuthorizeRequest	KEYWORD2
+onError	KEYWORD2
+setNextTimeout	KEYWORD2
+setTimeout	KEYWORD2
+lastError	KEYWORD2
+lastException	KEYWORD2
+lastExceptionCode	KEYWORD2
+readHolding	KEYWORD2
+readInputRegisters	KEYWORD2
+readCoils	KEYWORD2
+readDiscreteInputs	KEYWORD2
+writeSingle	KEYWORD2
+writeCoil	KEYWORD2
+writeCoils	KEYWORD2
+writeHolding	KEYWORD2
+requestRaw	KEYWORD2
+addRoute	KEYWORD2
+addHolding	KEYWORD2
+ok	KEYWORD2
+fails	KEYWORD2
+lastResult	KEYWORD2
+request	KEYWORD2
+
+#######################################
+# Configuration macros
+#######################################
+MODBUS_MAX_PENDING	LITERAL1
+MODBUS_MAX_ROUTES	LITERAL1
+MODBUS_MAX_SLAVES	LITERAL1
+MODBUS_MAX_TCP_CLIENTS	LITERAL1
+MODBUS_ENABLE_FILE_RECORDS	LITERAL1
+MODBUS_ENABLE_DEVICE_ID	LITERAL1
+MODBUS_ENABLE_DIAGNOSTICS	LITERAL1
+MODBUS_ENABLE_ON_WRITE	LITERAL1
+MODBUS_EASY_BLOCKS	LITERAL1
+MODBUS_EASY_POLLS	LITERAL1
+MODBUS_EASY_SLOW_AFTER	LITERAL1
+MODBUS_EASY_SLOW_MS	LITERAL1
