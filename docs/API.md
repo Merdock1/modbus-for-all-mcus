@@ -85,6 +85,12 @@ fails `MODBUS_EASY_SLOW_AFTER` times in a row is polled at most every
 rejection is retried without counting a failure.  Sizes: `MODBUS_EASY_POLLS`
 lines and `MODBUS_EASY_BLOCKS` blocks, 4 each by default.
 
+> **Stream variant.** The `Stream&` constructor keeps no UART handle: the
+> sketch owns the port, its speed and its pins.  `begin(baud, config)` on that
+> variant records `baud` for the frame timing (t3.5, character time) and then
+> starts the transport; it cannot change the UART configuration, so set the
+> speed and format on the Stream itself.
+
 When the sketch needs TCP, TLS, several ports, gateways or the aggressive
 memory control, use the full API below.  `ModbusEasy.h` sits on top of it and
 nothing prevents mixing them.

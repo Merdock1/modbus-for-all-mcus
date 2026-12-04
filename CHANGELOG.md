@@ -100,6 +100,9 @@ geminis.md`, reproduced probe by probe; the evaluation is in
 
 ### Fixed
 
+- Easy layer on a `Stream`: the `Stream&` constructors keep no UART handle, so
+  `begin(baud, config)` cannot reconfigure the speed; the docs now say so
+  instead of implying a no-op call changes the baud rate.
 - `TcpClient` retries the connection at most every `RECONNECT_MS` instead of on
   every pass, and the comment matches the behaviour.
 - `TcpServer` header described a coil it did not publish; it now does.

@@ -96,6 +96,9 @@ geminis.md`, reproducidas sonda por sonda; la evaluación está en
 
 ### Corregido
 
+- Capa fácil sobre un `Stream`: los constructores de `Stream&` no guardan la
+  UART, así que `begin(baud, config)` no puede reconfigurar la velocidad; la
+  documentación lo dice en vez de insinuar que la llamada cambia el baudrate.
 - `TcpClient` reintenta la conexión como mucho cada `RECONNECT_MS` en vez de en
   cada vuelta, y el comentario coincide con el comportamiento.
 - La cabecera de `TcpServer` describía un coil que no publicaba; ahora lo publica.

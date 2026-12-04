@@ -156,7 +156,13 @@ class ModbusRtuMaster {
 
 // Definitions that need the port and UART types.
 inline bool ModbusRtuSlave::begin(uint32_t baud, uint8_t config) {
-    if (!uart_) return server_.begin();  // Stream variant: the sketch opened it
+    // Stream variant: the sketch opened the port, so only begin() is left.  The
+    // baud rate is recorded so the transport times frames at the real speed.
+    if (!uart_) {
+        port_.setBaudrate(baud);
+        (void)config;  // 8E1 is whatever the sketch configured
+        return server_.begin();
+    }
     uart_->begin(baud, config);
     port_.setBaudrate(baud);
     return server_.begin();
@@ -166,20 +172,36 @@ inline uint16_t ModbusRtuSlave::errorCount() const {
     return static_cast<uint16_t>(stats.crcErrors + stats.framingErrors);
 }
 inline bool ModbusRtuMaster::begin(uint32_t baud, uint8_t config) {
-    if (!uart_) return client_.begin();
+    if (!uart_) {
+        port_.setBaudrate(baud);
+        (void)config;
+        return client_.begin();
+    }
     uart_->begin(baud, config);
     port_.setBaudrate(baud);
     return client_.begin();
 }
 #if defined(ESP32)
 inline bool ModbusRtuSlave::begin(uint32_t baud, uint8_t config, int8_t rxPin, int8_t txPin) {
-    if (!uart_) return server_.begin();  // Stream variant: the sketch owns it
+    if (!uart_) {  // Stream variant: the sketch owns the port and its pins
+        port_.setBaudrate(baud);
+        (void)config;
+        (void)rxPin;
+        (void)txPin;
+        return server_.begin();
+    }
     uart_->begin(baud, config, rxPin, txPin);
     port_.setBaudrate(baud);
     return server_.begin();
 }
 inline bool ModbusRtuMaster::begin(uint32_t baud, uint8_t config, int8_t rxPin, int8_t txPin) {
-    if (!uart_) return client_.begin();
+    if (!uart_) {
+        port_.setBaudrate(baud);
+        (void)config;
+        (void)rxPin;
+        (void)txPin;
+        return client_.begin();
+    }
     uart_->begin(baud, config, rxPin, txPin);
     port_.setBaudrate(baud);
     return client_.begin();
