@@ -10,7 +10,7 @@ unit id, Wi-Fi credentials and upstream IP. Change those values only.
 | `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
 | `RtuServerOnWrite` | yes | yes | yes | one UART; notification after a master write |
 | `EasyRtuSlave` | yes | yes | yes | easy layer: slave in one object |
-| `EasyRtuMaster` | yes | yes | yes | easy layer: polling table, never blocks |
+| `EasyRtuMaster` | yes | yes | yes | easy layer: polling table, no answer wait |
 | `RtuClient` | yes | yes | yes | one UART |
 | `AsciiServer` | yes | yes | yes | one UART, 7E1 (Modbus ASCII) |
 | `AsciiClient` | yes | yes | yes | one UART |
