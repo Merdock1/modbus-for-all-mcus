@@ -86,6 +86,12 @@ no deja sin turno a una lenta), `everyMs = 0` es a pedido, una línea que falla
 se reintenta sin contar fallo. Tamaños: `MODBUS_EASY_POLLS` líneas y
 `MODBUS_EASY_BLOCKS` bloques, 4 por defecto.
 
+> **Variante `Stream`.** El constructor de `Stream&` no guarda la UART: el
+> puerto, su velocidad y sus pines son del sketch.  `begin(baud, config)` en esa
+> variante registra `baud` para los tiempos de trama (t3.5, tiempo de carácter)
+> y arranca el transporte; no puede cambiar la configuración de la UART, así que
+> fija la velocidad y el formato en el propio `Stream`.
+
 Cuando el sketch necesite TCP, TLS, varios puertos, pasarelas o control fino de
 memoria, usa la API completa de abajo. `ModbusEasy.h` está encima y se puede
 combinar.
