@@ -29,12 +29,49 @@ r = Rtu(PORT, parity=PARITY)
 results = []
 
 # The board keeps its values between runs: a previous battery leaves coils and
-# registers written.  Restore a known state first when the board allows it.
+# registers written.  Save what is there, put a known state, and restore at the
+# end so the battery can run twice with the same result (H-1).
+_saved_holding = None
+_saved_coils = None
+
+
+NHOLD = 8 if BOARD == 'nano' else 16
+
+
+def snapshot():
+    global _saved_holding, _saved_coils
+    d, ok, _ = r.read(UNIT, 3, 0, NHOLD)
+    if ok and len(d) >= 3 + 2 * NHOLD:
+        _saved_holding = struct.unpack(">" + "H" * NHOLD, d[3:3 + 2 * NHOLD])
+    nbytes = (NCOIL + 7) // 8
+    d, ok, _ = r.read(UNIT, 1, 0, NCOIL)
+    if ok and len(d) >= 3 + nbytes:
+        _saved_coils = int.from_bytes(d[3:3 + nbytes], 'little')
+
+
 def prepare():
-    r.write_coils(UNIT, 0, [0] * 16)
-    for a in range(0, 8):
-        r.write_single_reg(UNIT, a, 0x1000 + a) if BOARD == 'wroom' else None
+    """Put the slave in a state the expectations below can assume."""
+    snapshot()
+    r.write_coils(UNIT, 0, [0] * NCOIL)
+    # Restore the per-board start values in the holding block.
+    if BOARD == 'nano':
+        for a in range(0, 8):
+            r.write_single_reg(UNIT, a, 0x3000 + a)
+    elif BOARD == 'f411':
+        for a in range(0, 16):
+            r.write_single_reg(UNIT, a, 0x1000 + a)
+    else:
+        for a in range(0, 16):
+            r.write_single_reg(UNIT, a, 0x1000 + a)
     time.sleep(0.1)
+
+
+def restore():
+    """Leave the slave as it was found, so a second run sees the same state."""
+    if _saved_holding:
+        r.write_regs(UNIT, 0, list(_saved_holding))
+    if _saved_coils is not None:
+        r.write_coils(UNIT, 0, [( _saved_coils >> i) & 1 for i in range(8)])
 
 def check(name, cond, detail=""):
     results.append((name, bool(cond), detail))
@@ -59,14 +96,17 @@ check("FC01 read coils (idle)", ok and d[3] == 0x00, f"byte={d[3]:#04x} of {NCOI
 d, ok, _ = r.read(UNIT, 2, 0, NDISC)
 check("FC02 read discretes", ok and d[3] == DI, f"byte={d[3]:#04x} (expect {DI:#04x})")
 
-# FC05 + FC01
-r.write_coil(UNIT, 3, True)
+# FC05 + FC01, echo included
+echo, eok, _ = r.write_coil(UNIT, 3, True)
+check("FC05 echo", eok and echo[1] == 5 and struct.unpack(">H", echo[2:4])[0] == 3, echo[:8].hex(' '))
 d, ok, _ = r.read(UNIT, 1, 0, 8)
 check("FC05 coil 3 on -> FC01", ok and (d[3] & 0x08), f"byte={d[3]:#04x}")
 r.write_coil(UNIT, 3, False)
 
-# FC06 + FC03
-r.write_single_reg(UNIT, 5, 0xABCD)
+# FC06 + FC03, checking the echo as well
+echo, eok, _ = r.write_single_reg(UNIT, 5, 0xABCD)
+check("FC06 echo", eok and echo[1] == 6 and echo[2:4] == b'\x00\x05'
+      and struct.unpack(">H", echo[4:6])[0] == 0xABCD, echo[:8].hex(' '))
 d, ok, _ = r.read(UNIT, 3, 5, 1)
 check("FC06 write reg 5 -> FC03", ok and struct.unpack(">H", d[3:5])[0] == 0xABCD)
 
@@ -76,7 +116,8 @@ d, ok, _ = r.read(UNIT, 1, 0, NCOIL)
 check("FC15 write 8 coils -> FC01", ok and d[3] == 0b01001101, f"byte={d[3]:#04x}")
 
 # FC16 multiple registers + FC03
-r.write_regs(UNIT, 4, [0xAAAA, 0xBBBB, 0xCCCC])
+echo, eok, _ = r.write_regs(UNIT, 4, [0xAAAA, 0xBBBB, 0xCCCC])
+check("FC16 echo", eok and echo[1] == 16 and struct.unpack(">HH", echo[2:6]) == (4, 3), echo[:8].hex(' '))
 d, ok, _ = r.read(UNIT, 3, 4, 3)
 vals = struct.unpack(">HHH", d[3:9]) if ok else ()
 check("FC16 write 3 regs -> FC03", ok and vals == (0xAAAA, 0xBBBB, 0xCCCC), f"{vals}")
@@ -131,6 +172,7 @@ times.sort()
 check("100 back-to-back FC03", good == 100,
       f"{good}/100 valid, median {times[len(times)//2]:.1f} ms")
 
+restore()
 r.close()
 passed = sum(1 for _, ok, _ in results if ok)
 print(f"\n  RESULT: {passed}/{len(results)} passed")
