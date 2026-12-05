@@ -2,3 +2,11 @@
 .vscode/
 build/
 *.o
+
+# TLS lab keys: the CA private key must never be committed, and the generated
+# certificates are only for the bench (scripts/hw/gen_certs.sh).
+build/tls/
+*.srl
+ca.key
+# Private keys of the lab certificates; regenerate them with gen_certs.sh.
+scripts/hw/firmware/wroom_tls_client/certs/*.key
