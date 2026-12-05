@@ -41,8 +41,31 @@ void setup() {
 
 void loop() {
     gateway.task();
+    // Print the counters on demand: "s" on the console.  They separate a defect
+    // in the MBAP state machine (protocolErrors, framingErrors) from a socket
+    // that the platform closed underneath us (closes without a request).
+    static char cmd = 0;
+    while (Serial.available()) {
+        const char c = static_cast<char>(Serial.read());
+        if (c == 's' || c == '\n' || c == '\r') {
+            const modbus::PortStats& ds = downstream.stats();
+            const modbus::PortStats& us = upstream.stats();
+            Serial.print("TCP  rxB="); Serial.print(ds.rxBytes);
+            Serial.print(" rxF="); Serial.print(ds.rxFrames);
+            Serial.print(" proto="); Serial.print(ds.protocolErrors);
+            Serial.print(" frame="); Serial.print(ds.framingErrors);
+            Serial.print(" crc="); Serial.print(ds.crcErrors);
+            Serial.print(" over="); Serial.print(ds.overrunErrors);
+            Serial.print(" to="); Serial.println(ds.timeouts);
+            Serial.print("RTU  rxB="); Serial.print(us.rxBytes);
+            Serial.print(" rxF="); Serial.print(us.rxFrames);
+            Serial.print(" proto="); Serial.print(us.protocolErrors);
+            Serial.print(" frame="); Serial.print(us.framingErrors);
+            Serial.print(" crc="); Serial.println(us.crcErrors);
+        }
+    }
     static uint32_t last = 0;
-    if (millis() - last >= 5000) {
+    if (millis() - last >= 10000) {
         last = millis();
         Serial.print("rtu rx="); Serial.print(upstream.stats().rxFrames);
         Serial.print(" tx="); Serial.println(upstream.stats().txFrames);

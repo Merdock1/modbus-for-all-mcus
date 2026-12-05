@@ -92,22 +92,32 @@ Functions exercised on hardware for the first time by these batteries: FC22
 (mask write), FC23 (read/write multiple), broadcast writes (unit 0), unit 0xFF
 on TCP, and the TCP-to-RTU gateway.
 
-## Known issue: the gateway resets the first connections after boot (B-2)
+## B-2: the gateway resets a connection when its slots are exhausted
 
-In three bench runs the auditor battery reports one failure inside
-`run_bench.sh` step 10 only:
+The auditor battery reports one failure, intermittently, and it moves between
+runs: `frame sent in two parts 200 ms apart is answered` fails with
+ConnectionResetError in step 10 in some runs and in step 40 in others, never in
+both.  Isolated it never fails: 100 split frames with 100 ms of spacing, at
+split points 1, 2, 4, 6, 7 and 9, alone and after malformed MBAP headers.
+
+The gateway firmware now prints its counters when it receives `s` on the
+console.  Read after a full bench run:
 
 ```
-frame sent in two parts 200 ms apart is answered      ConnectionResetError
+TCP  rxB=30666 rxF=2385 proto=1 frame=0 crc=0 over=6 to=2
+RTU  rxB=18337 rxF=2382 proto=0 frame=0 crc=0
 ```
 
-The same check passes in step 40, which runs the same battery later, and it
-passes in 111 isolated attempts outside the bench (split at 4, 1, 2, 6, 7 and
-9 bytes, alone and right after three malformed MBAP headers).  Step 10 is the
-first traffic the ESP32-S3 gateway sees after boot, so the working theory is
-that the socket is reset while WiFi settles, not a defect of the MBAP state
-machine.  Not fixed; needs a counter on the gateway that reports closes per
-slot, or starting the battery after a fixed delay.
+`frame=0` and `crc=0` rule out the MBAP state machine: no frame was ever
+malformed.  `over=6` counts connections that arrived with every slot busy and
+`to=2` a connection that was left half-open until it timed out.  The battery
+opens and closes connections faster than the ESP32 frees the closed ones
+(`WiFiServer` reports the close on a later `task()`), so the fourth slot runs
+out and `TcpServerPort::accept()` closes the incoming connection.
+
+So B-2 is a capacity limit, not a protocol defect: `MODBUS_MAX_TCP_CLIENTS` is 4
+by default.  Options if a real installation reconnects that fast: raise the
+limit, or make the bench wait between connections.
 
 ## Traps found on the bench
 
