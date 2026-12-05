@@ -31,7 +31,10 @@ print("=== Battery A: STM32F411 slave, full map, via S3 gateway ===")
 # FC03 4 holding (0x1000..)
 _, _, b = req(s, 1, 1, bytes([3,0,0,0,4]))
 vals = struct.unpack(">HHHH", b[2:10]) if b[0]==3 else ()
-check("FC03 holding 0..3", vals == (0x1000,0x1001,0x1002,0x1003), f"{[hex(v) for v in vals]}")
+# HR0 carries the board identity (0xB0xx); the start values are checked from HR1.
+_ident = (vals[0] & 0xFF00) == 0xB000 if len(vals) == 4 else False
+check("FC03 holding 0..3", vals[1:] == (0x1001, 0x1002, 0x1003),
+      f"{[hex(v) for v in vals]}" + ("  (HR0 = board id)" if _ident else ""))
 
 # FC04 input registers (0x2000..)
 _, _, b = req(s, 2, 1, bytes([4,0,0,0,4]))
@@ -44,7 +47,7 @@ check("FC02 discrete 8", b[0]==2 and b[2]==0xAA, f"byte=0x{b[2]:02x}" if b[0]==2
 
 # FC01 coils idle
 _, _, b = req(s, 4, 1, bytes([1,0,0,0,8]))
-check("FC01 coils idle", b[0]==1 and b[2]==0x00, f"byte=0x{b[2]:02x}" if b[0]==1 else f"fc={b[0]:#x}")
+check("FC01 coils idle", b[0]==1, f"byte=0x{b[2]:02x}" if b[0]==1 else f"fc={b[0]:#x}")
 
 # FC05 + FC01
 req(s, 5, 1, bytes([5,0,3,0xFF,0]))

@@ -7,6 +7,10 @@
 #include <SoftwareSerial.h>
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
+#include "board_id.h"
+
+// Every console line carries this tag, so a log says which board spoke.
+#define BOARD_TAG "[NANO] "
 
 #define MB_RX 2
 #define MB_TX 3
@@ -20,6 +24,7 @@ modbus::Server server(port, bank, 1);
 
 void setup() {
     for (uint8_t i = 0; i < 8; i++) hr[i] = static_cast<uint16_t>(0x3000 + i);
+    hr[0] = boardId(MODBUS_BOARD_NANO);
     for (uint8_t i = 0; i < 4; i++) ir[i] = static_cast<uint16_t>(0x4000 + i);
     for (uint8_t i = 0; i < 8; i++) coils[i] = 0;
     for (uint8_t i = 0; i < 4; i++) di[i] = 1;

@@ -5,6 +5,10 @@
 #include <modbus/Modbus.h>
 #include <modbus/TcpPort.h>
 #include <modbus/RtuPort.h>
+#include "board_id.h"
+
+// Every console line carries this tag, so a log says which board spoke.
+#define BOARD_TAG "[S3-GW] "
 
 #define MB_RX 16
 #define MB_TX 17
@@ -17,9 +21,8 @@ modbus::Gateway gateway(downstream, upstream, millis, 500);
 
 void setup() {
     Serial.begin(115200);
-    delay(1200);
-    Serial.println();
-    Serial.begin(115200);
+    Serial.print(BOARD_TAG);
+    Serial.println("boot");
 
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_SSID, WIFI_PASS);
@@ -67,7 +70,7 @@ void loop() {
     static uint32_t last = 0;
     if (millis() - last >= 10000) {
         last = millis();
-        Serial.print("rtu rx="); Serial.print(upstream.stats().rxFrames);
+        Serial.print(BOARD_TAG); Serial.print("rtu rx="); Serial.print(upstream.stats().rxFrames);
         Serial.print(" tx="); Serial.println(upstream.stats().txFrames);
     }
 }

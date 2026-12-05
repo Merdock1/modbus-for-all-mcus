@@ -54,16 +54,29 @@ def prepare():
     snapshot()
     r.write_coils(UNIT, 0, [0] * NCOIL)
     # Restore the per-board start values in the holding block.
+    # HR0 carries the board identity (0xB0xx) and is left alone: the battery
+    # uses it to say which board answered.
     if BOARD == 'nano':
-        for a in range(0, 8):
+        for a in range(1, 8):
             r.write_single_reg(UNIT, a, 0x3000 + a)
-    elif BOARD == 'f411':
-        for a in range(0, 16):
-            r.write_single_reg(UNIT, a, 0x1000 + a)
     else:
-        for a in range(0, 16):
+        for a in range(1, 16):
             r.write_single_reg(UNIT, a, 0x1000 + a)
     time.sleep(0.1)
+
+
+def report_identity():
+    """HR0 = 0xB0xx names the board; print it so a log says who answered."""
+    d, ok, _ = r.read(UNIT, 3, 0, 1)
+    if not ok or len(d) < 5:
+        return
+    hr0 = struct.unpack(">H", d[3:5])[0]
+    if (hr0 & 0xFF00) != 0xB000:
+        return
+    names = {0x01: "Arduino Nano", 0x02: "ESP32-WROOM", 0x03: "ESP32-S3",
+             0x04: "STM32F411", 0x08: "*_maxregs sketch"}
+    who = names.get(hr0 & 0xFF, f"id 0x{hr0 & 0xFF:02X}")
+    print(f"  INFO  board identity                          {who} (HR0=0x{hr0:04X})")
 
 
 def restore():
@@ -78,12 +91,16 @@ def check(name, cond, detail=""):
     print(f"  {'PASS' if cond else 'FAIL'}  {name:44s} {detail}")
 
 print(f"=== RTU slave battery: {BOARD} via {PORT} (unit {UNIT}) ===")
+report_identity()
 prepare()
 
 # FC03 holding
 d, ok, dt = r.read(UNIT, 3, 0, 4)
 vals = struct.unpack(">HHHH", d[3:11]) if ok else ()
-check("FC03 read 4 holding", ok and vals == (H0, H0+1, H0+2, H0+3), f"{[hex(v) for v in vals]} {dt:.1f}ms")
+# HR0 holds the board identity (0xB0xx), so the start values are checked from HR1.
+_identity = (vals[0] & 0xFF00) == 0xB000 if len(vals) == 4 else False
+check("FC03 read 4 holding", ok and (vals[1:] == (H0 + 1, H0 + 2, H0 + 3)),
+      f"{[hex(v) for v in vals]} {dt:.1f}ms" + ("  (HR0 = board id)" if _identity else ""))
 
 # FC04 input registers
 d, ok, dt = r.read(UNIT, 4, 0, 4)

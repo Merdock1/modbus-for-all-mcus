@@ -4,6 +4,10 @@
 #include <SoftwareSerial.h>
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
+#include "board_id.h"
+
+// Every console line carries this tag, so a log says which board spoke.
+#define BOARD_TAG "[MAXREGS] "
 
 #define MB_RX 16
 #define MB_TX 17
@@ -21,6 +25,8 @@ modbus::Server server(port, bank, 1);
 
 void setup() {
     Serial.begin(115200);
+    Serial.print(BOARD_TAG);
+    Serial.println("boot");
     delay(300);
     for (uint16_t i = 0; i < COUNT; i++) { hr[i] = 0x1000 + i; ir[i] = 0x2000 + i; }
     for (uint16_t i = 0; i < 16; i++) coils[i] = (i & 1) ? 1 : 0;
@@ -37,7 +43,7 @@ void loop() {
     static uint32_t last = 0;
     if (millis() - last >= 5000) {
         last = millis();
-        Serial.print("req="); Serial.print(server.stats().requests);
+        Serial.print(BOARD_TAG); Serial.print("req="); Serial.print(server.stats().requests);
         Serial.print(" resp="); Serial.print(server.stats().responses);
         Serial.print(" exc="); Serial.print(server.stats().exceptions);
         Serial.print(" crc="); Serial.print(port.stats().crcErrors);
