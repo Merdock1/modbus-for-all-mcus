@@ -1,5 +1,47 @@
 # Registro de cambios
 
+## [Sin publicar] — sesión de banco y auditoría 9 (2026-12-05)
+
+Dos defectos de la librería encontrados al correrla en cuatro placas, y el banco
+que los encontró.  Informes: `audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
+(R8-1), `audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) y la respuesta en
+`audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
+
+### Corregido
+
+- **R8-1** el receptor RTU ya no ata los límites de trama al período del `loop()`
+  del sketch.  `task()` medía t1.5/t3.5 desde el momento en que **leía** cada byte,
+  así que un `loop()` de más de 1,5 caracteres parecía un hueco en la línea y la
+  trama se descartaba: a 9600 bps bastaban 1,7 ms de bucle para dejar de responder,
+  y a 115200 el límite era de 142 us.  Un sketch que sondea un sensor no funciona
+  así.  Ahora el silencio se mide sólo cuando el búfer de recepción está vacío, y
+  en el caso ambiguo decide el CRC.  **Cambio de comportamiento:** un sketch con
+  `loop()` lento empieza a responder; el límite pasa a ser el búfer de recepción
+  de la UART (64 B en AVR, 256 B en ESP32), documentado en `docs/es/PROTOCOL.md`.
+  Coste: un `bool` de RAM.
+- **A9-2** `TcpServerPort` consulta `connected()` sólo cuando todavía no llegó el
+  trozo de trama que se espera.  En Arduino-ESP32 `connected()` lee `errno` tras un
+  `recv()` de longitud cero, y un `recv()` que devuelve datos no lo limpia, así que
+  un socket con bytes pendientes podía cerrarse por un error de otra conexión: una
+  petición partida en dos escrituras TCP se reseteaba de forma intermitente.
+  Medido después del cambio: 30 de 30 rondas del escenario que fallaba.  El nuevo
+  `PortStats::disconnects` cuenta los cierres que la librería no pidió.
+- **E-1** `SERIAL_8E1` vale 1041 en STM32 y un parámetro `uint8_t` lo truncaba a
+  17, así que la UART se configuraba mal en ARM.  El parámetro de formato serie es
+  `uint32_t` en toda la cadena.  **Compatibilidad:** cualquier sketch que pase un
+  formato de más de 8 bits ahora funciona; los valores más estrechos se comportan
+  igual que antes.
+
+### Añadido
+
+- `PortStats::disconnects`: cierres de conexión que el servidor TCP no pidió.
+- Dos pruebas de regresión para R8-1 (`test_rtu_slow_loop_still_receives_*`) que
+  fallan contra el receptor anterior.
+- `scripts/hw/`: once firmwares de banco, cada uno identificando su placa en HR0 y
+  en su etiqueta de consola, más `whois.py`, `check_identities.sh`,
+  `check_no_secrets.sh`, las baterías y el banco de TLS.
+- `docs/es/BENCH.md`: las placas, el cableado y las trampas del banco.
+
 ## [Sin publicar] — informe externo "Gemini" / G7 (2026-12-03)
 
 Correcciones del informe externo `informe_de_auditor_a_y_mejoras_librer_a_modbus
