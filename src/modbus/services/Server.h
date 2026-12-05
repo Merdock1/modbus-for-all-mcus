@@ -50,7 +50,7 @@ class Server {
 /** Start the transport.  Until it succeeds the server ignores every request. */
     bool begin();
     /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
-    bool begin(uint32_t baud, uint8_t config);
+    bool begin(uint32_t baud, uint32_t config);
 /**
  * Serve at most one request.  Call it from loop().  It never waits for a
  * request or a reply, and uses no delay(); on a serial line the response is

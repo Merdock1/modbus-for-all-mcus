@@ -20,11 +20,12 @@ void RtuPort::setBaudrate(uint32_t baud) {
     interFrameUs_ = (baud_ > 19200) ? 1750UL : (38500000UL / baud_);
     charUs_ = 11000000UL / baud_;  // 11 bits per character
 }
-bool RtuPort::configureSerial(uint32_t baud, uint8_t config) {
+bool RtuPort::configureSerial(uint32_t baud, uint32_t config) {
 #if defined(ARDUINO)
     if (!hardware_) return false;
 #if defined(ESP8266)
-    hardware_->begin(baud, static_cast<SerialConfig>(config));
+    // SerialConfig is a 8-bit enum class on this core.
+    hardware_->begin(baud, static_cast<SerialConfig>(static_cast<uint8_t>(config)));
 #else
     hardware_->begin(baud, config);
 #endif

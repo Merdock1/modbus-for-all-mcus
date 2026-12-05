@@ -89,7 +89,7 @@ bool Server::begin() {
     blocked_ = !port_.begin();
     return !blocked_;
 }
-bool Server::begin(uint32_t baud, uint8_t config) {
+bool Server::begin(uint32_t baud, uint32_t config) {
     if (!port_.configureSerial(baud, config)) {
         blocked_ = true;
         return false;

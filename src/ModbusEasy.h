@@ -59,10 +59,10 @@ class ModbusRtuSlave {
         return bank_.addDiscretes(first, values, count);
     }
     /** Configure the UART (8E1 by default) and start answering. */
-    bool begin(uint32_t baud = 9600, uint8_t config = SERIAL_8E1);
+    bool begin(uint32_t baud = 9600, uint32_t config = SERIAL_8E1);
 #if defined(ESP32)
     /** ESP32 only: configure the UART on these pins and start. */
-    bool begin(uint32_t baud, uint8_t config, int8_t rxPin, int8_t txPin);
+    bool begin(uint32_t baud, uint32_t config, int8_t rxPin, int8_t txPin);
 #endif
     /** Serve the bus.  Call it from loop(); never put delay() around it. */
     void task() { server_.task(); }
@@ -102,10 +102,10 @@ class ModbusRtuMaster {
         : port_(stream, dePin, modbus::DePolarity::ActiveHigh, baud),
           client_(port_, millis, timeoutMs), table_(client_, millis) {}
     /** Configure the UART (8E1 by default) and start the table. */
-    bool begin(uint32_t baud = 9600, uint8_t config = SERIAL_8E1);
+    bool begin(uint32_t baud = 9600, uint32_t config = SERIAL_8E1);
 #if defined(ESP32)
     /** ESP32 only: configure the UART on these pins and start. */
-    bool begin(uint32_t baud, uint8_t config, int8_t rxPin, int8_t txPin);
+    bool begin(uint32_t baud, uint32_t config, int8_t rxPin, int8_t txPin);
 #endif
     /** Read holding registers every `everyMs` (0 = only on request).  -1 if full. */
     int8_t readHolding(uint8_t id, uint16_t address, uint16_t count, uint16_t* values,
@@ -155,7 +155,7 @@ class ModbusRtuMaster {
 };
 
 // Definitions that need the port and UART types.
-inline bool ModbusRtuSlave::begin(uint32_t baud, uint8_t config) {
+inline bool ModbusRtuSlave::begin(uint32_t baud, uint32_t config) {
     // Stream variant: the sketch opened the port, so only begin() is left.  The
     // baud rate is recorded so the transport times frames at the real speed.
     if (!uart_) {
@@ -171,7 +171,7 @@ inline uint16_t ModbusRtuSlave::errorCount() const {
     const modbus::PortStats& stats = port_.stats();
     return static_cast<uint16_t>(stats.crcErrors + stats.framingErrors);
 }
-inline bool ModbusRtuMaster::begin(uint32_t baud, uint8_t config) {
+inline bool ModbusRtuMaster::begin(uint32_t baud, uint32_t config) {
     if (!uart_) {
         port_.setBaudrate(baud);
         (void)config;
@@ -182,7 +182,7 @@ inline bool ModbusRtuMaster::begin(uint32_t baud, uint8_t config) {
     return client_.begin();
 }
 #if defined(ESP32)
-inline bool ModbusRtuSlave::begin(uint32_t baud, uint8_t config, int8_t rxPin, int8_t txPin) {
+inline bool ModbusRtuSlave::begin(uint32_t baud, uint32_t config, int8_t rxPin, int8_t txPin) {
     if (!uart_) {  // Stream variant: the sketch owns the port and its pins
         port_.setBaudrate(baud);
         (void)config;
@@ -194,7 +194,7 @@ inline bool ModbusRtuSlave::begin(uint32_t baud, uint8_t config, int8_t rxPin, i
     port_.setBaudrate(baud);
     return server_.begin();
 }
-inline bool ModbusRtuMaster::begin(uint32_t baud, uint8_t config, int8_t rxPin, int8_t txPin) {
+inline bool ModbusRtuMaster::begin(uint32_t baud, uint32_t config, int8_t rxPin, int8_t txPin) {
     if (!uart_) {
         port_.setBaudrate(baud);
         (void)config;
