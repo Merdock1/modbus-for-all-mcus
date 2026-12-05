@@ -21,8 +21,12 @@ modbus::Gateway gateway(downstream, upstream, millis, 500);
 
 void setup() {
     Serial.begin(115200);
+    // Policy: this firmware says which board it is, so a capture is readable
+    // on its own.  A gateway has no register map of its own to stamp, so the
+    // identity is the console tag plus this line.
     Serial.print(BOARD_TAG);
-    Serial.println("boot");
+    Serial.print("boot, board id 0x");
+    Serial.println(boardId(MODBUS_BOARD_S3), HEX);
 
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_SSID, WIFI_PASS);

@@ -27,6 +27,7 @@ void setup() {
     delay(300);
     for (uint16_t i = 0; i < COUNT; i++) { hr[i] = 0x1000 + i; ir[i] = 0x2000 + i; }
     for (uint16_t i = 0; i < 2000; i++) coils[i] = (i & 1) ? 1 : 0;
+    hr[0] = boardId(0, true);   // policy: HR0 = 0xB008 names a *_maxregs sketch
     bank.addHolding(0, hr, COUNT);
     bank.addInputs(0, ir, COUNT);
     bank.addCoils(0, coils, 2000);

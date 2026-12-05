@@ -255,3 +255,30 @@ ya estaba corregida en el commit siguiente.
   que no se distinguen sólo por el archivo de resultados, no por el informe.
 - **No hay automatización.** `run_bench.sh` necesita que alguien ejecute los
   comandos; no hay integración continua de hardware.
+
+---
+
+## 10. Política de trabajo: cada firmware identifica su placa
+
+Regla permanente del banco, escrita en `scripts/hw/firmware/board_id.h` y en
+`docs/BENCH.md` (y su traducción):
+
+| Sitio | Qué | Ejemplo |
+|---|---|---|
+| **Registro 0 de holding** | `0xB0xx`; el byte bajo nombra la placa | `0xB004` = STM32F411 |
+| **Consola** | cada línea empieza con la etiqueta | `[F411] req=4901 resp=4901` |
+
+Códigos: `01` Nano, `02` WROOM, `03` S3, `04` F411, `08` cualquier `*_maxregs`;
+`05..07` libres.
+
+Por qué es política y no comodidad: el ESP32-WROOM y el STM32F411 empiezan su
+bloque en 0x1000, así que **el mapa no identifica la placa**.  Distinguirlos por
+el mapa costó horas persiguiendo una pasarela "rota" que era otra placa en el
+adaptador equivocado.
+
+Cumplimiento comprobado con `scripts/hw/check_identities.sh`: **11/11** firmwares
+identifican su placa.  Al escribir la política faltaban cinco (los cuatro
+`*_maxregs` y el cliente TLS), más el gateway, que no estampaba `HR0`; los seis
+están corregidos y todos compilan.
+
+Una corrida del banco que no puede decir qué placa respondió no es una medición.

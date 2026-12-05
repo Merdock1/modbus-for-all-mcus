@@ -6,6 +6,12 @@
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 #include "certs.h"
+#include "board_id.h"
+
+// Policy: this firmware says which board it is.  As a TLS *client* it has no
+// register map of its own, so the identity is in the console tag and in the
+// boot line; the server side records the client certificate CN as well.
+#define BOARD_TAG "[WROOM-TLS] "
 #if __has_include("modbus_epoch.h")
   #include "modbus_epoch.h"
 #else
@@ -32,7 +38,9 @@ void setup() {
     Serial.begin(115200);
     delay(300);
     Serial.println();
+    Serial.print(BOARD_TAG);
     Serial.println("=== ESP32 Modbus TCP-over-TLS client (mutual auth) ===");
+    Serial.print(BOARD_TAG); Serial.print("board id 0x"); Serial.println(boardId(MODBUS_BOARD_WROOM), HEX);
     // The TLS stack logs the exact reason a certificate is rejected; the Arduino
     // wrapper then returns a generic error, so the log is the only way to see it.
     esp_log_level_set("ssl_client", ESP_LOG_VERBOSE);
@@ -132,7 +140,7 @@ void loop() {
         const bool ok = tls.connect(SERVER_IP, SERVER_PORT);
         Serial.print("TLS connect="); Serial.print(ok ? 1 : 0);
         Serial.print(" handshake="); Serial.print(millis() - hs); Serial.println(" ms");
-        if (ok) { up = true; Serial.println("TLS session up"); }
+        if (ok) { up = true; Serial.print(BOARD_TAG); Serial.println("TLS session up"); }
     }
     if (!up) return;
     if (!busy && tls.connected() && millis() - lastPoll >= 2000) {
