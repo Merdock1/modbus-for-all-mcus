@@ -14,6 +14,25 @@ reproduced.
 | `battery_speed.py` | RTT and validity sweep across baud rates against a slave with a console command to change speed |
 | `battery_gateway.py` | End-to-end Modbus/TCP to RTU gateway check |
 | `battery_slave_via_gateway.py` | The full function set on a slave reached through a gateway |
+| `firmware/` | The sketches each battery needs, with their `platformio.ini` (H-2) |
+
+## Firmware
+
+`scripts/hw/firmware/` holds the four sketches the batteries expect, each with
+its own `platformio.ini`:
+
+| Folder | Board | Map |
+|---|---|---|
+| `nano_slave` | Arduino Nano, SoftwareSerial D2/D3 (8N1) | 8 HR at 0x3000, 4 IR at 0x4000, 8 coils, 4 DI |
+| `wroom_slave` | ESP32-WROOM, UART1 GPIO16/17 (8E1) | 16 HR at 0x1000, 8 IR at 0x2000, 16 coils, 8 DI; `B<baud>` on the console changes the rate |
+| `f411_slave` | STM32F411, Serial2 A2/A3 (8E1) | same as the WROOM |
+| `s3_gateway` | ESP32-S3, TCP 502 to RTU UART1 | needs `WIFI_SSID` and `WIFI_PASS` in the environment |
+
+## Idempotent batteries
+
+`battery_rtu_slave.py` saves the slave map first, puts a known state, checks the
+echo of every write and restores what it found at the end, so it can run twice
+with the same result.  Pass `--board` and `--parity` for the board under test.
 
 ## Requirements
 
