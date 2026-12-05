@@ -1,8 +1,0 @@
-=== RTU slave battery: nano via /dev/ttyUSB3 (unit 1) ===
-  FAIL  FC03 read 4 holding                          [] 500.8ms
-  FAIL  FC04 read 4 inputs                           []
-Traceback (most recent call last):
-  File "/home/merdock/Documentos/deepseek-harness/Mi_GitHub/modbus-for-all-mcus/scripts/hw/battery_rtu_slave.py", line 112, in <module>
-    check("FC01 read coils (idle)", ok and d[3] == 0x00, f"byte={d[3]:#04x} of {NCOIL}")
-                                                                 ~^^^
-IndexError: index out of range

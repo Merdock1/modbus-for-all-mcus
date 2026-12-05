@@ -4,6 +4,47 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 `audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
+## [Unreleased] — hardware session and audit 9 (2026-12-05)
+
+Two library defects found while running the library on four boards, and the
+bench that found them.  Reports: `audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
+(R8-1), `audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) and the response
+in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
+
+### Fixed
+
+- **R8-1** the RTU receiver no longer ties frame boundaries to the sketch's loop
+  period.  `task()` timed t1.5/t3.5 from the moment it *read* each byte, so a
+  `loop()` longer than 1.5 characters looked like a gap on the wire and the frame
+  was dropped: at 9600 bps a loop of 1.7 ms was enough to stop answering, and at
+  115200 the limit was 142 us.  A sketch polling a sensor never works.  Silence is
+  now measured only when the receive buffer is empty, and in the ambiguous case
+  the CRC decides.  **Behaviour change:** a sketch with a slow `loop()` starts
+  answering; the limit is now the UART receive buffer (64 B on AVR, 256 B on
+  ESP32), documented in `docs/PROTOCOL.md`.  Cost: one `bool` of RAM.
+- **A9-2** `TcpServerPort` asks `connected()` only when the next piece of the
+  frame has not arrived yet.  On Arduino-ESP32 `connected()` reads `errno` after a
+  zero-length `recv()`, and a `recv()` that returns data does not clear it, so a
+  socket with pending bytes could be dropped because of an error belonging to
+  another connection: a request split into two TCP writes was reset
+  intermittently.  Measured after the change: 30 of 30 rounds of the failing
+  scenario.  New `PortStats::disconnects` counts closes the library did not ask
+  for.
+- **E-1** `SERIAL_8E1` is 1041 on STM32 and was truncated to 17 by a `uint8_t`
+  parameter, so the UART was configured wrongly on ARM.  The serial-format
+  parameter is `uint32_t` throughout.  **Compatibility:** any sketch passing a
+  format wider than 8 bits now works; narrower values behave as before.
+
+### Added
+
+- `PortStats::disconnects`: connection closes the TCP server did not request.
+- Two regression tests for R8-1 (`test_rtu_slow_loop_still_receives_*`) that fail
+  against the previous receiver.
+- `scripts/hw/`: eleven bench firmwares, every one identifying its board in HR0
+  and in its console tag, plus `whois.py`, `check_identities.sh`,
+  `check_no_secrets.sh`, the batteries and the TLS bench.
+- `docs/BENCH.md`: the boards, the wiring and the traps of the bench.
+
 ## [Unreleased] — external "Gemini" report / G7 (2026-12-03)
 
 Fixes for the external report `informe_de_auditor_a_y_mejoras_librer_a_modbus

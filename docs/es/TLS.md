@@ -122,3 +122,21 @@ mutua en ambos sentidos.
 
 La matriz completa de requisitos SEC y el plan detallado están en
 [`../TLS.md`](../TLS.md).
+
+## Decisiones abiertas
+
+- D-3 (autorización por rol): ¿aprobada? por defecto, denegar.
+- D-4 (suite de sólo autenticación NULL-SHA256): incluirla desactivada.
+- Qué placas de nivel X se prueban oficialmente en CI (D-6).
+- Formato de almacenamiento de certificados por plataforma.
+
+El cliente es experimental tras compilar en ESP32 y ESP8266.  El servidor es
+experimental tras compilar en ESP8266; la prueba con un par OpenSSL y la política
+de autorización por rol siguen pendientes antes de llamarlo listo para producción.
+
+Estado medido el 2026-12-05: el **cliente** de ESP32 contra un servidor en el PC
+funciona con autenticación mutua (`TLS connect=1 handshake=1311 ms`, y el servidor
+registra el CN del cliente).  El **servidor** TLS no existe en Arduino-ESP32: el
+núcleo no expone socket seguro de servidor, así que el servidor sólo está
+disponible en ESP8266.  Las trampas medidas están en la sección de provisión de
+certificados de arriba.

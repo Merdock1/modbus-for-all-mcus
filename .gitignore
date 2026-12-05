@@ -24,3 +24,7 @@ scripts/hw/firmware/wroom_tls_client/src/modbus_epoch.h
 scripts/hw/firmware/wroom_tls_client/src/certs.h
 __pycache__/
 *.pyc
+
+# Bench evidence: the environment files list USB serial numbers and a MAC
+# address, so the runs stay in local/bench-results/ (run_bench.sh writes there).
+audits/hw/results/

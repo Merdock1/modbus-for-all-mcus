@@ -19,6 +19,20 @@ del núcleo listo para producción.
 | FC03 maximo en una peticion | 125 registros y 2000 bobinas en WROOM, S3 y F411; 60 registros en el Nano (2 KB de RAM) |
 | TLS, medido | cliente ESP32-WROOM contra un servidor en el PC, autenticacion mutua, MBAP sobre TLS funcionando |
 
+## Estado de las auditorías (informes en audits/)
+
+- **C1–C5**: corregidos (bucle FC2B, ADU RTU de 256 bytes, límites de
+  fichero/FC17, copias de pila/Frame).
+- **A1–A11**: formato FC18, FC10/17 atómicos, política y cola de la pasarela,
+  excepciones, eco y difusión del cliente, tokens TCP, FC15/FC2B.  A9 se reabrió
+  en la reauditoría del 2026-12-01; el modo sólo escucha, el orden de eventos, los
+  bytes APP y los contadores 0x0B-0x12 están corregidos (0x10/0x11 desde
+  resultados NAK/ocupado, 0x12 desde desbordamientos del puerto).
+- **M1/M2/M6/M7, N2/N8/N9/N10/N11**: corregidos.
+- **CONF §9**: primera y última dirección, bloque máximo, desbordamiento,
+  unidad 255.
+- Humo de fuzz: 5000 tramas PDU + 5000 flujos RTU.
+
 ## Auditoría integral 2026-12-02 (5.0.0-beta.2)
 
 - **T1**: `Server::onAuthorizePeer` recibe `PeerInfo` (IPv4, puerto remoto, slot
@@ -89,6 +103,23 @@ El propietario ratificó los cuatro cambios de API propuestos tras la auditoría
 3. `RegisterBank::count()` con retorno `uint32_t`.
 4. Callback de broadcast inmediato como contrato documentado (sin respuesta
    diferida).
+
+## Reauditoría 2026-12-01
+
+- **R1/R2**: límite de PDU ASCII corregido; el decodificador en flujo cabe en el
+  Nano (1053/1230 B).
+- **R3**: FC08/03 cambia el delimitador **final** (`CHAR 00`) y lo devuelve bien.
+- **R4/R5**: el modo sólo escucha suprime todas las respuestas salvo procesar
+  FC08/01; el contador de eventos cuenta los mensajes correctos; el registro de
+  eventos va de más nuevo a más viejo con los bits APP de recepción y envío.
+- **R6**: 0B/0C/0E actualizados; 0x10/0x11 desde resultados NAK/ocupado y 0x12
+  desde desbordamientos del puerto.
+- **R7/R8**: la autorización de difusión es silenciosa; se comprueban el cambio
+  de turno de difusión y las transacciones serie pendientes.
+- **R9/M1/M5/R11**: excepciones 05/06/08/0A/0B en los hooks; FC 0 y ≥0x80
+  silenciosas; filtrado por unidad serie; Busy cuando no hay hueco libre.
+- **R10**: los transportes compilan con `-Werror` en CI.
+- Ejemplos: cabeceras didácticas, USER SETTINGS, ASCII 7E1, notas de RAM.
 
 ## Auditoría externa "Gemini" 2026-12-03 (G7)
 

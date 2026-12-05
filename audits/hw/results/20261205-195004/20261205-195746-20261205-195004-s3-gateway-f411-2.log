@@ -1,6 +1,0 @@
-Modbus for All MCUs - auditor battery   20261205-195746   seed 1796511466
-command: tcp 192.168.1.23 --port 502 --soak 1000 --label 20261205-195004-s3-gateway-f411-2
-
---- Discovery
-map from address 0: 0 holding, 8 input registers, 7 coils, 0 discrete inputs
-STOP: the device does not answer FC03 for 7 holding registers at address 0. Check wiring, speed, parity and unit.

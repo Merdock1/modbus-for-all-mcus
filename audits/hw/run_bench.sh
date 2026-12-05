@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs every hardware battery that the current bench can serve and keeps the
-# evidence in audits/hw/results/<date>/ for the auditor.
+# evidence in local/bench-results/<date>/ by default: those files carry USB serial
+# numbers and a MAC address, so they stay out of git.  Set OUT_ROOT to change it.
 #
 #   bash audits/hw/run_bench.sh
 #
@@ -18,7 +19,7 @@ WROOM_PORT="${WROOM_PORT:-}"
 SOAK="${SOAK:-1000}"
 PY="${PYTHON:-python3}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT="audits/hw/results/$STAMP"
+OUT="${OUT_ROOT:-local/bench-results}/$STAMP"
 mkdir -p "$OUT"
 SUMMARY="$OUT/00-summary.txt"
 say() { echo "$*" | tee -a "$SUMMARY"; }
@@ -81,7 +82,7 @@ if reach "$GATEWAY" "$GATEWAY_PORT"; then
   step 40-auditor-gateway-second-pass $PY audits/hw/auditor_battery.py tcp "$GATEWAY" --port "$GATEWAY_PORT" --soak "$SOAK" --label "$STAMP-s3-gateway-f411-2"
 fi
 
-mv audits/hw/results/*-"$STAMP"-*.log "$OUT"/ 2>/dev/null
+mv "${OUT_ROOT:-local/bench-results}"/*-"$STAMP"-*.log "$OUT"/ 2>/dev/null
 echo
 echo "================ summary ================"
 cat "$SUMMARY"
