@@ -36,7 +36,33 @@ Todo va a 9600 8E1 en el lado RS-485 y 8N1 en SoftwareSerial, que no admite
 paridad.  Los cables son cortos: una trama partida o un byte corrompido en este
 banco es un problema de cableado o de compilación, no de longitud de línea.
 
-## Distinguir las placas
+## Política: cada firmware identifica su placa
+
+**Cada firmware del banco debe decir qué placa es, en dos sitios.**  Es una regla
+de trabajo, no una sugerencia: un registro o una captura tiene que poder leerse
+solo, y un mapa de registros no es una identidad.  El ESP32-WROOM y el STM32F411
+empiezan su bloque de holding en 0x1000, y distinguirlos solo por el mapa costó
+horas persiguiendo una pasarela "rota" que era otra placa en el adaptador
+equivocado.
+
+| Sitio | Qué | Ejemplo |
+|---|---|---|
+| **Registro 0 de holding** | `0xB0xx`, el byte bajo nombra la placa | `0xB004` = STM32F411 |
+| **Consola** | cada línea empieza con la etiqueta de la placa | `[F411] req=4901 resp=4901` |
+
+Los códigos viven en una sola cabecera, `scripts/hw/firmware/board_id.h`, y
+`whois.py` imprime la identidad de cada puerto serie y de la pasarela.
+
+### Añadir una placa
+
+1. Toma el siguiente código libre (0x05..0x07 están libres) y añádelo a `board_id.h`.
+2. Tras rellenar el mapa, `hr[0] = boardId(MODBUS_BOARD_<PLACA>);`
+3. Imprime `BOARD_TAG` antes de cada línea de consola.
+4. Ninguna herramienta debe sobrescribir HR0; las baterías lo dejan y lo reportan.
+
+Una corrida del banco que no puede decir qué placa respondió no es una medición.
+
+## Qué placa respondió
 
 Dos placas se confundían antes (WROOM y F411 empiezan su mapa en 0x1000), lo que
 costó horas.  Ahora cada firmware del banco publica su identidad:

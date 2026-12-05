@@ -36,7 +36,33 @@ Everything is 9600 8E1 on the RS-485 side and 8N1 on SoftwareSerial, which canno
 do parity.  The cables are short; a split frame or a corrupted byte on this bench
 is a wiring or firmware-build problem, not a line-length problem.
 
-## Telling the boards apart
+## Policy: every firmware identifies its board
+
+**Every bench firmware must say which board it is, in two places.**  This is a
+working rule, not a suggestion: a log or a capture has to be readable on its own,
+and a register map is not an identity.  The ESP32-WROOM and the STM32F411 both
+start their holding block at 0x1000, and telling them apart by the map alone cost
+hours of chasing a "broken" gateway that was a different board on the wrong
+adapter.
+
+| Place | What | Example |
+|---|---|---|
+| **Holding register 0** | `0xB0xx`, low byte names the board | `0xB004` = STM32F411 |
+| **Console** | every line starts with the board tag | `[F411] req=4901 resp=4901` |
+
+The codes live in one header, `scripts/hw/firmware/board_id.h`, and `whois.py`
+prints the identity for every serial port and for the gateway.
+
+### Adding a board
+
+1. Take the next free code (0x05..0x07 are free) and add it to `board_id.h`.
+2. After the map is filled, `hr[0] = boardId(MODBUS_BOARD_<BOARD>);`
+3. Print `BOARD_TAG` before every console line.
+4. Never let a tool overwrite HR0; the batteries leave it alone and report it.
+
+A bench run that cannot say which board answered is not a measurement.
+
+## Which board answered
 
 Two boards used to look identical (the WROOM and the F411 both start their map at
 0x1000), which cost hours.  Every bench firmware now publishes its identity:
