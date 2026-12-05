@@ -101,8 +101,14 @@ GPIO numbers below are for the ESP32 family; `PA2` is STM32 port A pin 2.
   take the format in a `uint8_t`, which truncated it to 17 (an invalid value).
   Since 2026-12-05 the parameter is `uint32_t` in `Port::configureSerial`,
   `Server::begin`, `Client::begin` and the easy layer.
-- Loading without an ST-Link: hold **BOOT0**, pulse **NRST**, release BOOT0,
-  then `pio run -t upload` with `upload_protocol = dfu`.
+- **Loading.** DFU over the board's USB works once the board is really in
+  DFU: hold **BOOT0**, pulse **NRST**, release BOOT0, then
+  `pio run -t upload` with `upload_protocol = dfu`.  Measured on this clone:
+  the DFU device appears, but a board whose USB port is behind a weak hub
+  disappears again with `device descriptor read/64, error -71`; connecting the
+  board straight to the PC fixed it.  An ST-Link V2 over SWD (SWDIO = A13,
+  SWCLK = A14, common GND) also works, but it is only needed when the USB path
+  fails; both boards must not be powered from two sources at once.
 - 3.3 V logic.  Never wire it directly to a 5 V board.
 
 ## ESP8266 (NodeMCU)
