@@ -64,7 +64,8 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 ```
 
 `ModbusRtuMaster` hace lo mismo para un maestro: se describe la tabla de sondeo
-una vez y se llama `task()` en `loop()`. Ver [docs/es/API.md](docs/es/API.md).
+una vez y se llama `task()` en `loop()`. Ver [docs/es/API.md](docs/es/API.md) y los pines serie de cada placa en
+[docs/es/PINS.md](docs/es/PINS.md).
 
 Aviso de escritura: `server.onWrite(callback)` se ejecuta una vez por escritura
 aceptada del maestro (FC05/06/0F/10/16/17) y permite guardar un setpoint o

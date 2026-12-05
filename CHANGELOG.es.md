@@ -96,6 +96,12 @@ geminis.md`, reproducidas sonda por sonda; la evaluación está en
 
 ### Corregido
 
+- **Formato de UART truncado en STM32.** `SERIAL_8E1` vale 1041 (0x411) en
+  STM32, más ancho que 8 bits, y la librería lo recibía en un `uint8_t`: se
+  truncaba a 17, un valor inválido, así que el formato por defecto se aplicaba
+  mal en ARM. El parámetro es `uint32_t` en `Port::configureSerial`, `RtuPort`,
+  `AsciiPort`, `Server::begin`, `Client::begin` y la capa fácil. Se detectó
+  compilando para `blackpill_f411ce`; compatible con las llamadas existentes.
 - Capa fácil sobre un `Stream`: los constructores de `Stream&` no guardan la
   UART, así que `begin(baud, config)` no puede reconfigurar la velocidad; la
   documentación lo dice en vez de insinuar que la llamada cambia el baudrate.

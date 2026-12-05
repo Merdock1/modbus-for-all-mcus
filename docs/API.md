@@ -59,7 +59,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `holding(first, values, count)` | FC03/06/10/17 map |
 | `coils(first, values, count)` | FC01/05/0F map |
 | `inputs(first, values, count)` / `discretes(...)` | FC04 / FC02, read-only for the master |
-| `begin(baud = 9600, config = SERIAL_8E1)` | Configure UART and start; `false` on a bad address |
+| `begin(baud = 9600, config = SERIAL_8E1)` | Configure UART and start; `false` on a bad address.  `config` is `uint32_t`: on STM32 `SERIAL_8E1` is 1041 |
 | `begin(baud, config, rxPin, txPin)` | ESP32 only: the same, on the given UART pins |
 | `task()` | Serve the bus; never put `delay()` around it |
 | `errorCount()` | CRC + framing errors seen on the bus |
@@ -94,6 +94,16 @@ lines and `MODBUS_EASY_BLOCKS` blocks, 4 each by default.
 When the sketch needs TCP, TLS, several ports, gateways or the aggressive
 memory control, use the full API below.  `ModbusEasy.h` sits on top of it and
 nothing prevents mixing them.
+
+### Serial pins and parity
+
+`begin(baud, config)` configures a `HardwareSerial`.  With a `Stream&`
+(`SoftwareSerial`, or a port the sketch opened) the library cannot set the
+format: the byte rate is recorded for the frame timing, but the sketch owns the
+parity.  `SoftwareSerial` on AVR is always **8N1**, while Modbus RTU asks for
+8E1, so use it for bench tests and not for a real bus.  Measured on a Nano:
+valid up to 19200, 97 % of frames at 9600, nothing at 1200 or 57600.  See
+[PINS.md](PINS.md) for the pins of each board.
 
 ## `modbus::Coil`
 
