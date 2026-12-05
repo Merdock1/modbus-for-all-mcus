@@ -1,0 +1,61 @@
+# Hardware test batteries
+
+Scripts that drive a real board over an adapter.  They are not part of the CI:
+each needs a board flashed with the matching test sketch and a serial adapter
+wired to its Modbus UART.  Kept here so the measurements in `docs/` can be
+reproduced.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `modbus_rtu.py` | Modbus RTU client over pyserial (FC01-06, 0F, 10, 16, 17, 18, 22, 23, broadcast) |
+| `battery_rtu_slave.py` | The full slave battery: every function, exceptions, silence cases, throughput |
+| `battery_speed.py` | RTT and validity sweep across baud rates against a slave with a console command to change speed |
+| `battery_gateway.py` | End-to-end Modbus/TCP to RTU gateway check |
+
+## Requirements
+
+```bash
+pip install pyserial
+```
+
+## Usage
+
+```bash
+# A board flashed as an RTU slave (unit 1) on /dev/ttyUSB1, 9600 8E1
+python3 scripts/hw/battery_rtu_slave.py /dev/ttyUSB1 --board wroom
+
+# The same board on a SoftwareSerial port (8N1 only)
+python3 scripts/hw/battery_rtu_slave.py /dev/ttyUSB3 --board nano --parity none
+
+# Speed sweep; the slave sketch reads "B<baud>" on its console
+python3 scripts/hw/battery_speed.py /dev/ttyUSB2 /dev/ttyUSB1
+
+# Gateway reachable at a given IP, with a slave behind its UART
+python3 scripts/hw/battery_gateway.py 192.168.1.23
+```
+
+## Results on 2026-12-05
+
+| Board | Role | Battery | Result |
+|---|---|---|---|
+| Arduino Nano | RTU slave on D2/D3 (8N1) | full | 17/17 |
+| ESP32-WROOM | RTU slave on UART1 (GPIO16/17) | full | 17/17 |
+| ESP32-WROOM | Modbus/TCP server | TCP | 9/9 |
+| ESP32-S3 + STM32F411 | gateway TCP<->RTU | gateway | core verified, 50/50 in a row |
+| ESP32-WROOM | RTU slave | speed 1200..115200 | 200/200 at every rate |
+
+Functions exercised on hardware for the first time by these batteries: FC22
+(mask write), FC23 (read/write multiple), broadcast writes (unit 0), unit 0xFF
+on TCP, and the TCP-to-RTU gateway.
+
+## Traps found on the bench
+
+- **Start the TCP server after WiFi is connected.** Calling `Gateway::begin()`
+  (or `TcpServerPort::begin()`) before the network stack is up makes ESP32
+  abort in a reboot loop: `assert failed: tcpip_send_msg_wait_sem ...`.
+- **`SoftwareSerial` is 8N1 only.** A battery run at 8E1 against a Nano on
+  D2/D3 returns corrupted bytes; use `--parity none` there.
+- **Reset the slave between runs.** A board that keeps running retains the
+  values written by the previous battery, so an "idle" expectation fails.

@@ -98,6 +98,12 @@ geminis.md`, reproduced probe by probe; the evaluation is in
 - `Client`, `Server`, `RtuPort` and `Pdu` public methods are documented with
   `/** */` comments, including every function code the parser implements.
 
+### Added
+
+- Hardware test batteries under `scripts/hw/`: a full RTU slave battery (every
+  function, exceptions, silence cases, throughput), a baud-rate sweep and an
+  end-to-end gateway check, with the measurements they produced.
+
 ### Fixed
 
 - **UART format truncated on STM32.** `SERIAL_8E1` is 1041 (0x411) on STM32,

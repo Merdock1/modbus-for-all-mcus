@@ -127,6 +127,27 @@ flash string (`F()`), elsewhere `const char*`.  `Serial.print(toString(r))`
 works everywhere.  On AVR a `const char*` variable no longer accepts it; use
 `modbus::Text`.  Do not wrap it in `String`: that copies the text to RAM.
 
+### Starting a TCP port on ESP32
+
+Open the network port only after the network stack is up.  On ESP32, calling
+`TcpServerPort::begin()` (directly or through `Gateway::begin()`) before
+`WiFi.status() == WL_CONNECTED` aborts in a reboot loop:
+
+```
+assert failed: tcpip_send_msg_wait_sem IDF/components/lwip/lwip/src/api/tcpip.c
+```
+
+Construct the port as a global (it stores the port number), connect WiFi in
+`setup()`, and call `begin()` afterwards.  This was measured on an
+ESP32-WROOM-32 (2026-12-05).
+
+### When the upstream slave does not answer
+
+A `Gateway` reports exception **0x0B** (Gateway Target Failed to Respond) to the
+TCP client, which is what the Modbus specification requires.  The gateway keeps
+serving other units; it does not hang and does not invent a response.  Verified
+on hardware by removing the RTU slave while a TCP client was polling.
+
 ## RegisterBank
 
 ```cpp
