@@ -94,6 +94,13 @@ geminis.md`, reproducidas sonda por sonda; la evaluación está en
 - Métodos públicos de `Client`, `Server`, `RtuPort` y `Pdu` documentados con
   `/** */`, incluida cada función que implementa el analizador.
 
+### Añadido
+
+- Baterías de prueba de hardware en `scripts/hw/`: batería completa de esclavo
+  RTU (todas las funciones, excepciones, casos de silencio, rendimiento), barrido
+  de velocidades y comprobación de pasarela de extremo a extremo, con las
+  mediciones que produjeron.
+
 ### Corregido
 
 - **Formato de UART truncado en STM32.** `SERIAL_8E1` vale 1041 (0x411) en
