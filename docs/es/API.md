@@ -60,7 +60,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `holding(first, values, count)` | Mapa FC03/06/10/17 |
 | `coils(first, values, count)` | Mapa FC01/05/0F |
 | `inputs(...)` / `discretes(...)` | FC04 / FC02, sólo lectura para el maestro |
-| `begin(baud = 9600, config = SERIAL_8E1)` | Configura la UART y arranca; `false` con dirección inválida |
+| `begin(baud = 9600, config = SERIAL_8E1)` | Configura la UART y arranca; `false` con dirección inválida.  `config` es `uint32_t`: en STM32 `SERIAL_8E1` vale 1041 |
 | `begin(baud, config, rxPin, txPin)` | Solo ESP32: igual, en los pines indicados |
 | `task()` | Atiende el bus; nunca le pongas `delay()` alrededor |
 | `errorCount()` | Errores CRC y de framing vistos en el bus |
@@ -95,6 +95,16 @@ se reintenta sin contar fallo. Tamaños: `MODBUS_EASY_POLLS` líneas y
 Cuando el sketch necesite TCP, TLS, varios puertos, pasarelas o control fino de
 memoria, usa la API completa de abajo. `ModbusEasy.h` está encima y se puede
 combinar.
+
+### Pines serie y paridad
+
+`begin(baud, config)` configura una `HardwareSerial`.  Con un `Stream&`
+(`SoftwareSerial` o un puerto abierto por el sketch) la librería no puede fijar
+el formato: registra la velocidad para los tiempos de trama, pero la paridad es
+del sketch.  `SoftwareSerial` en AVR es siempre **8N1**, mientras que Modbus RTU
+pide 8E1, así que úsalo para pruebas de banco y no para un bus real.  Medido en
+un Nano: válido hasta 19200, 97 % de tramas a 9600, nada a 1200 ni 57600.  Ver
+[PINS.md](PINS.md) para los pines de cada placa.
 
 ## `modbus::Coil`
 

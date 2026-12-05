@@ -100,6 +100,12 @@ geminis.md`, reproduced probe by probe; the evaluation is in
 
 ### Fixed
 
+- **UART format truncated on STM32.** `SERIAL_8E1` is 1041 (0x411) on STM32,
+  wider than 8 bits, and the library took it in a `uint8_t`: it was truncated
+  to 17, an invalid value, so the default format was applied wrongly on ARM.
+  The parameter is `uint32_t` in `Port::configureSerial`, `RtuPort`,
+  `AsciiPort`, `Server::begin`, `Client::begin` and the easy layer.  Found by
+  compiling for `blackpill_f411ce`; source compatible for every existing call.
 - Easy layer on a `Stream`: the `Stream&` constructors keep no UART handle, so
   `begin(baud, config)` cannot reconfigure the speed; the docs now say so
   instead of implying a no-op call changes the baud rate.

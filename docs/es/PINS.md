@@ -1,0 +1,135 @@
+# Pines serie por plataforma
+
+Qué UART y qué pines usar para Modbus en cada placa soportada. Todo lo que sigue
+se comprobó en hardware real el 2026-12-05, salvo donde la fila diga lo
+contrario.
+
+## La regla
+
+Modbus RTU necesita una UART por hardware. Cada placa tiene una UART de
+"consola", normalmente la que va al puente USB; déjala para los logs y dale a
+Modbus otra. Cuando la placa solo tiene una UART, la consola y el bus deben
+compartirla y no se pueden imprimir logs mientras el bus está funcionando.
+
+Cruza las líneas y comparte la masa:
+
+```
+placa A TX ──▶ placa B RX
+placa A RX ◀── placa B TX
+GND ─────────────── GND
+```
+
+Los números GPIO son de la familia ESP32; `PA2` es el pin 2 del puerto A del
+STM32.
+
+## Arduino Nano / Uno (ATmega328P)
+
+| Uso | Pines | Objeto |
+|---|---|---|
+| Modbus (puente USB) | D0 = RX, D1 = TX | `Serial` |
+| Modbus (segundo puerto) | D2 = RX, D3 = TX | `SoftwareSerial` |
+
+- Una sola UART por hardware. D0/D1 es esa, y además es la consola USB, así que
+  logs y Modbus no pueden compartirla.
+- `SoftwareSerial` es solo 8N1: Arduino no permite paridad en un puerto
+  bit-banged, y Modbus RTU pide 8E1. Sírvete de él para pruebas de banco, no
+  para un bus real.
+- Límites medidos en un Nano: de 2400 a 19200 baudios funcionan; 1200 y 57600
+  no. A 9600, 97 de 100 tramas seguidas fueron válidas en D2/D3, frente a 100
+  de 100 en la UART por hardware.
+- La placa es de 5 V. No la cablees directo a una placa de 3,3 V sin un
+  conversor de nivel o un transceptor RS-485.
+
+## ESP32-WROOM-32 (DevKit V1)
+
+| Uso | Pines | Objeto |
+|---|---|---|
+| Consola / logs | GPIO1 = TX0, GPIO3 = RX0 | `Serial` (puente USB) |
+| Modbus | GPIO16 = RX, GPIO17 = TX | `Serial1` o `begin(baud, config, rx, tx)` |
+
+- La UART1 está libre y se puede enrutar a cualquier GPIO. GPIO16/17 es el par
+  habitual y el que se midió aquí.
+- Evita GPIO6 a GPIO11 (flash), GPIO0 (boot), GPIO2, GPIO12 y GPIO15
+  (strapping) y GPIO34 a GPIO39 (solo entrada).
+- `EasyRtuSlave::begin(baud, config, rxPin, txPin)` se verificó en esta placa
+  (E7-1): el servidor respondió correctamente a FC01, FC03, FC05, FC04, FC06 y
+  FC11, y rechazó un coil no mapeado con excepción 02.
+- Lógica de 3,3 V.
+
+## ESP32-S3 (DevKit / WROOM-1)
+
+| Uso | Pines | Objeto |
+|---|---|---|
+| Consola / logs (puerto `COM`) | GPIO43 = TX0, GPIO44 = RX0 | `Serial` |
+| Consola (puerto `USB`) | GPIO19 = D-, GPIO20 = D+ | USB CDC, no es una UART |
+| Modbus | GPIO16 = RX, GPIO17 = TX | `Serial1` o la sobrecarga de pines |
+
+- `TX` y `RX` de `pins_arduino.h` son GPIO43/44 en esta familia: ese es el
+  puente del puerto `COM`, así que es la consola.
+- El puerto `USB` es USB, no una UART; no puede llevar Modbus RTU.
+- No uses GPIO26 a GPIO32 si el módulo tiene PSRAM octal, ni GPIO3, GPIO45 y
+  GPIO46 (strapping).
+- Verificado: configurado como maestro en GPIO16/17, leyó a un STM32F411
+  esclavo 14 veces seguidas sin errores.
+- Si la placa tiene los dos puertos USB, conecta solo uno: con ambos puestos
+  los nombres de puerto se intercambian y la consola puede parecer muerta.
+
+## STM32F411 (WeAct Black Pill, `blackpill_f411ce`)
+
+| Uso | Pines | Objeto |
+|---|---|---|
+| Consola / logs | USB CDC | `Serial` |
+| Modbus | **A2 = TX (PA2), A3 = RX (PA3)** | `Serial2` |
+| Modbus (alternativa) | PA9 = TX, PA10 = RX | `Serial1` |
+| Modbus (alternativa) | PC6 = TX, PC7 = RX | `Serial6` |
+
+- El F411CE tiene tres USART, no seis: `Serial1`, `Serial2` y `Serial6`. No hay
+  `Serial3`, `Serial4` ni `Serial5` en este chip.
+- El núcleo Arduino de STM32 **no** instancia `Serial2` salvo que la compilación
+  defina `HAVE_HWSERIAL2`. Sin eso el enlace falla con
+  `undefined reference to 'Serial2'`. Añade a `platformio.ini`:
+
+  ```ini
+  build_flags =
+      -DUSBCON -DUSBD_USE_CDC
+      -DHAVE_HWSERIAL1 -DHAVE_HWSERIAL2 -DHAVE_HWSERIAL6
+      -DPIN_SERIAL2_RX=PA3 -DPIN_SERIAL2_TX=PA2
+  ```
+
+- **No uses PA9 para Modbus** mientras uses el USB: en esta placa PA9 también
+  controla la alimentación del USB.
+- `SERIAL_8E1` vale **1041** en STM32, más ancho que 8 bits. La librería recibía
+  el formato en un `uint8_t`, que lo truncaba a 17 (un valor inválido). Desde el
+  2026-12-05 el parámetro es `uint32_t` en `Port::configureSerial`,
+  `Server::begin`, `Client::begin` y la capa fácil.
+- Para cargar sin ST-Link: mantén **BOOT0**, pulsa **NRST**, suelta BOOT0 y
+  lanza `pio run -t upload` con `upload_protocol = dfu`.
+- Lógica de 3,3 V. Nunca lo cablees directo a una placa de 5 V.
+
+## ESP8266 (NodeMCU)
+
+| Uso | Pines | Objeto |
+|---|---|---|
+| Consola / logs | GPIO1 = TX, GPIO3 = RX | `Serial` |
+| Modbus | GPIO1/GPIO3 | `Serial` (pero entonces no hay consola) |
+
+- Una sola UART, compartida con el puente USB.
+- La compilación de ESP8266 mantiene `SerialConfig` como enum de 8 bits; la
+  librería convierte explícitamente el valor ensanchado.
+
+## Combinar placas
+
+| Enlace | ¿Directo? | Nota |
+|---|---|---|
+| ESP32 ↔ ESP32 | sí | ambos 3,3 V |
+| ESP32 ↔ STM32 | sí | ambos 3,3 V, medido |
+| ESP32 ↔ placa AVR | **no** | 5 V en el lado AVR, usa conversor o RS-485 |
+| STM32 ↔ placa AVR | **no** | por el mismo motivo |
+
+## Lo que no se verificó en hardware
+
+- Los transceptores RS-485 y la conmutación `DePolarity`: la librería se probó
+  solo con enlaces UART directos; no se conectó ningún MAX485.
+- TLS: la librería no tiene servidor TLS para ESP32, así que haría falta un PC o
+  un ESP8266 como contraparte.
+- Todo lo demás listado arriba se midió en las placas que nombra cada sección.
