@@ -27,6 +27,27 @@ its own `platformio.ini`:
 | `wroom_slave` | ESP32-WROOM, UART1 GPIO16/17 (8E1) | 16 HR at 0x1000, 8 IR at 0x2000, 16 coils, 8 DI; `B<baud>` on the console changes the rate |
 | `f411_slave` | STM32F411, Serial2 A2/A3 (8E1) | same as the WROOM |
 | `s3_gateway` | ESP32-S3, TCP 502 to RTU UART1 | needs `WIFI_SSID` and `WIFI_PASS` in the environment |
+| `wroom_tls_client` | ESP32-WROOM, Modbus/TCP over TLS client with mutual auth | talks to `tls_server.py` on the PC |
+
+### TLS on the bench
+
+`gen_certs.sh` creates a test CA and the server and client certificates, and
+rewrites `firmware/wroom_tls_client/src/certs.h`.  The private keys stay out of
+the repository.
+
+```bash
+bash scripts/hw/gen_certs.sh build/tls      # CA + server + client, and certs.h
+cd build/tls && python3 ../../scripts/hw/tls_server.py 1802   # server on the PC
+# flash firmware/wroom_tls_client, then watch its console
+```
+
+The server needs an inbound firewall rule for the port; on this machine `ufw`
+drops incoming traffic by default, so add one for the port you use.
+
+Status: the PC server works (TLS 1.3, client certificate validated by the CA,
+Modbus answers over TLS).  The ESP32 client still rejects the server certificate
+with mbedTLS `-9984`; the handshake fails in about 100 ms, before the client
+sends its own certificate.
 
 ## Idempotent batteries
 
