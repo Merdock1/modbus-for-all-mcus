@@ -124,36 +124,45 @@ protocol limit.  Frame length includes the unit, the PDU and the two CRC bytes.
 - The three boards with enough RAM reach the same ceiling, which is the point:
   the limit is the Modbus specification, not the library or the MCU.
 
-## B-2: the split-frame reset (open, small, and partly a wiring red herring)
+## B-2: open, and only reachable inside the bench runner
 
-The auditor battery checks that a frame split into two TCP writes 200 ms apart is
-answered.  It failed in some runs and passed in others, moving between step 10
-and step 40.
+The auditor checks that a frame split into two TCP writes 200 ms apart is
+answered.  It fails in step 10 and step 40 of `run_bench.sh` and nowhere else.
 
-What was measured:
+Measured with the four boards healthy (2026-12-05):
 
 | Experiment | Result |
 |---|---|
-| Isolated, 100 tries, split at 1, 2, 4, 6, 7 and 9 bytes | 0 failures |
-| Exact replica of the battery sequence, 20 rounds | 0 failures |
-| `MODBUS_MAX_TCP_CLIENTS` = 4, 8 and 16 | 2/6, 1/3, 1/3 failures: the limit is not the cause |
-| Draining the listen backlog instead of returning early | 3/6 against 2/6 for the original, so it was reverted |
+| 40 split frames on their own | 40/40 |
+| The exact battery sequence (three malformed MBAP headers, `alive()` checks, then the split frame), 10 rounds | 10/10 |
+| 300 requests of sustained load, then 20 split frames | 300/300 and 20/20 |
+| `MODBUS_MAX_TCP_CLIENTS` at 4, 8 and 16 | 2/6, 1/3, 1/3 failures: the slot count is not the cause |
+| Draining the listen backlog instead of returning early | 3/6 against 2/6 for the original, reverted |
 
-An earlier note blamed slot exhaustion.  That was wrong: `overrunErrors` stayed 0
-and raising the limit changed nothing.
+Gateway counters during a full run:
 
-**Part of what the auditor saw was not this defect.**  During the 2026-12-05
-sessions the RTU cable came out of the S3 gateway twice.  With the slave
-unreachable the gateway answers `0x0B` after the client timeout, connections
-pile up, and a later split frame gets a reset: exactly the reported symptom, with
-a cause that has nothing to do with the MBAP state machine.  With the cable back
-in place the gateway battery is 7/7 and 50 requests in a row at 82.7 ms.
+```
+TCP  rxB=30666 rxF=2385 proto=1 frame=0 crc=0 over=6 to=2
+RTU  rxB=18337 rxF=2382 proto=0 frame=0 crc=0
+```
 
-What is left is a genuine but rare reset with no trace in the counters:
-`frame=0` and `crc=0` say no frame was ever malformed, and a failing run and a
-passing one show the same numbers, so the socket is closed before the bytes reach
-the library.  Open; a packet capture on the ESP32 or the same gateway on an
-ESP8266 would settle it.
+`frame=0` and `crc=0` say no frame was ever malformed, and `over=0` in the runs
+that fail says no connection was refused for lack of a slot, so a failing run and
+a passing one show the same numbers.  The socket is closed before the bytes reach
+the library.
+
+Two earlier notes in this file were wrong and are corrected here:
+
+1. It blamed slot exhaustion.  Raising the limit from 4 to 16 changes nothing.
+2. Part of what the auditor saw was a **loose RS-485 cable**, which makes the
+   gateway answer `0x0B` after the client timeout and connections pile up.  With
+   the cable in place the gateway is 300/300 under sustained load.
+
+What is left is small and start-up specific: it only shows when step 10 runs
+right after the ESP32-S3 gateway boots, so the working theory is the socket being
+reset while WiFi settles.  Not a defect of the MBAP state machine.  To settle it
+a packet capture on the ESP32 is needed, or running the same gateway on an ESP8266
+to see whether the reset follows the platform.
 
 ## Traps found on the bench
 

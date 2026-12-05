@@ -28,6 +28,21 @@ for _ in range(5):
 
 print("=== Battery A: STM32F411 slave, full map, via S3 gateway ===")
 
+# Idempotent like the RTU battery: snapshot the block, put known values (leaving
+# HR0 as the board identity), and restore what was found before leaving.
+_saved = None
+def snapshot():
+    global _saved
+    b = req(s, 900, 1, bytes([3, 0, 0, 0, 4]))[2]
+    if b[0] == 3 and len(b) >= 10:
+        _saved = struct.unpack(">HHHH", b[2:10])
+def reset_block():
+    req(s, 901, 1, bytes([6, 0, 1, 0x10, 0x01]))
+    req(s, 902, 1, bytes([6, 0, 2, 0x10, 0x02]))
+    req(s, 903, 1, bytes([6, 0, 3, 0x10, 0x03]))
+snapshot()
+reset_block()
+
 # FC03 4 holding (0x1000..)
 _, _, b = req(s, 1, 1, bytes([3,0,0,0,4]))
 vals = struct.unpack(">HHHH", b[2:10]) if b[0]==3 else ()
@@ -87,6 +102,8 @@ check("FC03 count>125 -> exc 03", b[0]==0x83 and b[1]==3, b[:2].hex(' '))
 _, _, b = req(s, 19, 1, bytes([99,0,0,0,1]))
 check("unknown FC -> exc 01", b[0]==0xE3 or (b[0]&0x80 and b[1]==1), b[:2].hex(' '))
 
+if _saved:
+    req(s, 950, 1, bytes([16, 0, 1, 0, 3, 6]) + struct.pack(">HHH", _saved[1], _saved[2], _saved[3]))
 s.close()
 passed = sum(results)
 print(f"\n  RESULT: {passed}/{len(results)} passed")
