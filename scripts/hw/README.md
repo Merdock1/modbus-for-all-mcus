@@ -13,6 +13,7 @@ reproduced.
 | `battery_rtu_slave.py` | The full slave battery: every function, exceptions, silence cases, throughput |
 | `battery_speed.py` | RTT and validity sweep across baud rates against a slave with a console command to change speed |
 | `battery_gateway.py` | End-to-end Modbus/TCP to RTU gateway check |
+| `battery_slave_via_gateway.py` | The full function set on a slave reached through a gateway |
 
 ## Requirements
 
@@ -40,10 +41,11 @@ python3 scripts/hw/battery_gateway.py 192.168.1.23
 
 | Board | Role | Battery | Result |
 |---|---|---|---|
-| Arduino Nano | RTU slave on D2/D3 (8N1) | full | 17/17 |
-| ESP32-WROOM | RTU slave on UART1 (GPIO16/17) | full | 17/17 |
-| ESP32-WROOM | Modbus/TCP server | TCP | 9/9 |
-| ESP32-S3 + STM32F411 | gateway TCP<->RTU | gateway | core verified, 50/50 in a row |
+| ESP32-S3 + STM32F411 | gateway TCP<->RTU | gateway | 6/6, 50/50 in a row |
+| STM32F411 (via the S3 gateway) | full register map | functions | 12/12 |
+| ESP32-WROOM | RTU slave | functions | 17/17 (FC22, FC23, broadcast) |
+| ESP32-WROOM | TCP server | TCP | 9/9 (unit 0xFF, transaction id) |
+| Arduino Nano | RTU slave on D2/D3 (8N1) | functions | 17/17 |
 | ESP32-WROOM | RTU slave | speed 1200..115200 | 200/200 at every rate |
 
 Functions exercised on hardware for the first time by these batteries: FC22

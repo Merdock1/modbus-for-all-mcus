@@ -102,8 +102,14 @@ STM32.
   el formato en un `uint8_t`, que lo truncaba a 17 (un valor inválido). Desde el
   2026-12-05 el parámetro es `uint32_t` en `Port::configureSerial`,
   `Server::begin`, `Client::begin` y la capa fácil.
-- Para cargar sin ST-Link: mantén **BOOT0**, pulsa **NRST**, suelta BOOT0 y
-  lanza `pio run -t upload` con `upload_protocol = dfu`.
+- **Carga.** El DFU por el USB de la placa funciona cuando la placa entra de
+  verdad en DFU: mantén **BOOT0**, pulsa **NRST**, suelta BOOT0 y lanza
+  `pio run -t upload` con `upload_protocol = dfu`.  Medido en este clon: el
+  dispositivo DFU aparece, pero una placa enchufada a un hub con poca
+  alimentación desaparece con `device descriptor read/64, error -71`;
+  conectarla directa al PC lo resolvió.  Un ST-Link V2 por SWD (SWDIO = A13,
+  SWCLK = A14, GND común) también sirve, pero solo hace falta cuando falla el
+  USB; las dos placas no deben alimentarse desde dos fuentes a la vez.
 - Lógica de 3,3 V. Nunca lo cablees directo a una placa de 5 V.
 
 ## ESP8266 (NodeMCU)

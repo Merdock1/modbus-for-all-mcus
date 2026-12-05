@@ -33,12 +33,12 @@ s = socket.create_connection((HOST, args.port), timeout=5)
 
 # The first exchange after connect warms the path: the gateway answers only
 # once it has a route and the slave has been polled once.
-for _ in range(3):
+for _ in range(5):
     try:
         transact(s, 0, 1, bytes([3, 0, 0, 0, 1]), timeout=10)
         break
     except (socket.timeout, ConnectionError, OSError):
-        time.sleep(0.5)
+        time.sleep(0.6)
 
 # The RTU side is whatever slave is on the gateway's UART.
 tid, unit, body, dt = 0, 0, b'', 0.0
