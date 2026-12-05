@@ -31,14 +31,16 @@ def check(name, cond, detail=""):
 print(f"=== Battery E: gateway TCP:{HOST} -> RTU ===")
 s = socket.create_connection((HOST, args.port), timeout=5)
 
-# The first exchange after connect warms the path: the gateway answers only
-# once it has a route and the slave has been polled once.
-for _ in range(5):
-    try:
-        transact(s, 0, 1, bytes([3, 0, 0, 0, 1]), timeout=10)
-        break
-    except (socket.timeout, ConnectionError, OSError):
-        time.sleep(0.6)
+# H-3: the first exchange on a fresh connection is measured, not warmed up.  If
+# the gateway cannot answer it, that is a defect to report.
+first_ok, first_dt = False, 0.0
+try:
+    _, _, first_body, first_dt = transact(s, 0, 1, bytes([3, 0, 0, 0, 1]), timeout=10)
+    first_ok = bool(first_body) and first_body[0] == 3
+except (socket.timeout, ConnectionError, OSError) as e:
+    first_body = b''
+check("first request on a fresh connection", first_ok,
+      f"fc=0x{first_body[0]:02x} in {first_dt:.0f}ms" if first_body else "no answer")
 
 # The RTU side is whatever slave is on the gateway's UART.
 tid, unit, body, dt = 0, 0, b'', 0.0
@@ -56,7 +58,11 @@ tid, unit, body, _ = transact(s, 2, 1, bytes([3, 0, 1, 0, 1]))
 check("transaction id preserved", tid == 2, f"HR1=0x{struct.unpack('>H', body[2:4])[0]:04X} (expect 0x2222)")
 
 tid, unit, body, _ = transact(s, 3, 2, bytes([3, 0, 0, 0, 1]))
-check("unmapped TCP unit 2 handled", body[0] in (3, 0x83), f"fc=0x{body[0]:02x}")
+# H-4: the specification says exception 0A (gateway path unavailable); accepting
+# "a data answer or any exception" would hide a defect.
+is_0a = len(body) >= 2 and body[0] == 0x83 and body[1] == 0x0A
+check("unmapped TCP unit 2 -> exception 0A", is_0a,
+      f"{body[:2].hex(' ')}" if body else "no answer")
 
 tid, unit, body, _ = transact(s, 4, 1, bytes([99, 0, 0, 0, 1]))
 check("unknown function through gateway", body[0] == 0xE3 or body[0] == 0x99 | 0x80, f"fc=0x{body[0]:02x}")

@@ -13,3 +13,7 @@ ca.key
 
 # Bench scratch space inside the project (private keys, logs, backups, tmp).
 /local/
+
+# Clock baked at build time by scripts/hw/set_clock.sh; it changes on every run,
+# so it is generated, never committed.  The sketch falls back to 0 when missing.
+scripts/hw/firmware/wroom_tls_client/src/modbus_epoch.h

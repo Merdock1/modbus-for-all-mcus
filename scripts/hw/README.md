@@ -70,6 +70,36 @@ failure, so the reason has to be read from the TLS log.  Building with verbose
 logging and printing `mbedtls_ssl_get_verify_result()` after the handshake shows
 the flags (for the IP-SAN case it was `0x4`, `BADCERT_CN_MISMATCH`).
 
+## Identify the wiring before trusting a result
+
+Adapters move.  On 2026-12-05 the RS-485 cable came out of the S3 and an adapter
+ended up on a different board, which made several bench steps fail for reasons
+that had nothing to do with the library: a gateway answering `0x0B` after 512 ms
+on every request, and a "register map" that did not match the firmware.  Both
+were wiring, not code.
+
+Before a run, ask each adapter who is behind it.  Every board answers with its
+own map, which identifies it:
+
+| Map on HR0.. | Board |
+|---|---|
+| `0x3000, 0x3001` | Arduino Nano (`nano_slave`), 8N1 |
+| `0x1000, 0x1001` | ESP32-WROOM or STM32F411 (`*_slave`), 8E1 |
+| 125 registers `0x1000+i` | the `*_maxregs` firmware is still flashed |
+
+```bash
+python3 scripts/hw/battery_rtu_slave.py /dev/ttyUSB3 --board nano --parity none
+```
+
+Two symptoms and what they mean:
+
+- **A gateway answering `0x0B` (target failed) in about 500 ms for every
+  request** means the RTU side is disconnected: the gateway cannot hear the
+  slave.  Check the two wires and the ground before looking at the code.
+- **A register map that does not match the firmware** usually means a previous
+  battery left the board with the wrong sketch, for example `*_maxregs` still
+  flashed after the register-ceiling test.
+
 ## Largest single request per board
 
 Firmware in `firmware/*_maxregs/` publishes a full block so one FC03 can fill the
@@ -94,38 +124,36 @@ protocol limit.  Frame length includes the unit, the PDU and the two CRC bytes.
 - The three boards with enough RAM reach the same ceiling, which is the point:
   the limit is the Modbus specification, not the library or the MCU.
 
-## B-2: open, and not a slot-exhaustion limit after all
+## B-2: the split-frame reset (open, small, and partly a wiring red herring)
 
-The auditor battery fails `frame sent in two parts 200 ms apart is answered`
-with ConnectionResetError, in 2 or 3 of every 6 runs, in step 10 or step 40 but
-never both.  The failure is purely random.  What was measured:
+The auditor battery checks that a frame split into two TCP writes 200 ms apart is
+answered.  It failed in some runs and passed in others, moving between step 10
+and step 40.
+
+What was measured:
 
 | Experiment | Result |
 |---|---|
-| Same request isolated, 100 tries, split at 1, 2, 4, 6, 7 and 9 bytes | 0 failures |
+| Isolated, 100 tries, split at 1, 2, 4, 6, 7 and 9 bytes | 0 failures |
 | Exact replica of the battery sequence, 20 rounds | 0 failures |
-| Bursts of 6 connections plus the split frame, 20 rounds | 0 failures |
-| `MODBUS_MAX_TCP_CLIENTS` = 4 / 8 / 16 | **2/6, 1/3, 1/3 failures**: the limit does not matter |
-| Draining the listen backlog instead of returning early | 3/6: no better than the original 2/6, reverted |
+| `MODBUS_MAX_TCP_CLIENTS` = 4, 8 and 16 | 2/6, 1/3, 1/3 failures: the limit is not the cause |
+| Draining the listen backlog instead of returning early | 3/6 against 2/6 for the original, so it was reverted |
 
-Gateway counters around a failing run (`s` on the console):
+An earlier note blamed slot exhaustion.  That was wrong: `overrunErrors` stayed 0
+and raising the limit changed nothing.
 
-```
-before : TCP rxB=5598 rxF=437 proto=2 frame=0 crc=0 over=0 to=1
-after  : TCP rxB=11214 rxF=873 proto=4 frame=0 crc=0 over=0 to=2
-```
+**Part of what the auditor saw was not this defect.**  During the 2026-12-05
+sessions the RTU cable came out of the S3 gateway twice.  With the slave
+unreachable the gateway answers `0x0B` after the client timeout, connections
+pile up, and a later split frame gets a reset: exactly the reported symptom, with
+a cause that has nothing to do with the MBAP state machine.  With the cable back
+in place the gateway battery is 7/7 and 50 requests in a row at 82.7 ms.
 
-`frame=0` and `crc=0` say no frame was ever malformed, and `over=0` says no
-connection was refused for lack of a slot.  The counters of a failing run and a
-passing one are indistinguishable, so **the reset happens before the bytes reach
-the library**: it is the ESP32 network stack dropping the socket, not the MBAP
-state machine.
-
-An earlier note in this file blamed slot exhaustion.  That was wrong: raising the
-slot count from 4 to 16 did not change the failure rate.
-
-Open.  What would settle it: a packet capture on the ESP32, or building the same
-gateway on ESP8266 to see whether the reset follows the platform.
+What is left is a genuine but rare reset with no trace in the counters:
+`frame=0` and `crc=0` say no frame was ever malformed, and a failing run and a
+passing one show the same numbers, so the socket is closed before the bytes reach
+the library.  Open; a packet capture on the ESP32 or the same gateway on an
+ESP8266 would settle it.
 
 ## Traps found on the bench
 

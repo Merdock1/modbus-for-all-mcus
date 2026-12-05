@@ -91,6 +91,24 @@ librería no llama `setInsecure()` ni guarda claves en el repositorio.
 - un perfil de desarrollo con CA local y `setInsecure()` sólo en un ejemplo
   separado, nunca por defecto.
 
+### Trampas medidas en el banco (2026-12-05)
+
+Todas dan el mismo `-9984` opaco del wrapper de Arduino, así que conviene
+conocerlas antes de sospechar de la librería:
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| El handshake falla en ~100 ms y el mismo certificado funciona desde un PC | El certificado del servidor lleva `subjectAltName = IP:<dir>`.  mbedTLS en Arduino-ESP32 compara el nombre como texto y no acepta SAN de tipo IP; OpenSSL sí, y por eso el PC lo valida | Poner la dirección como SAN de tipo **DNS**: `subjectAltName=DNS:192.168.1.21,DNS:modbus-server.local`.  Así mbedTLS lo compara con el texto que recibió |
+| Lo mismo después de corregir el SAN | La placa no tiene una hora plausible y falla la ventana de validez | `settimeofday()` con una época grabada al compilar antes de conectar, y NTP sólo como refinamiento |
+| El cliente parece colgarse en `connect()` | El servidor se bloqueaba en `accept()` con un handshake atascado | Dar un hilo y un tiempo límite a cada conexión |
+
+Sacarle el motivo al wrapper cuesta un paso extra, porque devuelve un error
+genérico: tras el handshake, `mbedtls_ssl_get_verify_result()` entrega los flags,
+y `0x4` es `BADCERT_CN_MISMATCH`.  Hay un montaje de banco que funciona en
+`scripts/hw/` (`gen_certs.sh`, `set_clock.sh`, `tls_server.py`,
+`firmware/wroom_tls_client`), medido contra un ESP32-WROOM con autenticación
+mutua en ambos sentidos.
+
 ## Plan de pruebas pendiente
 
 1. `s_server`/`s_client` de OpenSSL con CA local, mTLS, TLS 1.2 y rechazo de

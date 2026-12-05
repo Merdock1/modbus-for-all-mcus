@@ -6,7 +6,11 @@
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 #include "certs.h"
-#include "modbus_epoch.h"
+#if __has_include("modbus_epoch.h")
+  #include "modbus_epoch.h"
+#else
+  #define MODBUS_BUILD_EPOCH 0UL
+#endif
 
 #define SERVER_IP "192.168.1.21"
 #define SERVER_PORT 1802
@@ -63,10 +67,12 @@ void setup() {
     // X.509 validation needs a plausible clock.  Start from the epoch baked in
     // at build time (scripts/hw/set_clock.sh) so this never waits for NTP, then
     // let NTP refine it when the network offers one.
-    struct timeval tv;
-    tv.tv_sec = static_cast<time_t>(MODBUS_BUILD_EPOCH);
-    tv.tv_usec = 0;
-    settimeofday(&tv, nullptr);
+    if (MODBUS_BUILD_EPOCH != 0) {
+        struct timeval tv;
+        tv.tv_sec = static_cast<time_t>(MODBUS_BUILD_EPOCH);
+        tv.tv_usec = 0;
+        settimeofday(&tv, nullptr);
+    }
     configTime(0, 0, "pool.ntp.org", "time.nist.gov");
     Serial.print("waiting for time");
     for (int i = 0; i < 60 && time(nullptr) < 1700000000; ++i) {
