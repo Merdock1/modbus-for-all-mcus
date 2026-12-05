@@ -1,0 +1,94 @@
+# The bench: boards, wiring and how to reproduce a run
+
+What the hardware look like on the test machine, so a measurement in this
+repository can be repeated or questioned.  Measurements themselves live in
+`scripts/hw/README.md`; this file is the setup.
+
+## Boards
+
+| Board | MCU | Modbus interface | Console |
+|---|---|---|---|
+| Arduino Nano | ATmega328P, 2 KB RAM | hardware UART D0/D1 **or** SoftwareSerial D2/D3 | the USB bridge (CH340) |
+| ESP32-WROOM-32 | Xtensa LX6 | UART1, GPIO16 (RX) / GPIO17 (TX) | CP2102 on USB, `Serial` |
+| ESP32-S3 DevKitC-1 | Xtensa LX7 | UART1, GPIO16/17, behind an RS-485 transceiver | the CH340 "COM" port |
+| STM32F411 Black Pill | Cortex-M4, 128 KB RAM | Serial2, A2 (TX) / A3 (RX) | USB CDC |
+
+The bench uses **XY-K485** transceivers: they switch direction on their own, so
+the sketches pass `dePin = -1`.  A classic MAX485 with a DE pin is not part of
+this setup and is still untested.
+
+## Wiring
+
+```
+ESP32-S3 (gateway)            RS-485 pair            STM32F411 (slave)
+  GPIO17 (TX) ──▶ DI ─┐                                ┌─ RO ◀── GPIO... A3 (RX)
+  GPIO16 (RX) ◀── RO ─┴──── A/B, 9600 8E1, unit 1 ─────┴─ DI ◀── A2 (TX)
+  WiFi :502 ◀── the PC
+
+Arduino Nano (slave, own USB as the bus when running nano_slave_hw)
+  D1 (TX) ──▶ adapter RX      D0 (RX) ◀── adapter TX       GND ── GND
+
+ESP32-WROOM (slave)
+  GPIO17 (TX) ──▶ adapter RX   GPIO16 (RX) ◀── adapter TX  GND ── GND
+```
+
+Everything is 9600 8E1 on the RS-485 side and 8N1 on SoftwareSerial, which cannot
+do parity.  The cables are short; a split frame or a corrupted byte on this bench
+is a wiring or firmware-build problem, not a line-length problem.
+
+## Telling the boards apart
+
+Two boards used to look identical (the WROOM and the F411 both start their map at
+0x1000), which cost hours.  Every bench firmware now publishes its identity:
+
+| HR0 | Board | Console tag |
+|---|---|---|
+| `0xB001` | Arduino Nano | `[NANO]`, `[NANO-HW]` |
+| `0xB002` | ESP32-WROOM | `[WROOM]` |
+| `0xB003` | ESP32-S3 | `[S3-GW]` |
+| `0xB004` | STM32F411 | `[F411]` |
+| `0xB008` | any `*_maxregs` sketch | `[MAXREGS]` |
+
+```bash
+python3 scripts/hw/whois.py --tcp 192.168.1.23
+```
+
+prints, for every serial port and for the gateway, which board answered.
+
+## Writing and reading the boards
+
+| Board | How to flash | Note |
+|---|---|---|
+| Nano | USB, `avrdude` through PlatformIO | reconnect the adapter after flashing |
+| WROOM / S3 | USB | the S3 gateway also answers `s` on its console with its counters |
+| F411 | **DFU**: BOOT0 + NRST, then `pio run -t upload` | the board must be plugged **straight into the PC**; the hub port drops it with `error -71` |
+
+Reproducing a battery:
+
+```bash
+bash scripts/hw/set_clock.sh                  # only for the TLS sketch
+cd scripts/hw/firmware/<board> && ~/.platformio/penv/bin/pio run -t upload
+python3 scripts/hw/whois.py --tcp 192.168.1.23
+python3 scripts/hw/battery_rtu_slave.py /dev/ttyUSB1 --board wroom --parity even
+WROOM_PORT=/dev/ttyUSB1 bash audits/hw/run_bench.sh
+```
+
+## Traps that cost time on this bench
+
+- **Adapters move.**  Map them with `whois.py` before believing a failure; a
+  gateway answering `0x0B` after 500 ms is a disconnected RTU side, not a bug.
+- **A stale firmware build looks like a broken link.**  One gateway was flashed
+  with a mix of build flags; rebuilding with `rm -rf .pio/build/<env>` turned a
+  25 % loss into 0 in 4781 requests.
+- **The Nano needs time after a reset.**  Polling 0.5 s after reset answers 5 of
+  6; polling 5 s answers 6 of 6.
+- **The Nano's USB is the Modbus line** when `nano_slave_hw` runs: no console.
+- **Inbound TLS needs a firewall rule** on the PC (`ufw` drops incoming by
+  default) and the port must be above 1024 unless run as root.
+- **Two masters on one pair corrupt frames.**  Do not poll an RS-485 bus from an
+  adapter while the gateway is also driving it.
+
+## What is not on the bench
+
+An ESP8266, an Ethernet shield, a classic MAX485 with DE, a long RS-485 run, and a
+TLS server on a board.  Rows 8-12 of `docs/TEST_MATRIX.md` need them.

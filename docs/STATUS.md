@@ -8,11 +8,16 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **141** (113 core/services + 28 transport), ASan/UBSan |
+| Host tests | **143** (115 core/services + 28 transport), ASan/UBSan |
 | Example builds | **26/26** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR budget | RTU server 664 B; RTU client 979 B; ASCII server 676 B; ASCII client 991 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
+| **Hardware, 2026-12-05** | four boards: Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/TEST_MATRIX.md`, `docs/BENCH.md`) |
+| RTU slave, measured | Nano 51/51 (8E1 on the hardware UART) and 20/20 (8N1); WROOM 50/50 with a 500-request soak |
+| Gateway, measured | S3 to F411: 0 lost of 4781 requests, `crc=0`, `frame=0`; 35-36 of 36 requirements |
+| Largest single FC03 | 125 registers and 2000 coils on WROOM, S3 and F411; 60 registers on the Nano (2 KB RAM) |
+| TLS, measured | ESP32-WROOM client to a PC server, mutual authentication, MBAP over TLS working |
 
 ## Audit status (reports in audits/)
 
@@ -144,7 +149,10 @@ Every claim of the external report was reproduced with probes
    not implemented. `TlsPort` is experimental.
 2. Extraction of the X.509 role extension and binding it to `PeerInfo::role` is
    pending; `onAuthorizePeer` is available for an application policy.
-3. Hardware-in-the-loop tests (RS-485, Ethernet, WiFi) are not automated.
+3. Hardware-in-the-loop tests are **not automated**: `audits/hw/run_bench.sh`
+   and `scripts/hw/` drive them, but a person runs them.  What is measured and
+   what is still untested is listed in `docs/TEST_MATRIX.md`; the wiring is in
+   `docs/BENCH.md`.
 4. ESP-IDF native ports and RTOS lock hooks are not implemented; see
    `docs/PLATFORMS.md`.
 5. ASCII examples configure 7E1; verify the remote equipment uses the same
