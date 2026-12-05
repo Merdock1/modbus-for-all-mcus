@@ -8,11 +8,16 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **141** (113 core/servicios + 28 transporte), ASan/UBSan |
+| Tests host | **143** (115 core/servicios + 28 transporte), ASan/UBSan |
 | Ejemplos | **26/26** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR | RTU servidor 664 B; cliente 979 B; ASCII servidor 676 B; cliente 991 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
 | CI | host + presupuesto AVR + transporte + compilación estricta + ejemplos |
+| **Hardware, 2026-12-05** | cuatro placas: Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/es/TEST_MATRIX.md`, `docs/es/BENCH.md`) |
+| Esclavo RTU, medido | Nano 51/51 (8E1 por la UART de hardware) y 20/20 (8N1); WROOM 50/50 con soak de 500 |
+| Pasarela, medida | S3 al F411: 0 perdidas de 4781 peticiones, `crc=0`, `frame=0`; 35-36 de 36 requisitos |
+| FC03 maximo en una peticion | 125 registros y 2000 bobinas en WROOM, S3 y F411; 60 registros en el Nano (2 KB de RAM) |
+| TLS, medido | cliente ESP32-WROOM contra un servidor en el PC, autenticacion mutua, MBAP sobre TLS funcionando |
 
 ## Auditoría integral 2026-12-02 (5.0.0-beta.2)
 

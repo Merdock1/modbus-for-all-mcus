@@ -100,7 +100,8 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 
 `ModbusRtuMaster` does the same for a master: describe the polling table once
 and call `task()` in `loop()`.  See [docs/API.md](docs/API.md#easy-layer) and the serial pins of every
-board in [docs/PINS.md](docs/PINS.md).
+board in [docs/PINS.md](docs/PINS.md); the bench used for the hardware
+measurements, with its wiring and its traps, is [docs/BENCH.md](docs/BENCH.md).
 
 ### Gateway RTU <-> TCP
 

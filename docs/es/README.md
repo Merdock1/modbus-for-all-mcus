@@ -7,6 +7,7 @@
 - [Arquitectura](ARCHITECTURE.md)
 - [Plataformas](PLATFORMS.md)
 - [Matriz de pruebas](TEST_MATRIX.md)
+- [El banco: placas, cableado y reproducción](BENCH.md)
 - [TLS](TLS.md)
 - [Registro de cambios](../../CHANGELOG.es.md)
 - [Ejemplos](../../examples/README.md)
