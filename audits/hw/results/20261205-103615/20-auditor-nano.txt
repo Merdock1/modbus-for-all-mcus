@@ -1,0 +1,2726 @@
+Modbus for All MCUs - auditor battery   20261205-103756   seed 1796477876
+command: rtu /dev/ttyUSB3 --parity N --soak 1000 --label 20261205-103615-nano
+
+--- Discovery
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.0 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 5a 5a 4f a8   [24.1 ms]
+      > 01 03 00 00 00 04 44 09
+      < 01 03 08 30 00 5a 5a 30 02 30 03 38 f5   [28.4 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.0 ms]
+      > 01 03 00 00 00 10 44 06
+      < 01 83 02 c0 f1   [20.0 ms]
+      > 01 03 00 00 00 0c 45 cf
+      < 01 83 02 c0 f1   [21.1 ms]
+      > 01 03 00 00 00 0a c5 cd
+      < 01 83 02 c0 f1   [21.0 ms]
+      > 01 03 00 00 00 09 85 cc
+      < 01 83 02 c0 f1   [20.9 ms]
+      > 01 04 00 00 00 01 31 ca
+      < 01 04 02 40 00 88 f0   [22.2 ms]
+      > 01 04 00 00 00 02 71 cb
+      < 01 04 04 40 00 40 01 1e 44   [25.2 ms]
+      > 01 04 00 00 00 04 f1 c9
+      < 01 04 08 40 00 40 01 40 02 40 03 d6 fc   [28.5 ms]
+      > 01 04 00 00 00 08 f1 cc
+      < 01 84 02 c2 c1   [20.0 ms]
+      > 01 04 00 00 00 06 70 08
+      < 01 84 02 c2 c1   [21.1 ms]
+      > 01 04 00 00 00 05 30 09
+      < 01 84 02 c2 c1   [19.9 ms]
+      > 01 01 00 00 00 01 fd ca
+      < 01 01 01 01 90 48   [21.4 ms]
+      > 01 01 00 00 00 02 bd cb
+      < 01 01 01 01 90 48   [21.2 ms]
+      > 01 01 00 00 00 04 3d c9
+      < 01 01 01 01 90 48   [21.1 ms]
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 c1 90 18   [22.0 ms]
+      > 01 01 00 00 00 10 3d c6
+      < 01 81 02 c1 91   [20.8 ms]
+      > 01 01 00 00 00 0c 3c 0f
+      < 01 81 02 c1 91   [20.0 ms]
+      > 01 01 00 00 00 0a bc 0d
+      < 01 81 02 c1 91   [19.9 ms]
+      > 01 01 00 00 00 09 fc 0c
+      < 01 81 02 c1 91   [19.9 ms]
+      > 01 02 00 00 00 01 b9 ca
+      < 01 02 01 01 60 48   [21.0 ms]
+      > 01 02 00 00 00 02 f9 cb
+      < 01 02 01 03 e1 89   [21.0 ms]
+      > 01 02 00 00 00 04 79 c9
+      < 01 02 01 0f e1 8c   [22.2 ms]
+      > 01 02 00 00 00 08 79 cc
+      < 01 82 02 c1 61   [20.1 ms]
+      > 01 02 00 00 00 06 f8 08
+      < 01 82 02 c1 61   [19.9 ms]
+      > 01 02 00 00 00 05 b8 09
+      < 01 82 02 c1 61   [20.7 ms]
+map from address 0: 8 holding, 4 input registers, 8 coils, 4 discrete inputs
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.5 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.1 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.4 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.4 ms]
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 c1 90 18   [21.4 ms]
+
+--- Reads and boundaries
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.4 ms]
+  PASS  FC03 read the whole block (8)                              
+      > 01 04 00 00 00 04 f1 c9
+      < 01 04 08 40 00 40 01 40 02 40 03 d6 fc   [29.6 ms]
+  PASS  FC04 read the whole block (4)                              
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 c1 90 18   [22.1 ms]
+  PASS  FC01 read the whole block (8)                              
+      > 01 02 00 00 00 04 79 c9
+      < 01 02 01 0f e1 8c   [21.4 ms]
+  PASS  FC02 read the whole block (4)                              
+      > 01 03 00 00 00 09 85 cc
+      < 01 83 02 c0 f1   [20.4 ms]
+  PASS  FC03 one past the block -> exception 02                    got 83 02
+      > 01 03 00 08 00 01 05 c8
+      < 01 83 02 c0 f1   [20.9 ms]
+  PASS  FC03 first address after the block -> exception 02         got 83 02
+      > 01 03 00 00 00 00 45 ca
+      < 01 83 03 01 31   [20.0 ms]
+  PASS  FC03 quantity 0 -> exception 03                            got 83 03
+      > 01 03 00 00 00 7e c5 ea
+      < 01 83 03 01 31   [20.9 ms]
+  PASS  FC03 quantity 126 -> exception 03                          got 83 03
+      > 01 01 00 00 07 d1 fe 66
+      < 01 81 03 00 51   [20.8 ms]
+  PASS  FC01 quantity 2001 -> exception 03                         got 81 03
+      > 01 63 00 00 00 01 04 02
+      < 01 e3 01 a8 f0   [19.9 ms]
+  PASS  unknown function 0x63 -> exception 01                      got e3 01
+
+--- Writes, echoes and read-back
+      > 01 06 00 05 ab cd 27 6e
+      < 01 06 00 05 ab cd 27 6e   [23.1 ms]
+  PASS  FC06 echo equals the request                               got 06 00 05 ab cd
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ab cd 06 e1   [23.1 ms]
+  PASS  FC06 value read back                                       
+      > 01 10 00 02 00 03 06 11 11 22 22 33 33 46 9f
+      < 01 10 00 02 00 03 21 c8   [30.9 ms]
+  PASS  FC16 answer is address + quantity                          got 10 00 02 00 03
+      > 01 03 00 02 00 03 a4 0b
+      < 01 03 06 11 11 22 22 33 33 20 a0   [27.5 ms]
+  PASS  FC16 values read back                                      
+      > 01 10 00 02 00 03 04 00 00 00 00 00 00 64 8a
+      < 01 90 03 0c 01   [27.8 ms]
+  PASS  FC16 byte count that does not match -> exception 03        got 90 03
+      > 01 10 00 07 00 02 04 00 00 00 00 b2 49
+      < 01 90 02 cd c1   [25.4 ms]
+  PASS  FC16 crossing the end of the block -> exception 02         got 90 02
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 64 b9 5f   [22.0 ms]
+      > 01 10 00 07 00 02 04 de ad be ef 29 ac
+      < 01 90 02 cd c1   [25.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 64 b9 5f   [22.2 ms]
+  PASS  rejected FC16 changed nothing (atomic)                     
+      > 01 05 00 03 ff 00 7c 3a
+      < 01 05 00 03 ff 00 7c 3a   [23.3 ms]
+  PASS  FC05 echo equals the request                               got 05 00 03 ff 00
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 c9 91 de   [22.1 ms]
+  PASS  FC05 coil read back                                        
+      > 01 05 00 03 12 34 30 bd
+      < 01 85 03 02 91   [20.9 ms]
+  PASS  FC05 value other than FF00/0000 -> exception 03            got 85 03
+      > 01 0f 00 00 00 08 01 4d 3e a0
+      < 01 0f 00 00 00 08 54 0d   [26.2 ms]
+  PASS  FC15 answer is address + quantity                          got 0f 00 00 00 08
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 4d 91 bd   [21.2 ms]
+  PASS  FC15 coils read back                                       
+      > 01 0f 00 00 00 08 01 00 fe 95
+      < 01 0f 00 00 00 08 54 0d   [26.2 ms]
+      > 01 06 00 06 f0 f0 2d 8f
+      < 01 06 00 06 f0 f0 2d 8f   [23.2 ms]
+      > 01 16 00 06 ff 00 00 ff 0e 52
+      < 01 16 00 06 ff 00 00 ff 0e 52   [27.6 ms]
+  PASS  FC22 echo equals the request                               got 16 00 06 ff 00 00 ff
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f0 ff bc 04   [23.2 ms]
+  PASS  FC22 result (reg AND FF00) OR (00FF AND NOT FF00)          
+      > 01 17 00 04 00 02 00 04 00 01 02 43 21 a5 c2
+      < 01 17 04 43 21 ab cd 02 0c   [32.0 ms]
+  PASS  FC23 writes first, then reads the new value                got 17 04 43 21 ab cd
+
+--- Silence cases
+      > 02 03 00 00 00 01 84 39
+      < (nothing)   [1000.6 ms]
+  PASS  request for unit 2 -> silence                              got (nothing)
+      < (nothing)
+  PASS  request with a wrong CRC -> silence                        got (nothing)
+      > 00 03 00 00 00 01 85 db
+      < (nothing)   [1001.2 ms]
+  PASS  broadcast read (unit 0, FC03) -> silence                   got (nothing)
+      > 00 06 00 01 5a 5a 63 40
+      < (nothing)   [1001.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 5a 5a 02 df   [22.0 ms]
+  PASS  broadcast write -> silence and value applied               answer (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.0 ms]
+  PASS  still answering after the silence cases                    got 03 02 30 00
+
+--- Malformed and oversized frames
+      > 01 03 00 00 f1 d8
+      < 01 83 03 01 31   [18.7 ms]
+  INFO  FC03 with a truncated PDU and a valid CRC                  answer 01 83 03 01 31
+      > 01 00 00 00 00 01 c0 0a
+      < (nothing)   [1001.2 ms]
+  INFO  function code 0x00                                         answer (nothing)
+      > 01 83 02 c0 f1
+      < (nothing)   [1000.2 ms]
+  INFO  a response-like frame (FC 0x83) sent as a request          answer (nothing)
+      > 300-byte frame with a valid CRC
+      < (nothing)
+  PASS  300-byte frame with a valid CRC -> silence                 got (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.0 ms]
+  PASS  still answering after the oversized frame                  got 03 02 30 00
+      > 64 random bytes
+      < (nothing)
+  INFO  64 random bytes                                            answer (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.1 ms]
+  PASS  still answering after random noise                         got 03 02 30 00
+
+--- Frames for another unit followed by ours (shared-bus case, audit MF-31)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [21.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.4 ms]
+  PASS  foreign request, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  INFO  foreign request, then ours after 1.5 x t3.5 (6.0 ms): our request answered 0/10 (the gap may shrink below t3.5 on a USB adapter)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6c b8 99   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 6c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6e 39 58   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 6e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 70 b9 50   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 70
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 72 38 91   [23.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 72
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 74 b8 93   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 74
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 76 39 52   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 76
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 78 b8 96   [22.4 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 78
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 7a 39 57   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 7a
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 7c b9 55   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 7c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 7e 38 94   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 7e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+  FAIL  foreign request, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign request, then ours after 3 x t3.5 (12.0 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 80 b9 14   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 80
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 82 38 d5   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 82
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 84 b8 d7   [22.7 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 84
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 86 39 16   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 86
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 88 b8 d2   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 88
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 8a 39 13   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 8a
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 8c b9 11   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 8c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 8e 38 d0   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 8e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 90 b8 d8   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 90
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 92 39 19   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 92
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+  FAIL  foreign request, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign request, then ours after 8 x t3.5 (32.1 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 94 b9 1b   [22.6 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 94
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 96 38 da   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 96
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 98 b9 1e   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 98
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 9a 38 df   [22.7 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 9a
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 9c b8 dd   [22.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 9c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 9e 39 1c   [22.8 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 9e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a0 b8 cc   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a2 39 0d   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a4 b9 0f   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a6 38 ce   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+  FAIL  foreign request, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign request, then ours after 20 x t3.5 (80.2 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a7 f9 0e   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a7
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a8 b9 0a   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a9 78 ca   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a9
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 aa 38 cb   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 aa
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ab f9 0b   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ab
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ac b8 c9   [21.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ac
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ad 79 09   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ad
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ae 39 08   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ae
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 af f8 c8   [23.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 af
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b0 b9 00   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+  FAIL  foreign response, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  INFO  foreign response, then ours after 1.5 x t3.5 (6.0 ms): our request answered 0/10 (the gap may shrink below t3.5 on a USB adapter)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b2 38 c1   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b4 b8 c3   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b6 39 02   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b8 b8 c6   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ba 39 07   [22.5 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ba
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 bc b9 05   [22.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 bc
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 be 38 c4   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 be
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c0 b8 e4   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c2 39 25   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c4 b9 27   [22.4 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+  FAIL  foreign response, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign response, then ours after 3 x t3.5 (12.0 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c6 38 e6   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c8 b9 22   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ca 38 e3   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ca
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 cc b8 e1   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 cc
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ce 39 20   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ce
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d0 b9 28   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d2 38 e9   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d4 b8 eb   [23.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d6 39 2a   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d8 b8 ee   [22.4 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+  FAIL  foreign response, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign response, then ours after 8 x t3.5 (32.1 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 da 39 2f   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 da
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 dc b9 2d   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 dc
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 de 38 ec   [22.8 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 de
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e0 b9 3c   [22.5 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e2 38 fd   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e4 b8 ff   [22.6 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e6 39 3e   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e8 b8 fa   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ea 39 3b   [22.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ea
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ec b9 39   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ec
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+  FAIL  foreign response, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign response, then ours after 20 x t3.5 (80.2 ms): our request answered 10/10 answered
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.2 ms]
+  PASS  still answering after the shared-bus sequences             got 03 02 30 00
+
+--- Timing
+      > two requests back to back, no gap
+      < (nothing)
+  INFO  two requests with no silence between them                  0 valid answers, 0 other bytes
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.2 ms]
+  PASS  still answering after back-to-back requests                got 03 02 30 00
+      > one request with a pause of 10 x t3.5 in the middle
+      < (nothing)
+  INFO  request split by a long pause                              answer (nothing) (the specification asks to discard it)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.2 ms]
+  PASS  still answering after the split request                    got 03 02 30 00
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.4 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.1 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.4 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.5 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.8 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.7 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.6 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.5 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.1 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.5 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.6 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.1 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.0 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.0 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.5 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.7 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.4 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.1 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.5 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.1 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.4 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.5 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.1 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.3 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [25.2 ms]
+      > 01 03 00 00 00 02 c4 0b
+      < 01 03 04 30 00 40 09 04 f5   [24.1 ms]
+  INFO  round trip of FC03 x2                                      min 24.1 ms, median 24.4 ms, on the wire 19.5 ms
+
+--- Soak: 1000 mixed requests with verification
+      > 01 06 00 01 a7 3a 22 29
+      < 01 06 00 01 a7 3a 22 29   [23.7 ms]
+      > 01 06 00 05 aa f3 a7 2e
+      < 01 06 00 05 aa f3 a7 2e   [24.0 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 a7 3a 42 67   [22.1 ms]
+      > 01 06 00 05 a1 b2 60 2e
+      < 01 06 00 05 a1 b2 60 2e   [23.1 ms]
+      > 01 06 00 05 4b 8c ae 9e
+      < 01 06 00 05 4b 8c ae 9e   [24.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.0 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 4b 8c 8f 11   [22.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f0 ff bc 04   [22.2 ms]
+      > 01 10 00 06 00 02 04 52 2d 6f a5 1e bf
+      < 01 10 00 06 00 02 a1 c9   [29.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 a7 3a 42 67   [22.1 ms]
+      > 01 10 00 04 00 02 04 6d c3 a0 c1 a7 5c
+      < 01 10 00 04 00 02 00 09   [28.6 ms]
+      > 01 10 00 01 00 02 04 d4 15 65 64 30 ec
+      < 01 10 00 01 00 02 10 08   [29.5 ms]
+      > 01 10 00 01 00 02 04 42 4a 9d 10 6e 91
+      < 01 10 00 01 00 02 10 08   [28.9 ms]
+      > 01 06 00 01 3e d7 88 34
+      < 01 06 00 01 3e d7 88 34   [23.4 ms]
+      > 01 10 00 00 00 02 04 08 06 83 1f 31 36
+      < 01 10 00 00 00 02 41 c8   [28.4 ms]
+      > 01 06 00 00 1e 97 c1 c4
+      < 01 06 00 00 1e 97 c1 c4   [23.2 ms]
+      > 01 06 00 03 dc 36 a1 1c
+      < 01 06 00 03 dc 36 a1 1c   [23.5 ms]
+      > 01 06 00 03 53 8f 04 9e
+      < 01 06 00 03 53 8f 04 9e   [23.1 ms]
+      > 01 06 00 05 5d d4 a1 04
+      < 01 06 00 05 5d d4 a1 04   [23.1 ms]
+      > 01 06 00 02 7e 81 c9 ca
+      < 01 06 00 02 7e 81 c9 ca   [23.6 ms]
+      > 01 06 00 02 cb 87 3f 58
+      < 01 06 00 02 cb 87 3f 58   [23.0 ms]
+      > 01 06 00 01 59 9a 62 31
+      < 01 06 00 01 59 9a 62 31   [23.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 52 2d 45 39   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 fe 39 34   [23.0 ms]
+      > 01 06 00 06 13 ed a4 b6
+      < 01 06 00 06 13 ed a4 b6   [23.7 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 13 ed 75 39   [22.2 ms]
+      > 01 06 00 02 d5 a1 b7 22
+      < 01 06 00 02 d5 a1 b7 22   [24.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 13 ed 75 39   [22.0 ms]
+      > 01 10 00 00 00 02 04 61 97 5f e5 a5 c4
+      < 01 10 00 00 00 02 41 c8   [28.7 ms]
+      > 01 06 00 07 09 67 7f b1
+      < 01 06 00 07 09 67 7f b1   [23.2 ms]
+      > 01 06 00 04 2a ff 97 2b
+      < 01 06 00 04 2a ff 97 2b   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 03 fa 85   [23.0 ms]
+      > 01 10 00 05 00 02 04 dc 81 9b ec 32 95
+      < 01 10 00 05 00 02 51 c9   [28.8 ms]
+      > 01 06 00 02 2f 2c 35 e7
+      < 01 06 00 02 2f 2c 35 e7   [23.1 ms]
+      > 01 06 00 07 7a e6 9a e1
+      < 01 06 00 07 7a e6 9a e1   [24.5 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 5f e5 40 3f   [22.1 ms]
+      > 01 06 00 02 8b 06 ce f8
+      < 01 06 00 02 8b 06 ce f8   [23.2 ms]
+      > 01 06 00 07 bb 01 8b 3b
+      < 01 06 00 07 bb 01 8b 3b   [24.3 ms]
+      > 01 10 00 01 00 02 04 0f 22 d0 d2 4c e0
+      < 01 10 00 01 00 02 10 08   [28.9 ms]
+      > 01 06 00 05 7e e7 f8 21
+      < 01 06 00 05 7e e7 f8 21   [23.7 ms]
+      > 01 10 00 02 00 02 04 25 c9 e3 f8 e1 f6
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 06 00 01 32 35 0d 7d
+      < 01 06 00 01 32 35 0d 7d   [23.2 ms]
+      > 01 10 00 00 00 02 04 c1 cd 9a 81 f5 6c
+      < 01 10 00 00 00 02 41 c8   [28.6 ms]
+      > 01 10 00 00 00 02 04 4a 06 ad ca f9 71
+      < 01 10 00 00 00 02 41 c8   [28.7 ms]
+      > 01 06 00 02 29 22 b7 83
+      < 01 06 00 02 29 22 b7 83   [23.2 ms]
+      > 01 06 00 07 29 57 66 65
+      < 01 06 00 07 29 57 66 65   [23.1 ms]
+      > 01 10 00 01 00 02 04 73 1b ca 85 cf e3
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 06 00 06 09 d4 6f c4
+      < 01 06 00 06 09 d4 6f c4   [24.1 ms]
+      > 01 06 00 00 36 68 9f 84
+      < 01 06 00 00 36 68 9f 84   [23.1 ms]
+      > 01 06 00 00 9a 2c e2 b7
+      < 01 06 00 00 9a 2c e2 b7   [23.2 ms]
+      > 01 06 00 03 bc 29 c8 d4
+      < 01 06 00 03 bc 29 c8 d4   [23.3 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 bc 29 09 5a   [22.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 09 d4 be 4b   [22.6 ms]
+      > 01 10 00 05 00 02 04 24 2d 9c 18 c0 63
+      < 01 10 00 05 00 02 51 c9   [28.7 ms]
+      > 01 06 00 05 66 61 73 83
+      < 01 06 00 05 66 61 73 83   [23.2 ms]
+      > 01 06 00 07 04 08 3b 0d
+      < 01 06 00 07 04 08 3b 0d   [23.1 ms]
+      > 01 10 00 02 00 02 04 c5 e8 55 7c f0 3f
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 06 00 00 c7 35 1b ed
+      < 01 06 00 00 c7 35 1b ed   [23.5 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 c5 e8 eb 5a   [21.9 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 66 61 52 0c   [22.1 ms]
+      > 01 10 00 05 00 02 04 e3 50 76 7e a2 45
+      < 01 10 00 05 00 02 51 c9   [29.1 ms]
+      > 01 10 00 02 00 02 04 79 8a d3 90 17 9c
+      < 01 10 00 02 00 02 e0 08   [28.5 ms]
+      > 01 06 00 04 91 7c a4 7a
+      < 01 06 00 04 91 7c a4 7a   [23.4 ms]
+      > 01 06 00 04 7d b7 a9 2d
+      < 01 06 00 04 7d b7 a9 2d   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 1e 3a 8c   [22.2 ms]
+      > 01 06 00 05 0f 29 5d e5
+      < 01 06 00 05 0f 29 5d e5   [23.0 ms]
+      > 01 06 00 05 cc 31 0d 1f
+      < 01 06 00 05 cc 31 0d 1f   [23.2 ms]
+      > 01 10 00 06 00 02 04 da 1a 6c 80 45 fa
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 c7 35 2a 63   [23.0 ms]
+      > 01 06 00 04 c6 63 db 82
+      < 01 06 00 04 c6 63 db 82   [23.1 ms]
+      > 01 06 00 07 0c 03 7d 0a
+      < 01 06 00 07 0c 03 7d 0a   [23.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 d3 90 e5 18   [22.1 ms]
+      > 01 06 00 05 b2 ff ad 2b
+      < 01 06 00 05 b2 ff ad 2b   [23.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 d3 90 e5 18   [22.0 ms]
+      > 01 10 00 06 00 02 04 97 01 e6 a3 04 28
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 c7 35 2a 63   [22.3 ms]
+      > 01 10 00 00 00 02 04 82 56 5e c2 82 36
+      < 01 10 00 00 00 02 41 c8   [28.6 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 c6 63 ab cd   [22.2 ms]
+      > 01 06 00 05 9e d0 f0 37
+      < 01 06 00 05 9e d0 f0 37   [23.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 5e c2 01 b5   [22.1 ms]
+      > 01 06 00 03 89 2a 9f 85
+      < 01 06 00 03 89 2a 9f 85   [23.4 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 79 8a 1a 73   [22.2 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 c6 63 ab cd   [22.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 79 8a 1a 73   [22.0 ms]
+      > 01 06 00 04 7d 5e 68 a3
+      < 01 06 00 04 7d 5e 68 a3   [24.1 ms]
+      > 01 06 00 04 f6 2f ce 77
+      < 01 06 00 04 f6 2f ce 77   [24.2 ms]
+      > 01 10 00 05 00 02 04 63 70 67 a4 07 84
+      < 01 10 00 05 00 02 51 c9   [28.8 ms]
+      > 01 06 00 05 50 87 e5 a9
+      < 01 06 00 05 50 87 e5 a9   [24.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 67 a4 93 cf   [22.6 ms]
+      > 01 06 00 06 84 86 8b 69
+      < 01 06 00 06 84 86 8b 69   [23.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 2d 7a 99   [22.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 89 2a 5e 0b   [22.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 f6 2f be 38   [22.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 84 86 5a e6   [22.0 ms]
+      > 01 06 00 00 eb c5 07 69
+      < 01 06 00 00 eb c5 07 69   [23.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 79 8a 1a 73   [22.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 89 2a 5e 0b   [22.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 5e c2 01 b5   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 2e 3a 98   [21.9 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 eb c5 36 e7   [23.1 ms]
+      > 01 10 00 00 00 02 04 08 f5 5d 77 99 4b
+      < 01 10 00 00 00 02 41 c8   [28.6 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 50 87 c4 26   [23.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 5d 77 c0 f2   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 50 87 c4 26   [22.0 ms]
+      > 01 10 00 00 00 02 04 69 fa 25 6f 94 be
+      < 01 10 00 00 00 02 41 c8   [28.7 ms]
+      > 01 06 00 03 2d cb 25 0d
+      < 01 06 00 03 2d cb 25 0d   [23.7 ms]
+      > 01 10 00 01 00 02 04 05 94 fd bf 72 63
+      < 01 10 00 01 00 02 10 08   [29.8 ms]
+      > 01 06 00 07 bc 13 09 06
+      < 01 06 00 07 bc 13 09 06   [23.5 ms]
+      > 01 10 00 02 00 02 04 3e 1b 59 95 f5 a6
+      < 01 10 00 02 00 02 e0 08   [28.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 34 bb 53   [23.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 59 95 42 7b   [22.9 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 59 95 42 7b   [22.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 05 94 ba bb   [22.1 ms]
+      > 01 06 00 04 8b 5a 2e c0
+      < 01 06 00 04 8b 5a 2e c0   [23.1 ms]
+      > 01 06 00 07 ee de f5 f3
+      < 01 06 00 07 ee de f5 f3   [23.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 84 86 5a e6   [22.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 69 fa 16 57   [22.2 ms]
+      > 01 06 00 06 b7 ec 1f b6
+      < 01 06 00 06 b7 ec 1f b6   [23.1 ms]
+      > 01 06 00 05 fc 10 d9 07
+      < 01 06 00 05 fc 10 d9 07   [23.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 b7 ec ce 39   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 38 bb 56   [22.2 ms]
+      > 01 06 00 05 78 cc bb 9e
+      < 01 06 00 05 78 cc bb 9e   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 39 7a 96   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 78 cc 9a 11   [22.1 ms]
+      > 01 10 00 01 00 02 04 9b fd f9 25 0f 3c
+      < 01 10 00 01 00 02 10 08   [28.6 ms]
+      > 01 06 00 07 63 a0 10 83
+      < 01 06 00 07 63 a0 10 83   [23.3 ms]
+      > 01 06 00 04 9e 2c a1 b6
+      < 01 06 00 04 9e 2c a1 b6   [23.3 ms]
+      > 01 06 00 07 ac 40 44 fb
+      < 01 06 00 07 ac 40 44 fb   [23.2 ms]
+      > 01 06 00 00 96 fc e6 2b
+      < 01 06 00 00 96 fc e6 2b   [23.2 ms]
+      > 01 06 00 03 91 70 15 be
+      < 01 06 00 03 91 70 15 be   [24.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 9e 2c d1 f9   [22.0 ms]
+      > 01 10 00 06 00 02 04 c3 62 af 62 12 06
+      < 01 10 00 06 00 02 a1 c9   [28.9 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 78 cc 9a 11   [22.4 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 c3 62 69 5d   [22.2 ms]
+      > 01 06 00 03 3b 23 2b 23
+      < 01 06 00 03 3b 23 2b 23   [23.2 ms]
+      > 01 10 00 05 00 02 04 d6 31 17 a5 95 9c
+      < 01 10 00 05 00 02 51 c9   [28.7 ms]
+      > 01 06 00 07 dd 60 61 73
+      < 01 06 00 07 dd 60 61 73   [23.0 ms]
+      > 01 06 00 01 04 40 db 3a
+      < 01 06 00 01 04 40 db 3a   [23.1 ms]
+      > 01 06 00 03 3b a9 aa 84
+      < 01 06 00 03 3b a9 aa 84   [23.4 ms]
+      > 01 06 00 00 41 8d 79 ff
+      < 01 06 00 00 41 8d 79 ff   [23.4 ms]
+      > 01 10 00 04 00 02 04 39 85 d8 19 74 e3
+      < 01 10 00 04 00 02 00 09   [28.8 ms]
+      > 01 10 00 06 00 02 04 95 e2 75 d8 d8 b5
+      < 01 10 00 06 00 02 a1 c9   [28.5 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 f9 25 3b cf   [22.1 ms]
+      > 01 06 00 03 46 0e ca 6e
+      < 01 06 00 03 46 0e ca 6e   [24.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 41 8d 48 71   [22.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 46 0e 0b e0   [22.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 f9 25 3b cf   [22.5 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 04 40 bb 74   [23.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 46 0e 0b e0   [22.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 95 e2 57 5d   [21.9 ms]
+      > 01 06 00 04 be af f9 d7
+      < 01 06 00 04 be af f9 d7   [23.9 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 46 0e 0b e0   [22.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 41 8d 48 71   [22.2 ms]
+      > 01 06 00 01 f0 b6 1d bc
+      < 01 06 00 01 f0 b6 1d bc   [24.0 ms]
+      > 01 10 00 06 00 02 04 e3 35 13 02 d8 fe
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 06 00 07 cf 06 ed f9
+      < 01 06 00 07 cf 06 ed f9   [23.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 e3 35 31 63   [21.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 4d 7a b1   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 4d 7a b1   [22.2 ms]
+      > 01 06 00 04 95 a9 67 25
+      < 01 06 00 04 95 a9 67 25   [23.5 ms]
+      > 01 06 00 03 a9 db 47 c1
+      < 01 06 00 03 a9 db 47 c1   [23.4 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 d8 19 23 8e   [22.4 ms]
+      > 01 10 00 06 00 02 04 5c 19 53 1a 0d 29
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 06 00 05 07 97 da 55
+      < 01 06 00 05 07 97 da 55   [23.2 ms]
+      > 01 06 00 05 a8 73 a7 ee
+      < 01 06 00 05 a8 73 a7 ee   [24.1 ms]
+      > 01 06 00 03 ba 6b 4b 45
+      < 01 06 00 03 ba 6b 4b 45   [24.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 95 a9 17 6a   [22.1 ms]
+      > 01 06 00 04 64 8e 62 af
+      < 01 06 00 04 64 8e 62 af   [23.2 ms]
+      > 01 06 00 01 99 41 72 6a
+      < 01 06 00 01 99 41 72 6a   [23.3 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 ba 6b 8a cb   [22.8 ms]
+      > 01 06 00 06 92 e7 44 e1
+      < 01 06 00 06 92 e7 44 e1   [23.6 ms]
+      > 01 06 00 03 6d f1 94 de
+      < 01 06 00 03 6d f1 94 de   [23.3 ms]
+      > 01 06 00 04 a9 f9 76 19
+      < 01 06 00 04 a9 f9 76 19   [23.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 92 e7 95 6e   [22.2 ms]
+      > 01 06 00 04 6e ab a5 d4
+      < 01 06 00 04 6e ab a5 d4   [23.1 ms]
+      > 01 06 00 05 aa 7f a6 8b
+      < 01 06 00 05 aa 7f a6 8b   [23.4 ms]
+      > 01 10 00 04 00 02 04 c0 28 c8 2c 18 49
+      < 01 10 00 04 00 02 00 09   [28.9 ms]
+      > 01 06 00 05 01 25 59 80
+      < 01 06 00 05 01 25 59 80   [23.7 ms]
+      > 01 06 00 00 9d c4 e0 c9
+      < 01 06 00 00 9d c4 e0 c9   [24.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 6d f1 55 50   [23.1 ms]
+      > 01 06 00 03 a8 75 c7 ed
+      < 01 06 00 03 a8 75 c7 ed   [23.4 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 a8 75 06 63   [22.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 a8 75 06 63   [22.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 92 e7 95 6e   [23.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 92 e7 95 6e   [22.3 ms]
+      > 01 06 00 02 be 48 59 9c
+      < 01 06 00 02 be 48 59 9c   [23.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 5f fa bc   [23.0 ms]
+      > 01 06 00 02 59 86 93 f8
+      < 01 06 00 02 59 86 93 f8   [23.2 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 9d c4 d1 47   [22.1 ms]
+      > 01 10 00 00 00 02 04 42 20 2c 3e 7b 0d
+      < 01 10 00 00 00 02 41 c8   [28.6 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 92 e7 95 6e   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 61 7b 6c   [22.2 ms]
+      > 01 10 00 04 00 02 04 05 f1 8b 4b 85 a4
+      < 01 10 00 04 00 02 00 09   [28.5 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 62 3b 6d   [23.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 92 e7 95 6e   [22.3 ms]
+      > 01 06 00 07 4e 4a 8c 5c
+      < 01 06 00 07 4e 4a 8c 5c   [23.3 ms]
+      > 01 06 00 05 b6 6b ae 44
+      < 01 06 00 05 b6 6b ae 44   [24.0 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 b6 6b 8f cb   [23.0 ms]
+      > 01 10 00 02 00 02 04 da c3 33 4d 6d 97
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 06 00 00 55 5e 37 62
+      < 01 06 00 00 55 5e 37 62   [24.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 92 e7 95 6e   [22.0 ms]
+      > 01 06 00 03 d5 d2 a7 07
+      < 01 06 00 03 d5 d2 a7 07   [23.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 67 fb 6e   [22.3 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 2c 3e 25 54   [22.1 ms]
+      > 01 06 00 07 6b 8b 57 5c
+      < 01 06 00 07 6b 8b 57 5c   [24.0 ms]
+      > 01 06 00 01 c5 63 cb 73
+      < 01 06 00 01 c5 63 cb 73   [24.0 ms]
+      > 01 06 00 03 6f 4b 14 0d
+      < 01 06 00 03 6f 4b 14 0d   [23.1 ms]
+      > 01 10 00 02 00 02 04 fe f4 d2 88 5e aa
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 10 00 00 00 02 04 b3 cb 3f be 35 55
+      < 01 10 00 00 00 02 41 c8   [28.8 ms]
+      > 01 06 00 02 65 cc 03 0f
+      < 01 06 00 02 65 cc 03 0f   [23.2 ms]
+      > 01 06 00 04 aa 18 b6 a1
+      < 01 06 00 04 aa 18 b6 a1   [23.4 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 65 cc 93 41   [21.9 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 d2 88 e4 82   [22.4 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 b3 cb 8c e3   [23.1 ms]
+      > 01 10 00 02 00 02 04 1b 5a 23 ee cd fd
+      < 01 10 00 02 00 02 e0 08   [28.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 aa 18 c6 ee   [22.3 ms]
+      > 01 06 00 05 d2 5f 85 53
+      < 01 06 00 05 d2 5f 85 53   [23.2 ms]
+      > 01 06 00 00 b2 d1 3d 36
+      < 01 06 00 00 b2 d1 3d 36   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 71 7a a0   [22.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 aa 18 c6 ee   [22.1 ms]
+      > 01 06 00 00 e9 b7 86 2c
+      < 01 06 00 00 e9 b7 86 2c   [23.4 ms]
+      > 01 10 00 06 00 02 04 27 60 f0 f2 bc aa
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 73 fb 61   [22.5 ms]
+      > 01 10 00 04 00 02 04 fb c2 74 fa c5 c7
+      < 01 10 00 04 00 02 00 09   [28.6 ms]
+      > 01 06 00 02 7f fc 08 7b
+      < 01 06 00 02 7f fc 08 7b   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 75 7b 63   [22.1 ms]
+      > 01 06 00 07 9d 5c 50 a2
+      < 01 06 00 07 9d 5c 50 a2   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 76 3b 62   [22.1 ms]
+      > 01 10 00 02 00 02 04 75 b2 58 d6 72 03
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 10 00 04 00 02 04 be 80 d1 4a 0a 3b
+      < 01 10 00 04 00 02 00 09   [28.9 ms]
+      > 01 06 00 07 46 15 cb a4
+      < 01 06 00 07 46 15 cb a4   [23.1 ms]
+      > 01 06 00 06 d4 0c 36 ce
+      < 01 06 00 06 d4 0c 36 ce   [24.2 ms]
+      > 01 06 00 03 24 4c 63 3f
+      < 01 06 00 03 24 4c 63 3f   [24.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 e9 b7 b7 a2   [22.8 ms]
+      > 01 06 00 01 71 9c fc 33
+      < 01 06 00 01 71 9c fc 33   [24.2 ms]
+      > 01 06 00 00 d5 70 d6 be
+      < 01 06 00 00 d5 70 d6 be   [24.2 ms]
+      > 01 06 00 06 20 40 71 fb
+      < 01 06 00 06 20 40 71 fb   [23.1 ms]
+      > 01 06 00 00 93 99 25 50
+      < 01 06 00 00 93 99 25 50   [24.1 ms]
+      > 01 06 00 05 09 0a 1f 9c
+      < 01 06 00 05 09 0a 1f 9c   [23.1 ms]
+      > 01 06 00 02 50 09 d4 0c
+      < 01 06 00 02 50 09 d4 0c   [23.5 ms]
+      > 01 06 00 01 01 3c d9 8b
+      < 01 06 00 01 01 3c d9 8b   [23.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 01 3c b9 c5   [22.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 20 40 a0 74   [22.0 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 01 3c b9 c5   [22.9 ms]
+      > 01 06 00 04 e7 73 c2 1e
+      < 01 06 00 04 e7 73 c2 1e   [23.8 ms]
+      > 01 06 00 02 d6 9c 76 03
+      < 01 06 00 02 d6 9c 76 03   [23.2 ms]
+      > 01 10 00 06 00 02 04 44 f7 70 f2 72 c2
+      < 01 10 00 06 00 02 a1 c9   [28.9 ms]
+      > 01 10 00 01 00 02 04 1c cc cd 73 e0 b9
+      < 01 10 00 01 00 02 10 08   [28.6 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 93 99 14 de   [22.0 ms]
+      > 01 06 00 07 b3 f3 0d 7e
+      < 01 06 00 07 b3 f3 0d 7e   [23.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 1c cc b0 d1   [23.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 e7 73 b2 51   [22.0 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 44 f7 ca c2   [23.1 ms]
+      > 01 06 00 06 d5 2e b7 47
+      < 01 06 00 06 d5 2e b7 47   [24.0 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 cd 73 ad 31   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 88 ba e2   [22.1 ms]
+      > 01 10 00 02 00 02 04 12 c5 ae 9f 5b 3b
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 89 7b 22   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 89 7b 22   [23.0 ms]
+      > 01 06 00 07 77 c5 df a8
+      < 01 06 00 07 77 c5 df a8   [23.9 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 09 0a 3e 13   [23.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 93 99 14 de   [22.1 ms]
+      > 01 06 00 01 93 c2 35 6b
+      < 01 06 00 01 93 c2 35 6b   [24.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 e7 73 b2 51   [22.4 ms]
+      > 01 06 00 01 05 5e 5a a2
+      < 01 06 00 01 05 5e 5a a2   [23.0 ms]
+      > 01 06 00 06 cf 15 fd f4
+      < 01 06 00 06 cf 15 fd f4   [23.0 ms]
+      > 01 10 00 01 00 02 04 e4 5a ff fd a4 f1
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 10 00 03 00 02 04 a2 14 97 5e 3f ce
+      < 01 10 00 03 00 02 b1 c8   [28.5 ms]
+      > 01 06 00 05 dd e7 80 d1
+      < 01 06 00 05 dd e7 80 d1   [24.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 93 99 14 de   [22.1 ms]
+      > 01 10 00 03 00 02 04 96 2d 52 dc 32 c2
+      < 01 10 00 03 00 02 b1 c8   [29.6 ms]
+      > 01 06 00 07 23 e1 e1 73
+      < 01 06 00 07 23 e1 e1 73   [23.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 93 99 14 de   [22.0 ms]
+      > 01 06 00 04 09 e1 0e 13
+      < 01 06 00 04 09 e1 0e 13   [23.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 96 2d 17 f9   [22.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 cf 15 2c 7b   [22.0 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 cf 15 2c 7b   [22.6 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 e4 5a 73 7f   [22.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 dd e7 a1 5e   [23.2 ms]
+      > 01 06 00 01 21 7f 81 ba
+      < 01 06 00 01 21 7f 81 ba   [24.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 09 e1 7e 5c   [22.0 ms]
+      > 01 10 00 06 00 02 04 20 cd 08 ee 6e 36
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 21 7f e1 f4   [21.9 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 09 e1 7e 5c   [22.8 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 dd e7 a1 5e   [22.4 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 09 e1 7e 5c   [22.0 ms]
+      > 01 06 00 06 31 88 7c 3d
+      < 01 06 00 06 31 88 7c 3d   [23.2 ms]
+      > 01 06 00 00 e0 e1 00 42
+      < 01 06 00 00 e0 e1 00 42   [24.2 ms]
+      > 01 10 00 06 00 02 04 00 46 f2 5c d7 09
+      < 01 10 00 06 00 02 a1 c9   [28.5 ms]
+      > 01 06 00 07 f5 a0 7f 23
+      < 01 06 00 07 f5 a0 7f 23   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 dd e7 a1 5e   [22.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 e0 e1 31 cc   [22.8 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 dd e7 a1 5e   [22.7 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 e0 e1 31 cc   [23.0 ms]
+      > 01 06 00 00 8b 4a 6e cd
+      < 01 06 00 00 8b 4a 6e cd   [24.2 ms]
+      > 01 06 00 07 f3 60 7c d3
+      < 01 06 00 07 f3 60 7c d3   [23.1 ms]
+      > 01 06 00 04 14 a0 c7 73
+      < 01 06 00 04 14 a0 c7 73   [23.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 14 a0 b7 3c   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 9c ba ed   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 9c ba ed   [23.0 ms]
+      > 01 06 00 04 ac f7 f4 8d
+      < 01 06 00 04 ac f7 f4 8d   [23.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 dd e7 a1 5e   [22.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 21 7f e1 f4   [21.9 ms]
+      > 01 10 00 03 00 02 04 f5 85 62 7c b9 1e
+      < 01 10 00 03 00 02 b1 c8   [28.4 ms]
+      > 01 10 00 01 00 02 04 73 60 7f 38 09 1b
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 06 00 04 02 fb 88 e8
+      < 01 06 00 04 02 fb 88 e8   [23.3 ms]
+      > 01 06 00 04 bb b1 7a 8f
+      < 01 06 00 04 bb b1 7a 8f   [23.9 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 7f 38 99 a6   [22.7 ms]
+      > 01 10 00 02 00 02 04 86 da ce a5 ee de
+      < 01 10 00 02 00 02 e0 08   [28.8 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 bb b1 0a c0   [22.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 bb b1 0a c0   [22.2 ms]
+      > 01 06 00 06 b8 af 5b b7
+      < 01 06 00 06 b8 af 5b b7   [23.0 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 73 60 9d 5c   [21.9 ms]
+      > 01 06 00 03 18 5d b2 33
+      < 01 06 00 03 18 5d b2 33   [23.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 b8 af 8a 38   [22.2 ms]
+      > 01 06 00 06 97 54 06 04
+      < 01 06 00 06 97 54 06 04   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 a5 7a ff   [21.9 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 bb b1 0a c0   [22.6 ms]
+      > 01 06 00 05 e0 87 90 69
+      < 01 06 00 05 e0 87 90 69   [23.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 86 da 5b bf   [22.3 ms]
+      > 01 06 00 00 0f dd 4c 63
+      < 01 06 00 00 0f dd 4c 63   [23.4 ms]
+      > 01 06 00 02 e9 c9 a7 cc
+      < 01 06 00 02 e9 c9 a7 cc   [23.4 ms]
+      > 01 06 00 02 88 89 8f ac
+      < 01 06 00 02 88 89 8f ac   [24.0 ms]
+      > 01 06 00 07 86 06 da 69
+      < 01 06 00 07 86 06 da 69   [23.6 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 0f dd 7d ed   [22.3 ms]
+      > 01 10 00 03 00 02 04 08 d5 ce f7 b5 c4
+      < 01 10 00 03 00 02 b1 c8   [28.9 ms]
+      > 01 10 00 06 00 02 04 81 5f c6 bc 39 ba
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 06 00 02 12 d1 e4 f6
+      < 01 06 00 02 12 d1 e4 f6   [23.7 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 12 d1 74 b8   [22.9 ms]
+      > 01 10 00 00 00 02 04 c5 4a 2c 58 f3 8f
+      < 01 10 00 00 00 02 41 c8   [28.9 ms]
+      > 01 10 00 01 00 02 04 8b 94 ab 5e a6 a3
+      < 01 10 00 01 00 02 10 08   [29.3 ms]
+      > 01 10 00 05 00 02 04 ea 12 27 94 bd d2
+      < 01 10 00 05 00 02 51 c9   [29.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 c5 4a 6a e3   [23.0 ms]
+      > 01 06 00 02 6b ac 07 47
+      < 01 06 00 02 6b ac 07 47   [24.3 ms]
+      > 01 06 00 01 e8 7e 16 2a
+      < 01 06 00 01 e8 7e 16 2a   [23.3 ms]
+      > 01 10 00 01 00 02 04 5b d5 25 b2 aa 5a
+      < 01 10 00 01 00 02 10 08   [28.5 ms]
+      > 01 06 00 00 50 0f f5 ce
+      < 01 06 00 00 50 0f f5 ce   [23.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 25 b2 22 a1   [22.2 ms]
+      > 01 10 00 02 00 02 04 a7 34 94 48 7e 3a
+      < 01 10 00 02 00 02 e0 08   [28.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 ce f7 ad a2   [23.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 94 48 d6 b2   [22.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 b5 7b 33   [22.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 ce f7 ad a2   [22.3 ms]
+      > 01 06 00 06 5d a9 91 25
+      < 01 06 00 06 5d a9 91 25   [23.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 94 48 d6 b2   [22.0 ms]
+      > 01 10 00 02 00 02 04 d5 43 45 8c 88 9b
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 06 00 01 b7 5e 2e 02
+      < 01 06 00 01 b7 5e 2e 02   [24.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 d5 43 a7 25   [22.1 ms]
+      > 01 10 00 06 00 02 04 cd ea b9 45 de be
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 06 00 06 b6 ce 9e 3f
+      < 01 06 00 06 b6 ce 9e 3f   [23.7 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 b7 5e 4e 4c   [23.1 ms]
+      > 01 06 00 03 f5 7c 3f 7b
+      < 01 06 00 03 f5 7c 3f 7b   [24.2 ms]
+      > 01 06 00 01 dc c6 00 98
+      < 01 06 00 01 dc c6 00 98   [23.8 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 d5 43 a7 25   [22.1 ms]
+      > 01 10 00 06 00 02 04 0e e4 8f 60 55 42
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 10 00 02 00 02 04 27 16 f5 99 1e 3c
+      < 01 10 00 02 00 02 e0 08   [28.5 ms]
+      > 01 06 00 06 4d 31 9d 4f
+      < 01 06 00 06 4d 31 9d 4f   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 bf fb 34   [22.1 ms]
+      > 01 10 00 01 00 02 04 96 dd 8a 06 68 b3
+      < 01 10 00 01 00 02 10 08   [29.0 ms]
+      > 01 10 00 04 00 02 04 72 bf c5 01 4a 50
+      < 01 10 00 04 00 02 00 09   [28.8 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 8a 06 5f 26   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 c1 7b 14   [22.8 ms]
+      > 01 10 00 06 00 02 04 c2 9b c7 70 6c 06
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 96 dd 17 bd   [22.4 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 f5 99 3f 7e   [22.3 ms]
+      > 01 06 00 07 81 8b 18 3c
+      < 01 06 00 07 81 8b 18 3c   [23.3 ms]
+      > 01 06 00 04 3f 50 d9 c7
+      < 01 06 00 04 3f 50 d9 c7   [23.9 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 96 dd 17 bd   [22.2 ms]
+      > 01 10 00 02 00 02 04 ea 62 86 e7 c5 9a
+      < 01 10 00 02 00 02 e0 08   [28.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 c5 7a d7   [22.3 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 ea 62 76 cd   [21.9 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 c5 01 2a d4   [22.1 ms]
+      > 01 06 00 07 7e ff 59 eb
+      < 01 06 00 07 7e ff 59 eb   [23.1 ms]
+      > 01 06 00 03 bf 45 c8 09
+      < 01 06 00 03 bf 45 c8 09   [23.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 3f 50 a9 88   [22.0 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 c2 9b a8 8f   [22.2 ms]
+      > 01 10 00 03 00 02 04 75 8b 87 68 bb 82
+      < 01 10 00 03 00 02 b1 c8   [29.7 ms]
+      > 01 06 00 02 54 da 97 51
+      < 01 06 00 02 54 da 97 51   [23.4 ms]
+      > 01 06 00 07 c9 a4 6f e0
+      < 01 06 00 07 c9 a4 6f e0   [23.3 ms]
+      > 01 06 00 07 99 9f 12 33
+      < 01 06 00 07 99 9f 12 33   [23.4 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 87 68 da 5a   [22.1 ms]
+      > 01 06 00 02 e7 c1 a2 6a
+      < 01 06 00 02 e7 c1 a2 6a   [23.3 ms]
+      > 01 06 00 00 c5 62 5b 73
+      < 01 06 00 00 c5 62 5b 73   [23.3 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 e7 c1 32 24   [22.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 e7 c1 32 24   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 cd 7b 11   [22.0 ms]
+      > 01 06 00 01 e7 67 d2 10
+      < 01 06 00 01 e7 67 d2 10   [24.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 ce 3b 10   [22.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 75 8b de b3   [22.2 ms]
+      > 01 10 00 04 00 02 04 84 be ee b9 36 9a
+      < 01 10 00 04 00 02 00 09   [29.6 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 e7 c1 32 24   [22.1 ms]
+      > 01 06 00 00 b2 25 3c b1
+      < 01 06 00 00 b2 25 3c b1   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ee b9 34 56   [22.1 ms]
+      > 01 06 00 01 60 7a 71 e9
+      < 01 06 00 01 60 7a 71 e9   [23.0 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ee b9 34 56   [22.0 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 60 7a 11 a7   [22.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 84 be 5b 34   [22.4 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 c2 9b a8 8f   [22.1 ms]
+      > 01 06 00 07 eb a3 36 82
+      < 01 06 00 07 eb a3 36 82   [24.0 ms]
+      > 01 06 00 00 19 78 82 78
+      < 01 06 00 00 19 78 82 78   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 d3 fb 19   [22.2 ms]
+      > 01 06 00 07 5a c4 03 38
+      < 01 06 00 07 5a c4 03 38   [23.5 ms]
+      > 01 10 00 02 00 02 04 7f 50 f7 cc 2d d6
+      < 01 10 00 02 00 02 e0 08   [29.3 ms]
+      > 01 06 00 03 ad 20 04 82
+      < 01 06 00 03 ad 20 04 82   [23.7 ms]
+      > 01 06 00 01 57 62 67 d3
+      < 01 06 00 01 57 62 67 d3   [24.1 ms]
+      > 01 06 00 04 8f 19 6d f1
+      < 01 06 00 04 8f 19 6d f1   [23.0 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 7f 50 98 48   [22.5 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 c2 9b a8 8f   [22.2 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 8f 19 1d be   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ee b9 34 56   [22.1 ms]
+      > 01 06 00 04 7e 33 a9 be
+      < 01 06 00 04 7e 33 a9 be   [23.1 ms]
+      > 01 10 00 06 00 02 04 bc 28 43 65 27 06
+      < 01 10 00 06 00 02 a1 c9   [28.8 ms]
+      > 01 06 00 02 5f a8 10 44
+      < 01 06 00 02 5f a8 10 44   [23.5 ms]
+      > 01 06 00 02 36 d0 3e 36
+      < 01 06 00 02 36 d0 3e 36   [23.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 ad 20 c5 0c   [22.5 ms]
+      > 01 06 00 05 7f ac b9 86
+      < 01 06 00 05 7f ac b9 86   [23.6 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 ad 20 c5 0c   [22.0 ms]
+      > 01 10 00 06 00 02 04 36 23 cb 8d 1a 92
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 06 00 01 9d a6 30 e0
+      < 01 06 00 01 9d a6 30 e0   [23.3 ms]
+      > 01 10 00 05 00 02 04 e1 4a 05 fc 27 6b
+      < 01 10 00 05 00 02 51 c9   [28.7 ms]
+      > 01 10 00 00 00 02 04 96 f2 ce 00 2b b4
+      < 01 10 00 00 00 02 41 c8   [28.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 e1 7a cc   [22.1 ms]
+      > 01 06 00 00 5d e3 f0 d3
+      < 01 06 00 00 5d e3 f0 d3   [23.0 ms]
+      > 01 06 00 04 01 a5 09 e0
+      < 01 06 00 04 01 a5 09 e0   [23.1 ms]
+      > 01 06 00 03 ce 01 ec 6a
+      < 01 06 00 03 ce 01 ec 6a   [23.7 ms]
+      > 01 10 00 02 00 02 04 16 17 76 57 a1 a4
+      < 01 10 00 02 00 02 e0 08   [29.0 ms]
+      > 01 06 00 05 8f 10 fc 37
+      < 01 06 00 05 8f 10 fc 37   [23.1 ms]
+      > 01 06 00 03 d6 88 27 cc
+      < 01 06 00 03 d6 88 27 cc   [23.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 8f 10 dd b8   [22.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 05 fc bb 55   [22.2 ms]
+      > 01 06 00 04 16 c6 46 39
+      < 01 06 00 04 16 c6 46 39   [23.0 ms]
+      > 01 06 00 02 0e 8b 6c 0d
+      < 01 06 00 02 0e 8b 6c 0d   [24.2 ms]
+      > 01 10 00 02 00 02 04 61 55 8f ec 18 27
+      < 01 10 00 02 00 02 e0 08   [28.5 ms]
+      > 01 06 00 06 2f 11 b5 f7
+      < 01 06 00 06 2f 11 b5 f7   [24.1 ms]
+      > 01 06 00 03 b5 db 4f 01
+      < 01 06 00 03 b5 db 4f 01   [23.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 2f 11 64 78   [22.1 ms]
+      > 01 10 00 04 00 02 04 9f 20 50 5f a1 ba
+      < 01 10 00 04 00 02 00 09   [29.7 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 50 5f c4 7c   [22.1 ms]
+      > 01 06 00 06 84 c6 8a 99
+      < 01 06 00 06 84 c6 8a 99   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 ee 3a c8   [21.9 ms]
+      > 01 06 00 04 41 bd 38 2a
+      < 01 06 00 04 41 bd 38 2a   [24.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 84 c6 5b 16   [22.1 ms]
+      > 01 06 00 00 44 6e 3b 26
+      < 01 06 00 00 44 6e 3b 26   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 f0 ba c0   [22.0 ms]
+      > 01 06 00 04 e5 0a 02 9c
+      < 01 06 00 04 e5 0a 02 9c   [23.4 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 61 55 51 eb   [21.9 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 84 c6 5b 16   [22.8 ms]
+      > 01 06 00 03 32 c0 6c fa
+      < 01 06 00 03 32 c0 6c fa   [23.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 50 5f c4 7c   [22.2 ms]
+      > 01 10 00 04 00 02 04 64 1d 04 a0 7f d2
+      < 01 10 00 04 00 02 00 09   [28.9 ms]
+      > 01 06 00 04 27 6a 53 d4
+      < 01 06 00 04 27 6a 53 d4   [23.1 ms]
+      > 01 06 00 03 93 38 14 e8
+      < 01 06 00 03 93 38 14 e8   [23.3 ms]
+      > 01 06 00 03 d9 ca a2 0d
+      < 01 06 00 03 d9 ca a2 0d   [23.0 ms]
+      > 01 06 00 02 c7 23 3b e3
+      < 01 06 00 02 c7 23 3b e3   [23.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 27 6a 23 9b   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 f7 fb 02   [22.1 ms]
+      > 01 06 00 01 6d 62 75 73
+      < 01 06 00 01 6d 62 75 73   [23.2 ms]
+      > 01 06 00 00 d0 b0 d5 be
+      < 01 06 00 00 d0 b0 d5 be   [23.7 ms]
+      > 01 06 00 05 6a 42 37 5a
+      < 01 06 00 05 6a 42 37 5a   [23.2 ms]
+      > 01 06 00 00 b8 7e 7b ea
+      < 01 06 00 00 b8 7e 7b ea   [23.8 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 6d 62 15 3d   [23.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 b8 7e 4a 64   [22.4 ms]
+      > 01 10 00 00 00 02 04 5e 4a 61 aa 68 7e
+      < 01 10 00 00 00 02 41 c8   [28.5 ms]
+      > 01 06 00 02 c3 d6 f9 64
+      < 01 06 00 02 c3 d6 f9 64   [23.2 ms]
+      > 01 10 00 00 00 02 04 1a 0a 92 49 78 23
+      < 01 10 00 00 00 02 41 c8   [28.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 fe 3b 04   [21.9 ms]
+      > 01 06 00 02 9e cb 01 fd
+      < 01 06 00 02 9e cb 01 fd   [23.2 ms]
+      > 01 06 00 02 d8 1c 73 c3
+      < 01 06 00 02 d8 1c 73 c3   [23.2 ms]
+      > 01 10 00 01 00 02 04 4f 6e 0a 3e c2 1a
+      < 01 10 00 01 00 02 10 08   [28.8 ms]
+      > 01 06 00 02 45 d9 db 00
+      < 01 06 00 02 45 d9 db 00   [23.2 ms]
+      > 01 06 00 06 7c f6 c9 4d
+      < 01 06 00 06 7c f6 c9 4d   [23.5 ms]
+      > 01 10 00 03 00 02 04 df 17 3b 52 aa a7
+      < 01 10 00 03 00 02 b1 c8   [28.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 04 ba d7   [22.1 ms]
+      > 01 10 00 00 00 02 04 e0 9c b9 c4 76 42
+      < 01 10 00 00 00 02 41 c8   [28.8 ms]
+      > 01 06 00 04 51 03 b5 9a
+      < 01 06 00 04 51 03 b5 9a   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 06 3b 16   [22.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 b9 c4 ca 47   [22.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 df 17 a0 7a   [23.0 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 45 d9 4b 4e   [23.1 ms]
+      > 01 06 00 03 22 d1 a1 36
+      < 01 06 00 03 22 d1 a1 36   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 07 fa d6   [23.3 ms]
+      > 01 06 00 03 81 f9 d9 d8
+      < 01 06 00 03 81 f9 d9 d8   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 08 ba d2   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 08 ba d2   [22.0 ms]
+      > 01 06 00 07 67 ec 13 b6
+      < 01 06 00 07 67 ec 13 b6   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 09 7b 12   [23.0 ms]
+      > 01 10 00 04 00 02 04 a5 92 01 94 71 42
+      < 01 10 00 04 00 02 00 09   [28.7 ms]
+      > 01 06 00 00 c6 ce 5b fe
+      < 01 06 00 00 c6 ce 5b fe   [23.7 ms]
+      > 01 06 00 00 a6 f5 32 2d
+      < 01 06 00 00 a6 f5 32 2d   [23.9 ms]
+      > 01 10 00 06 00 02 04 b4 2d f8 19 46 76
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 06 00 02 db 81 b2 9a
+      < 01 06 00 02 db 81 b2 9a   [23.1 ms]
+      > 01 06 00 00 32 30 9c be
+      < 01 06 00 00 32 30 9c be   [23.5 ms]
+      > 01 06 00 01 59 6f a2 76
+      < 01 06 00 01 59 6f a2 76   [23.2 ms]
+      > 01 10 00 05 00 02 04 c5 a3 9a 1e 15 d6
+      < 01 10 00 05 00 02 51 c9   [28.9 ms]
+      > 01 06 00 02 22 5d f1 53
+      < 01 06 00 02 22 5d f1 53   [23.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 c5 a3 ab 6d   [22.1 ms]
+      > 01 10 00 02 00 02 04 7a 81 77 7b 5c 95
+      < 01 10 00 02 00 02 e0 08   [28.8 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 77 7b df 97   [23.0 ms]
+      > 01 06 00 05 9d c1 30 cb
+      < 01 06 00 05 9d c1 30 cb   [23.0 ms]
+      > 01 06 00 00 24 2b d2 d5
+      < 01 06 00 00 24 2b d2 d5   [23.1 ms]
+      > 01 10 00 03 00 02 04 6b c3 f6 d0 19 9e
+      < 01 10 00 03 00 02 b1 c8   [28.4 ms]
+      > 01 10 00 05 00 02 04 a8 2e de c6 aa 0b
+      < 01 10 00 05 00 02 51 c9   [28.4 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 24 2b e3 5b   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 17 fb 1a   [22.0 ms]
+      > 01 10 00 03 00 02 04 d5 5b 7a d0 d8 99
+      < 01 10 00 03 00 02 b1 c8   [29.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 18 bb 1e   [22.8 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 24 2b e3 5b   [22.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 de c6 61 b6   [22.1 ms]
+      > 01 06 00 04 34 0a 5e cc
+      < 01 06 00 04 34 0a 5e cc   [23.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 34 0a 2e 83   [22.5 ms]
+      > 01 06 00 04 7e d4 e9 f4
+      < 01 06 00 04 7e d4 e9 f4   [23.3 ms]
+      > 01 10 00 05 00 02 04 9c 3e 31 2e e9 80
+      < 01 10 00 05 00 02 51 c9   [28.6 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 31 2e 2d c8   [22.0 ms]
+      > 01 06 00 05 fe 77 99 8d
+      < 01 06 00 05 fe 77 99 8d   [22.9 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 7a 81 5b 44   [22.2 ms]
+      > 01 06 00 06 89 6f 4e 77
+      < 01 06 00 06 89 6f 4e 77   [23.3 ms]
+      > 01 06 00 01 5f 28 e1 e4
+      < 01 06 00 01 5f 28 e1 e4   [23.2 ms]
+      > 01 10 00 06 00 02 04 44 b0 97 0b 49 65
+      < 01 10 00 06 00 02 a1 c9   [28.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 7e d4 99 bb   [22.3 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 24 2b e3 5b   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 1f fa dc   [22.9 ms]
+      > 01 10 00 05 00 02 04 ad c1 8f 85 e7 53
+      < 01 10 00 05 00 02 51 c9   [28.8 ms]
+      > 01 06 00 07 fd f1 b9 1f
+      < 01 06 00 07 fd f1 b9 1f   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 21 7b 0c   [22.0 ms]
+      > 01 06 00 07 e2 80 71 0b
+      < 01 06 00 07 e2 80 71 0b   [24.1 ms]
+      > 01 06 00 06 f9 69 eb b5
+      < 01 06 00 06 f9 69 eb b5   [23.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f9 69 3a 3a   [22.2 ms]
+      > 01 06 00 00 d9 fa 52 19
+      < 01 06 00 00 d9 fa 52 19   [23.1 ms]
+      > 01 10 00 01 00 02 04 ec 2f e2 fe fe 1a
+      < 01 10 00 01 00 02 10 08   [28.5 ms]
+      > 01 06 00 05 da 51 03 57
+      < 01 06 00 05 da 51 03 57   [23.3 ms]
+      > 01 06 00 02 99 46 c3 a8
+      < 01 06 00 02 99 46 c3 a8   [23.1 ms]
+      > 01 06 00 02 a4 bd 92 bb
+      < 01 06 00 02 a4 bd 92 bb   [23.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 7e d4 99 bb   [22.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 ec 2f b5 58   [21.9 ms]
+      > 01 10 00 00 00 02 04 c4 4c 36 42 98 d9
+      < 01 10 00 00 00 02 41 c8   [29.0 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 a4 bd 02 f5   [22.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 c4 4c eb 71   [22.2 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 a4 bd 02 f5   [22.4 ms]
+      > 01 06 00 05 71 e7 fd d1
+      < 01 06 00 05 71 e7 fd d1   [23.3 ms]
+      > 01 06 00 06 31 67 3d b1
+      < 01 06 00 06 31 67 3d b1   [23.1 ms]
+      > 01 06 00 06 11 7d a5 ba
+      < 01 06 00 06 11 7d a5 ba   [24.2 ms]
+      > 01 06 00 04 2f 56 54 05
+      < 01 06 00 04 2f 56 54 05   [23.5 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 d5 5b a7 2f   [22.1 ms]
+      > 01 06 00 03 c2 87 68 c8
+      < 01 06 00 03 c2 87 68 c8   [23.2 ms]
+      > 01 06 00 03 a2 00 00 aa
+      < 01 06 00 03 a2 00 00 aa   [23.1 ms]
+      > 01 06 00 06 fe 5d e8 52
+      < 01 06 00 06 fe 5d e8 52   [24.2 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 c4 4c eb 71   [22.2 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 2f 56 24 4a   [22.2 ms]
+      > 01 10 00 06 00 02 04 f9 dd e5 b5 58 04
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 31 7a c0   [22.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 c4 4c eb 71   [22.3 ms]
+      > 01 10 00 02 00 02 04 82 60 28 6d 85 fd
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 32 3a c1   [23.1 ms]
+      > 01 06 00 07 f6 58 7e 51
+      < 01 06 00 07 f6 58 7e 51   [23.3 ms]
+      > 01 10 00 03 00 02 04 c1 12 69 76 81 f5
+      < 01 10 00 03 00 02 b1 c8   [28.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 69 76 17 f2   [22.0 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f9 dd 3a 4d   [23.1 ms]
+      > 01 10 00 01 00 02 04 04 6b e9 cc 0d 4a
+      < 01 10 00 01 00 02 10 08   [28.8 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f9 dd 3a 4d   [22.4 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 e9 cc f7 81   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 35 7b 03   [22.0 ms]
+      > 01 06 00 00 85 13 aa 97
+      < 01 06 00 00 85 13 aa 97   [24.1 ms]
+      > 01 06 00 04 ce d4 9c 34
+      < 01 06 00 04 ce d4 9c 34   [24.1 ms]
+      > 01 06 00 03 9d 40 10 aa
+      < 01 06 00 03 9d 40 10 aa   [23.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 ce d4 ec 7b   [21.9 ms]
+      > 01 06 00 02 78 1f 4b c2
+      < 01 06 00 02 78 1f 4b c2   [24.2 ms]
+      > 01 06 00 03 59 63 03 b3
+      < 01 06 00 03 59 63 03 b3   [23.4 ms]
+      > 01 10 00 01 00 02 04 82 d3 68 f0 c4 66
+      < 01 10 00 01 00 02 10 08   [28.6 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 68 f0 97 c0   [23.4 ms]
+      > 01 06 00 01 9e 43 f1 9b
+      < 01 06 00 01 9e 43 f1 9b   [23.5 ms]
+      > 01 06 00 05 75 8d 7f 3e
+      < 01 06 00 05 75 8d 7f 3e   [24.3 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 85 13 9b 19   [23.1 ms]
+      > 01 10 00 01 00 02 04 47 fb c2 de 86 1e
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f9 dd 3a 4d   [22.2 ms]
+      > 01 06 00 04 6e 58 e5 91
+      < 01 06 00 04 6e 58 e5 91   [23.4 ms]
+      > 01 06 00 04 2b 31 17 2f
+      < 01 06 00 04 2b 31 17 2f   [23.2 ms]
+      > 01 06 00 05 d9 86 43 f9
+      < 01 06 00 05 d9 86 43 f9   [24.2 ms]
+      > 01 06 00 06 e7 00 22 3b
+      < 01 06 00 06 e7 00 22 3b   [23.2 ms]
+      > 01 10 00 02 00 02 04 b7 88 b1 de 21 e0
+      < 01 10 00 02 00 02 e0 08   [28.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 2b 31 67 60   [23.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 b1 de 4c 4c   [23.1 ms]
+      > 01 10 00 04 00 02 04 90 8b fd 73 ae 03
+      < 01 10 00 04 00 02 00 09   [28.6 ms]
+      > 01 06 00 06 0b 2c 6f 26
+      < 01 06 00 06 0b 2c 6f 26   [23.1 ms]
+      > 01 06 00 03 a3 a3 41 43
+      < 01 06 00 03 a3 a3 41 43   [23.2 ms]
+      > 01 06 00 00 d5 ad 16 e7
+      < 01 06 00 00 d5 ad 16 e7   [23.3 ms]
+      > 01 06 00 03 e8 28 37 d4
+      < 01 06 00 03 e8 28 37 d4   [23.2 ms]
+      > 01 06 00 06 74 a4 4f 70
+      < 01 06 00 06 74 a4 4f 70   [24.1 ms]
+      > 01 06 00 04 9c 47 e1 39
+      < 01 06 00 04 9c 47 e1 39   [23.1 ms]
+      > 01 10 00 01 00 02 04 11 4e b6 88 21 4e
+      < 01 10 00 01 00 02 10 08   [30.0 ms]
+      > 01 10 00 04 00 02 04 6f 20 83 56 0f 8c
+      < 01 10 00 04 00 02 00 09   [28.8 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 b6 88 ce 42   [22.3 ms]
+      > 01 06 00 07 bd 00 49 5b
+      < 01 06 00 07 bd 00 49 5b   [24.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 83 56 59 4a   [22.1 ms]
+      > 01 06 00 07 56 64 06 40
+      < 01 06 00 07 56 64 06 40   [23.4 ms]
+      > 01 06 00 04 7e d5 28 34
+      < 01 06 00 04 7e d5 28 34   [23.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 11 4e 34 20   [22.0 ms]
+      > 01 06 00 06 44 2b 1a d4
+      < 01 06 00 06 44 2b 1a d4   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 50 bb 28   [21.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 50 bb 28   [22.0 ms]
+      > 01 10 00 05 00 02 04 c6 b4 ba 25 fd 85
+      < 01 10 00 05 00 02 51 c9   [28.5 ms]
+      > 01 10 00 00 00 02 04 bf 80 4c ea 62 dc
+      < 01 10 00 00 00 02 41 c8   [29.2 ms]
+      > 01 06 00 07 39 de aa 03
+      < 01 06 00 07 39 de aa 03   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 53 fb 29   [23.0 ms]
+      > 01 06 00 07 fc 67 38 e1
+      < 01 06 00 07 fc 67 38 e1   [23.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 bf 80 c9 d4   [22.1 ms]
+      > 01 10 00 05 00 02 04 a6 88 34 c0 87 a2
+      < 01 10 00 05 00 02 51 c9   [28.5 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 34 c0 ae d4   [22.2 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 bf 80 c9 d4   [22.3 ms]
+      > 01 06 00 07 39 e1 ea 13
+      < 01 06 00 07 39 e1 ea 13   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 56 3b 2a   [22.2 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 bf 80 c9 d4   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 a6 88 c3 82   [22.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 a6 88 c3 82   [22.7 ms]
+      > 01 06 00 07 8d 74 5d 7c
+      < 01 06 00 07 8d 74 5d 7c   [24.2 ms]
+      > 01 06 00 02 25 01 f3 5a
+      < 01 06 00 02 25 01 f3 5a   [23.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 4c ea 0d 0b   [23.0 ms]
+      > 01 06 00 04 98 b9 62 79
+      < 01 06 00 04 98 b9 62 79   [23.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 4c ea 0d 0b   [23.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 98 b9 12 36   [23.0 ms]
+      > 01 06 00 00 2f 50 95 c6
+      < 01 06 00 00 2f 50 95 c6   [23.4 ms]
+      > 01 06 00 00 cc 4b 9c fd
+      < 01 06 00 00 cc 4b 9c fd   [23.5 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5b fa ef   [22.2 ms]
+      > 01 06 00 06 f8 59 ea 31
+      < 01 06 00 06 f8 59 ea 31   [23.4 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 cc 4b ad 73   [23.1 ms]
+      > 01 06 00 02 74 17 4f 04
+      < 01 06 00 02 74 17 4f 04   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5d 7a ed   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5d 7a ed   [23.2 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 98 b9 12 36   [22.9 ms]
+      > 01 06 00 05 64 dc b2 92
+      < 01 06 00 05 64 dc b2 92   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5e 3a ec   [23.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 98 b9 12 36   [22.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 e8 28 f6 5a   [23.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 4c ea 0d 0b   [22.9 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 74 17 df 4a   [21.8 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 64 dc 93 1d   [22.1 ms]
+      > 01 10 00 05 00 02 04 12 f0 2e 2e ab 67
+      < 01 10 00 05 00 02 51 c9   [29.1 ms]
+      > 01 06 00 06 3d 8a f8 fc
+      < 01 06 00 06 3d 8a f8 fc   [23.2 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 98 b9 12 36   [22.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 3d 8a 29 73   [22.1 ms]
+      > 01 06 00 01 df 39 40 28
+      < 01 06 00 01 df 39 40 28   [23.2 ms]
+      > 01 06 00 03 c0 c4 28 59
+      < 01 06 00 03 c0 c4 28 59   [24.1 ms]
+      > 01 06 00 03 c5 6f 6a b6
+      < 01 06 00 03 c5 6f 6a b6   [23.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 12 f0 b4 a0   [22.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 3d 8a 29 73   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 63 fb 3d   [22.0 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 3d 8a 29 73   [22.9 ms]
+      > 01 06 00 00 a4 f9 33 48
+      < 01 06 00 00 a4 f9 33 48   [23.3 ms]
+      > 01 06 00 06 04 44 6b 38
+      < 01 06 00 06 04 44 6b 38   [23.5 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 c5 6f ab 38   [23.1 ms]
+      > 01 06 00 03 34 e7 2f 40
+      < 01 06 00 03 34 e7 2f 40   [23.5 ms]
+      > 01 06 00 05 13 e3 d5 72
+      < 01 06 00 05 13 e3 d5 72   [23.7 ms]
+      > 01 06 00 02 64 dd c2 93
+      < 01 06 00 02 64 dd c2 93   [23.6 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 df 39 20 66   [23.0 ms]
+      > 01 10 00 01 00 02 04 c5 67 64 65 55 9b
+      < 01 10 00 01 00 02 10 08   [28.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 69 7b 3a   [22.4 ms]
+      > 01 06 00 00 8e 21 2c 72
+      < 01 06 00 00 8e 21 2c 72   [23.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 34 e7 ee ce   [22.0 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 c5 67 aa fe   [22.1 ms]
+      > 01 06 00 02 ce 39 bc 78
+      < 01 06 00 02 ce 39 bc 78   [23.2 ms]
+      > 01 06 00 01 58 77 a3 ec
+      < 01 06 00 01 58 77 a3 ec   [23.1 ms]
+      > 01 10 00 04 00 02 04 71 e8 12 a6 e5 8e
+      < 01 10 00 04 00 02 00 09   [28.7 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 12 a6 34 9e   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 6d 7a f9   [21.9 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 58 77 c3 a2   [23.0 ms]
+      > 01 06 00 05 7a 7d 7a 8a
+      < 01 06 00 05 7a 7d 7a 8a   [24.2 ms]
+      > 01 06 00 07 fb b1 bb 4f
+      < 01 06 00 07 fb b1 bb 4f   [23.1 ms]
+      > 01 06 00 07 bb ea cb 74
+      < 01 06 00 07 bb ea cb 74   [23.3 ms]
+      > 01 10 00 05 00 02 04 97 08 be 30 ef 92
+      < 01 10 00 05 00 02 51 c9   [28.6 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 be 30 c9 f0   [22.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 ce 39 2c 36   [22.1 ms]
+      > 01 06 00 03 03 1c 78 f3
+      < 01 06 00 03 03 1c 78 f3   [23.1 ms]
+      > 01 06 00 05 7d d8 b8 c1
+      < 01 06 00 05 7d d8 b8 c1   [23.1 ms]
+      > 01 06 00 00 0b 1c 8f 33
+      < 01 06 00 00 0b 1c 8f 33   [24.3 ms]
+      > 01 10 00 05 00 02 04 3c fc 59 a1 04 18
+      < 01 10 00 05 00 02 51 c9   [28.5 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 03 1c b9 7d   [21.8 ms]
+      > 01 06 00 02 90 7d 84 2b
+      < 01 06 00 02 90 7d 84 2b   [23.1 ms]
+      > 01 06 00 00 82 5f a9 52
+      < 01 06 00 00 82 5f a9 52   [23.3 ms]
+      > 01 10 00 06 00 02 04 b4 b1 fa d3 07 6f
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 10 00 06 00 02 04 05 c8 1b 55 38 78
+      < 01 10 00 06 00 02 a1 c9   [28.5 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 82 5f 98 dc   [22.1 ms]
+      > 01 10 00 05 00 02 04 62 c3 10 6b 90 3b
+      < 01 10 00 05 00 02 51 c9   [28.4 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 62 c3 d1 75   [22.3 ms]
+      > 01 10 00 02 00 02 04 d2 01 c3 6b 0b d1
+      < 01 10 00 02 00 02 e0 08   [28.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 7b fb 37   [22.0 ms]
+      > 01 06 00 07 d1 6c 64 76
+      < 01 06 00 07 d1 6c 64 76   [23.3 ms]
+      > 01 10 00 06 00 02 04 75 ed a4 39 43 6e
+      < 01 10 00 06 00 02 a1 c9   [29.6 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 d2 01 25 24   [23.0 ms]
+      > 01 10 00 00 00 02 04 60 1f fd b5 5d 4e
+      < 01 10 00 00 00 02 41 c8   [28.7 ms]
+      > 01 06 00 05 f0 76 5c 2d
+      < 01 06 00 05 f0 76 5c 2d   [23.5 ms]
+      > 01 06 00 07 0b 5d fe c2
+      < 01 06 00 07 0b 5d fe c2   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 80 ba b4   [23.0 ms]
+      > 01 06 00 06 09 b7 2f ed
+      < 01 06 00 06 09 b7 2f ed   [23.2 ms]
+      > 01 06 00 05 bf 7c e8 1a
+      < 01 06 00 05 bf 7c e8 1a   [23.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 bf 7c c9 95   [22.1 ms]
+      > 01 10 00 00 00 02 04 2c e1 ba 5c d8 50
+      < 01 10 00 00 00 02 41 c8   [28.7 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 ba 5c cb 1d   [22.2 ms]
+      > 01 06 00 07 c2 24 69 70
+      < 01 06 00 07 c2 24 69 70   [23.1 ms]
+      > 01 10 00 03 00 02 04 80 7e 74 f4 dc e5
+      < 01 10 00 03 00 02 b1 c8   [28.7 ms]
+      > 01 06 00 07 56 f5 c7 ec
+      < 01 06 00 07 56 f5 c7 ec   [23.2 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 d2 01 25 24   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 86 3a b6   [22.3 ms]
+      > 01 10 00 05 00 02 04 ea d4 76 bd a1 a1
+      < 01 10 00 05 00 02 51 c9   [28.5 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ea d4 f7 7b   [22.7 ms]
+      > 01 06 00 07 96 d8 57 f1
+      < 01 06 00 07 96 d8 57 f1   [23.7 ms]
+      > 01 06 00 02 4b b8 1e 88
+      < 01 06 00 02 4b b8 1e 88   [23.1 ms]
+      > 01 06 00 00 b1 1a 7c 51
+      < 01 06 00 00 b1 1a 7c 51   [24.1 ms]
+      > 01 10 00 05 00 02 04 34 2a 52 c3 61 59
+      < 01 10 00 05 00 02 51 c9   [28.7 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 52 c3 c5 75   [22.0 ms]
+      > 01 06 00 03 31 ea ed d5
+      < 01 06 00 03 31 ea ed d5   [23.0 ms]
+      > 01 10 00 02 00 02 04 a4 03 99 7b 8b 35
+      < 01 10 00 02 00 02 e0 08   [28.6 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 99 7b 92 37   [22.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 74 f4 9e c3   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 8d 7b 71   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 8d 7b 71   [23.2 ms]
+      > 01 10 00 06 00 02 04 01 f8 47 35 00 6f
+      < 01 10 00 06 00 02 a1 c9   [28.4 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 a4 03 82 85   [22.2 ms]
+      > 01 10 00 06 00 02 04 28 ef 6d 52 e6 bd
+      < 01 10 00 06 00 02 a1 c9   [28.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 74 f4 9e c3   [22.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 99 7b 92 37   [22.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 a4 03 82 85   [22.2 ms]
+      > 01 06 00 04 90 5a 24 30
+      < 01 06 00 04 90 5a 24 30   [24.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 34 2a 2f 5b   [22.3 ms]
+      > 01 06 00 03 48 d0 4e 56
+      < 01 06 00 03 48 d0 4e 56   [23.0 ms]
+      > 01 06 00 02 4a 47 5f 58
+      < 01 06 00 02 4a 47 5f 58   [23.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 90 5a 54 7f   [23.1 ms]
+      > 01 10 00 01 00 02 04 e3 25 70 34 30 3b
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 48 d0 8f d8   [22.0 ms]
+      > 01 06 00 06 ce 6f 7d 87
+      < 01 06 00 06 ce 6f 7d 87   [23.6 ms]
+      > 01 06 00 02 af 16 d4 34
+      < 01 06 00 02 af 16 d4 34   [23.0 ms]
+      > 01 06 00 07 e1 e8 70 15
+      < 01 06 00 07 e1 e8 70 15   [24.2 ms]
+      > 01 06 00 00 ba 1d 3a a3
+      < 01 06 00 00 ba 1d 3a a3   [23.2 ms]
+      > 01 06 00 00 64 09 63 0c
+      < 01 06 00 00 64 09 63 0c   [23.1 ms]
+      > 01 06 00 04 cc fe 1c 8b
+      < 01 06 00 04 cc fe 1c 8b   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 99 7b 7e   [22.0 ms]
+      > 01 06 00 02 6c d1 c5 56
+      < 01 06 00 02 6c d1 c5 56   [23.5 ms]
+      > 01 06 00 00 20 ea 11 85
+      < 01 06 00 00 20 ea 11 85   [23.1 ms]
+      > 01 10 00 05 00 02 04 73 e9 bc 9d 49 89
+      < 01 10 00 05 00 02 51 c9   [28.6 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 6c d1 55 18   [22.1 ms]
+      > 01 10 00 06 00 02 04 69 f5 f3 65 fa f0
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 73 e9 5c fa   [22.0 ms]
+      > 01 10 00 00 00 02 04 d4 e5 29 c0 c4 68
+      < 01 10 00 00 00 02 41 c8   [28.5 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 73 e9 5c fa   [22.7 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 29 c0 a7 84   [22.0 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 6c d1 55 18   [22.8 ms]
+      > 01 10 00 06 00 02 04 a9 91 88 0f 25 f0
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 73 e9 5c fa   [22.8 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 29 c0 a7 84   [22.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 29 c0 a7 84   [22.2 ms]
+      > 01 10 00 01 00 02 04 56 a1 af 6e 8e 15
+      < 01 10 00 01 00 02 10 08   [28.9 ms]
+      > 01 06 00 03 30 31 ac 1e
+      < 01 06 00 03 30 31 ac 1e   [23.3 ms]
+      > 01 06 00 07 11 56 b4 65
+      < 01 06 00 07 11 56 b4 65   [23.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 a9 91 07 b8   [22.5 ms]
+      > 01 06 00 01 4f 50 ec 06
+      < 01 06 00 01 4f 50 ec 06   [23.5 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 a9 91 07 b8   [23.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 a9 91 07 b8   [22.3 ms]
+      > 01 06 00 06 fa d3 6a f6
+      < 01 06 00 06 fa d3 6a f6   [23.4 ms]
+      > 01 06 00 06 bc 30 19 1f
+      < 01 06 00 06 bc 30 19 1f   [23.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 4f 50 8c 48   [23.0 ms]
+      > 01 06 00 05 1a 08 93 6d
+      < 01 06 00 05 1a 08 93 6d   [23.2 ms]
+      > 01 06 00 05 4e e2 2c 22
+      < 01 06 00 05 4e e2 2c 22   [23.2 ms]
+      > 01 06 00 05 1b 31 52 ef
+      < 01 06 00 05 1b 31 52 ef   [23.3 ms]
+      > 01 06 00 04 51 8d 35 fe
+      < 01 06 00 04 51 8d 35 fe   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 1b 31 73 60   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 a9 7b 6a   [23.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 af 6e 44 58   [22.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 d4 e5 26 cf   [22.2 ms]
+      > 01 06 00 04 65 e5 22 d0
+      < 01 06 00 04 65 e5 22 d0   [24.2 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 af 6e 44 58   [22.0 ms]
+      > 01 06 00 02 fa d8 6a f0
+      < 01 06 00 02 fa d8 6a f0   [23.2 ms]
+      > 01 10 00 03 00 02 04 19 96 a2 e2 ad e3
+      < 01 10 00 03 00 02 b1 c8   [28.8 ms]
+      > 01 06 00 00 48 b9 7e 78
+      < 01 06 00 00 48 b9 7e 78   [24.0 ms]
+      > 01 10 00 04 00 02 04 3c 98 45 b8 4d 01
+      < 01 10 00 04 00 02 00 09   [28.7 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 4f 50 8c 48   [22.9 ms]
+      > 01 06 00 05 21 27 c1 81
+      < 01 06 00 05 21 27 c1 81   [23.1 ms]
+      > 01 06 00 05 46 80 aa 0b
+      < 01 06 00 05 46 80 aa 0b   [23.6 ms]
+      > 01 06 00 05 f3 be 5d 4b
+      < 01 06 00 05 f3 be 5d 4b   [23.7 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 f3 be 7c c4   [23.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 48 b9 4f f6   [22.4 ms]
+      > 01 10 00 04 00 02 04 68 d6 68 9b 61 af
+      < 01 10 00 04 00 02 00 09   [28.8 ms]
+      > 01 06 00 06 de ce b1 ff
+      < 01 06 00 06 de ce b1 ff   [24.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 19 96 33 ba   [22.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 68 d6 16 1a   [22.5 ms]
+      > 01 06 00 07 4b f6 8e bd
+      < 01 06 00 07 4b f6 8e bd   [23.4 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 4f 50 8c 48   [22.0 ms]
+      > 01 06 00 00 06 dc 8b f3
+      < 01 06 00 00 06 dc 8b f3   [23.3 ms]
+      > 01 06 00 05 4d fa 2c d8
+      < 01 06 00 05 4d fa 2c d8   [23.2 ms]
+      > 01 06 00 05 19 46 13 a9
+      < 01 06 00 05 19 46 13 a9   [23.7 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 68 d6 16 1a   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 b7 fb 62   [22.8 ms]
+      > 01 06 00 04 60 9a 60 60
+      < 01 06 00 04 60 9a 60 60   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 19 46 32 26   [22.1 ms]
+      > 01 06 00 03 93 8a 94 9d
+      < 01 06 00 03 93 8a 94 9d   [23.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 93 8a 55 13   [22.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 93 8a 55 13   [23.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 93 8a 55 13   [22.0 ms]
+      > 01 06 00 01 65 31 32 8e
+      < 01 06 00 01 65 31 32 8e   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 ba 3a a7   [22.4 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 93 8a 55 13   [23.0 ms]
+      > 01 06 00 05 a8 66 66 21
+      < 01 06 00 05 a8 66 66 21   [23.0 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 65 31 52 c0   [23.1 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 de ce 60 70   [22.3 ms]
+      > 01 10 00 01 00 02 04 4e b7 06 db d6 96
+      < 01 10 00 01 00 02 10 08   [29.4 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 93 8a 55 13   [22.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 60 9a 10 2f   [22.3 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 06 db fb bf   [22.2 ms]
+      > 01 10 00 06 00 02 04 eb 6a e9 10 28 21
+      < 01 10 00 06 00 02 a1 c9   [28.7 ms]
+      > 01 06 00 04 c1 19 58 51
+      < 01 06 00 04 c1 19 58 51   [23.2 ms]
+      > 01 06 00 02 fb 8e eb 5e
+      < 01 06 00 02 fb 8e eb 5e   [23.0 ms]
+      > 01 10 00 03 00 02 04 70 3f 1b 68 92 68
+      < 01 10 00 03 00 02 b1 c8   [28.5 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 fb 8e 7b 10   [22.1 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 06 dc ba 7d   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 c0 bb 44   [22.7 ms]
+      > 01 06 00 02 b9 69 9b b4
+      < 01 06 00 02 b9 69 9b b4   [23.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 4e b7 cd 92   [23.0 ms]
+      > 01 06 00 05 b1 26 6c 41
+      < 01 06 00 05 b1 26 6c 41   [23.8 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 70 3f dd 94   [22.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 1b 68 b3 5a   [22.2 ms]
+      > 01 06 00 00 b1 12 7d 97
+      < 01 06 00 00 b1 12 7d 97   [23.1 ms]
+      > 01 06 00 00 c5 73 9b 7f
+      < 01 06 00 00 c5 73 9b 7f   [24.1 ms]
+      > 01 06 00 06 fe 73 68 4e
+      < 01 06 00 06 fe 73 68 4e   [23.6 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 c5 73 aa f1   [22.1 ms]
+      > 01 06 00 04 d2 b1 54 df
+      < 01 06 00 04 d2 b1 54 df   [23.2 ms]
+      > 01 10 00 03 00 02 04 2b 23 64 76 e0 b2
+      < 01 10 00 03 00 02 b1 c8   [28.6 ms]
+      > 01 06 00 00 37 bf de 4a
+      < 01 06 00 00 37 bf de 4a   [23.2 ms]
+      > 01 06 00 01 88 dd 7e 53
+      < 01 06 00 01 88 dd 7e 53   [23.4 ms]
+      > 01 06 00 06 54 d3 16 96
+      < 01 06 00 06 54 d3 16 96   [23.1 ms]
+      > 01 10 00 01 00 02 04 77 91 66 c6 d3 c8
+      < 01 10 00 01 00 02 10 08   [28.6 ms]
+      > 01 06 00 02 63 8e 80 9e
+      < 01 06 00 02 63 8e 80 9e   [23.2 ms]
+      > 01 06 00 03 7e f7 19 ec
+      < 01 06 00 03 7e f7 19 ec   [23.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 64 76 13 62   [22.2 ms]
+      > 01 06 00 06 d3 da b5 60
+      < 01 06 00 06 d3 da b5 60   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 ce 3a 80   [21.9 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 37 bf ef c4   [22.2 ms]
+      > 01 10 00 05 00 02 04 2b dd 39 56 38 20
+      < 01 10 00 05 00 02 51 c9   [28.8 ms]
+      > 01 06 00 07 fc 47 39 39
+      < 01 06 00 07 fc 47 39 39   [23.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 2b dd 66 ed   [22.3 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 64 76 13 62   [21.9 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 39 56 2a 2a   [22.9 ms]
+      > 01 10 00 04 00 02 04 fb 04 9e 40 eb 29
+      < 01 10 00 04 00 02 00 09   [28.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 d1 7b 48   [22.0 ms]
+      > 01 10 00 03 00 02 04 25 e2 67 29 f3 6e
+      < 01 10 00 03 00 02 b1 c8   [28.6 ms]
+      > 01 06 00 07 e2 2c 71 76
+      < 01 06 00 07 e2 2c 71 76   [23.2 ms]
+      > 01 06 00 03 75 ea de d5
+      < 01 06 00 03 75 ea de d5   [23.2 ms]
+      > 01 10 00 05 00 02 04 df 4f 9d c9 91 55
+      < 01 10 00 05 00 02 51 c9   [28.5 ms]
+      > 01 06 00 06 dc 82 b1 6a
+      < 01 06 00 06 dc 82 b1 6a   [23.1 ms]
+      > 01 10 00 04 00 02 04 d5 94 92 0f a6 d8
+      < 01 10 00 04 00 02 00 09   [28.6 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 92 0f 95 20   [23.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 63 8e 10 d0   [22.1 ms]
+      > 01 06 00 03 04 87 3b 68
+      < 01 06 00 03 04 87 3b 68   [23.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 63 8e 10 d0   [22.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 dc 82 60 e5   [22.8 ms]
+      > 01 06 00 00 26 5e 12 52
+      < 01 06 00 00 26 5e 12 52   [23.0 ms]
+      > 01 06 00 04 87 77 eb dd
+      < 01 06 00 04 87 77 eb dd   [23.3 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 04 87 fa e6   [21.9 ms]
+      > 01 10 00 04 00 02 04 ec be 1a 3f ed 98
+      < 01 10 00 04 00 02 00 09   [28.5 ms]
+      > 01 10 00 00 00 02 04 1b 14 72 c2 10 7e
+      < 01 10 00 00 00 02 41 c8   [28.8 ms]
+      > 01 06 00 06 71 f9 8d d9
+      < 01 06 00 06 71 f9 8d d9   [23.2 ms]
+      > 01 10 00 04 00 02 04 ff 33 97 81 9c 17
+      < 01 10 00 04 00 02 00 09   [28.8 ms]
+      > 01 10 00 06 00 02 04 f9 75 d5 5c 0c 6a
+      < 01 10 00 06 00 02 a1 c9   [28.8 ms]
+      > 01 10 00 04 00 02 04 c1 eb 20 22 26 4d
+      < 01 10 00 04 00 02 00 09   [29.0 ms]
+      > 01 10 00 00 00 02 04 cf 3e 33 66 39 ad
+      < 01 10 00 00 00 02 41 c8   [29.5 ms]
+      > 01 06 00 05 74 61 7f 23
+      < 01 06 00 05 74 61 7f 23   [23.5 ms]
+      > 01 10 00 06 00 02 04 d7 e3 3f e5 6b bc
+      < 01 10 00 06 00 02 a1 c9   [28.6 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 cf 3e 6c 64   [22.6 ms]
+      > 01 06 00 05 0d 4e 1d 6f
+      < 01 06 00 05 0d 4e 1d 6f   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e4 bb 5f   [22.0 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 33 66 2c 9e   [22.9 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 33 66 2c 9e   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e4 bb 5f   [23.2 ms]
+      > 01 06 00 07 34 9f 6e a3
+      < 01 06 00 07 34 9f 6e a3   [24.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 63 8e 10 d0   [23.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 33 66 2c 9e   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e5 7a 9f   [22.2 ms]
+      > 01 06 00 03 69 ac 57 e7
+      < 01 06 00 03 69 ac 57 e7   [23.3 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 0d 4e 3c e0   [22.9 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 d7 e3 a6 3d   [22.0 ms]
+      > 01 10 00 05 00 02 04 f2 24 4b e4 77 98
+      < 01 10 00 05 00 02 51 c9   [29.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 69 ac 96 69   [22.0 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 4b e4 8e ff   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e7 fb 5e   [23.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 c1 eb a9 9b   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e7 fb 5e   [22.4 ms]
+      > 01 06 00 01 6b ab b6 85
+      < 01 06 00 01 6b ab b6 85   [24.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 f2 24 fd 3f   [22.0 ms]
+      > 01 10 00 00 00 02 04 53 a1 0a 08 b4 6f
+      < 01 10 00 00 00 02 41 c8   [29.2 ms]
+      > 01 06 00 03 0a b8 7f 18
+      < 01 06 00 03 0a b8 7f 18   [23.1 ms]
+      > 01 06 00 06 34 a2 fe b2
+      < 01 06 00 06 34 a2 fe b2   [24.1 ms]
+      > 01 06 00 05 cc ee 4c 87
+      < 01 06 00 05 cc ee 4c 87   [23.2 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 53 a1 45 0c   [22.3 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 0a 08 bf 22   [22.3 ms]
+      > 01 06 00 02 8e 42 cd 9b
+      < 01 06 00 02 8e 42 cd 9b   [24.1 ms]
+      > 01 06 00 00 cb 0e 5f 3e
+      < 01 06 00 00 cb 0e 5f 3e   [23.0 ms]
+      > 01 10 00 04 00 02 04 4b d5 36 bc e2 51
+      < 01 10 00 04 00 02 00 09   [28.6 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 0a b8 be 96   [21.9 ms]
+      > 01 06 00 02 a9 05 96 59
+      < 01 06 00 02 a9 05 96 59   [24.2 ms]
+      > 01 10 00 03 00 02 04 0c 3b a5 95 7a 18
+      < 01 10 00 03 00 02 b1 c8   [28.9 ms]
+      > 01 10 00 04 00 02 04 72 1b d3 35 04 04
+      < 01 10 00 04 00 02 00 09   [28.7 ms]
+      > 01 06 00 04 e8 c4 87 98
+      < 01 06 00 04 e8 c4 87 98   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 f3 fb 51   [22.2 ms]
+      > 01 06 00 00 25 ad 52 e7
+      < 01 06 00 00 25 ad 52 e7   [23.6 ms]
+      > 01 06 00 03 f5 26 bf 40
+      < 01 06 00 03 f5 26 bf 40   [23.3 ms]
+      > 01 10 00 03 00 02 04 7f 1e fb ff c9 18
+      < 01 10 00 03 00 02 b1 c8   [28.5 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 fb ff bb 34   [22.9 ms]
+      > 01 10 00 01 00 02 04 70 65 74 96 9f d2
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 74 96 1f 2a   [22.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 fb ff bb 34   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 f7 fa 92   [22.1 ms]
+      > 01 10 00 00 00 02 04 ae 5c 76 41 f5 05
+      < 01 10 00 00 00 02 41 c8   [28.7 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 ae 5c c4 1d   [23.0 ms]
+      > 01 06 00 01 c0 d5 49 95
+      < 01 06 00 01 c0 d5 49 95   [23.2 ms]
+      > 01 10 00 02 00 02 04 1e 45 82 fa 85 68
+      < 01 10 00 02 00 02 e0 08   [28.5 ms]
+      > 01 06 00 00 a6 06 72 68
+      < 01 06 00 00 a6 06 72 68   [23.3 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 c0 d5 29 db   [22.0 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 a6 06 43 e6   [22.0 ms]
+      > 01 06 00 00 fe 92 48 07
+      < 01 06 00 00 fe 92 48 07   [24.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 fb ff bb 34   [22.2 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 d3 35 25 63   [22.1 ms]
+      > 01 10 00 00 00 02 04 b5 d9 3b d8 17 32
+      < 01 10 00 00 00 02 41 c8   [28.6 ms]
+      > 01 06 00 02 15 06 a6 98
+      < 01 06 00 02 15 06 a6 98   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 fe 3a 94   [22.2 ms]
+      > 01 06 00 07 40 a8 08 75
+      < 01 06 00 07 40 a8 08 75   [23.3 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 b5 d9 0f 4e   [22.3 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 82 fa 58 a7   [22.0 ms]
+      > 01 06 00 01 b7 be 2f 8a
+      < 01 06 00 01 b7 be 2f 8a   [23.2 ms]
+      > 01 06 00 00 88 dd 2f 93
+      < 01 06 00 00 88 dd 2f 93   [23.3 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 34 a2 2f 3d   [22.2 ms]
+      > 01 10 00 04 00 02 04 c0 52 1b 23 24 a4
+      < 01 10 00 04 00 02 00 09   [28.7 ms]
+      > 01 06 00 01 b4 36 2f 1c
+      < 01 06 00 01 b4 36 2f 1c   [24.0 ms]
+      > 01 10 00 00 00 02 04 6b b9 b4 48 49 58
+      < 01 10 00 00 00 02 41 c8   [28.5 ms]
+      > 01 06 00 00 65 88 a2 fc
+      < 01 06 00 00 65 88 a2 fc   [23.2 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 82 fa 58 a7   [22.2 ms]
+      > 01 10 00 00 00 02 04 a3 c4 06 1a 12 7d
+      < 01 10 00 00 00 02 41 c8   [28.6 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 82 fa 58 a7   [22.7 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 15 06 36 d6   [22.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 82 fa 58 a7   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 06 3b e6   [22.8 ms]
+      > 01 06 00 03 06 46 fb 98
+      < 01 06 00 03 06 46 fb 98   [23.1 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 06 46 3a 16   [23.1 ms]
+      > 01 06 00 00 bc 98 f8 a0
+      < 01 06 00 00 bc 98 f8 a0   [24.1 ms]
+      > 01 10 00 01 00 02 04 38 81 e6 29 e4 95
+      < 01 10 00 01 00 02 10 08   [28.5 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 e6 29 33 fa   [22.1 ms]
+      > 01 06 00 03 f8 06 ba 08
+      < 01 06 00 03 f8 06 ba 08   [23.1 ms]
+      > 01 06 00 00 24 4e 12 fe
+      < 01 06 00 00 24 4e 12 fe   [23.3 ms]
+      > 01 06 00 05 1d b6 11 2d
+      < 01 06 00 05 1d b6 11 2d   [24.1 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 c0 52 69 b9   [23.0 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 f8 06 7b 86   [22.1 ms]
+      > 01 06 00 01 bd ae 28 e6
+      < 01 06 00 01 bd ae 28 e6   [23.1 ms]
+      > 01 06 00 07 cb 3d ae ea
+      < 01 06 00 07 cb 3d ae ea   [23.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 34 a2 2f 3d   [22.9 ms]
+      > 01 06 00 00 ea 3c c6 bb
+      < 01 06 00 00 ea 3c c6 bb   [23.2 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 ea 3c f7 35   [23.0 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 c0 52 69 b9   [22.2 ms]
+      > 01 06 00 05 9f a3 b0 42
+      < 01 06 00 05 9f a3 b0 42   [23.2 ms]
+      > 01 10 00 00 00 02 04 cb 15 45 3a 6e cc
+      < 01 10 00 00 00 02 41 c8   [28.7 ms]
+      > 01 03 00 04 00 01 c5 cb
+      < 01 03 02 c0 52 69 b9   [23.1 ms]
+      > 01 10 00 00 00 02 04 40 cb 3e 79 46 13
+      < 01 10 00 00 00 02 41 c8   [28.5 ms]
+      > 01 06 00 07 ef 50 74 07
+      < 01 06 00 07 ef 50 74 07   [24.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 9f a3 91 cd   [21.9 ms]
+      > 01 10 00 01 00 02 04 ed d5 5b 28 2d d9
+      < 01 10 00 01 00 02 10 08   [28.5 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 40 cb c8 13   [23.0 ms]
+      > 01 06 00 01 f1 13 dc 57
+      < 01 06 00 01 f1 13 dc 57   [23.1 ms]
+      > 01 03 00 02 00 01 25 ca
+      < 01 03 02 5b 28 83 6a   [22.0 ms]
+      > 01 06 00 03 ed 3e b5 4a
+      < 01 06 00 03 ed 3e b5 4a   [23.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 f1 13 bc 19   [22.1 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 f1 13 bc 19   [22.4 ms]
+      > 01 06 00 04 67 77 a2 1d
+      < 01 06 00 04 67 77 a2 1d   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 9f a3 91 cd   [22.1 ms]
+      > 01 10 00 06 00 02 04 a5 bf a8 d7 5f 33
+      < 01 10 00 06 00 02 a1 c9   [29.1 ms]
+      > 01 06 00 03 c0 65 e9 e1
+      < 01 06 00 03 c0 65 e9 e1   [24.1 ms]
+      > 01 10 00 00 00 02 04 cb 2e 60 bf c4 32
+      < 01 10 00 00 00 02 41 c8   [28.6 ms]
+      > 01 10 00 01 00 02 04 36 0c 7a 48 de be
+      < 01 10 00 01 00 02 10 08   [28.8 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 9f a3 91 cd   [22.1 ms]
+      > 01 06 00 04 77 8e 6f 9f
+      < 01 06 00 04 77 8e 6f 9f   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 1c ba 2d   [23.2 ms]
+      > 01 10 00 02 00 02 04 3c cd 2a 94 f1 16
+      < 01 10 00 02 00 02 e0 08   [28.5 ms]
+      > 01 06 00 01 b9 27 eb 80
+      < 01 06 00 01 b9 27 eb 80   [23.1 ms]
+      > 01 06 00 06 79 e3 0b d2
+      < 01 06 00 06 79 e3 0b d2   [23.8 ms]
+      > 01 10 00 05 00 02 04 42 e2 bd 47 b6 bc
+      < 01 10 00 05 00 02 51 c9   [28.5 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 20 ba 3c   [22.3 ms]
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 cb 2e 6f 68   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 20 ba 3c   [23.2 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 bd 47 89 26   [22.6 ms]
+      > 01 06 00 00 48 71 7f ee
+      < 01 06 00 00 48 71 7f ee   [24.1 ms]
+      > 01 06 00 04 ef 21 44 23
+      < 01 06 00 04 ef 21 44 23   [23.3 ms]
+      > 01 06 00 04 3b 6f 9b 17
+      < 01 06 00 04 3b 6f 9b 17   [23.1 ms]
+      > 01 06 00 06 38 37 3b dd
+      < 01 06 00 06 38 37 3b dd   [23.2 ms]
+      > 01 10 00 01 00 02 04 9a 5e 25 59 a7 c3
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 10 00 05 00 02 04 a7 7a 39 36 a3 7b
+      < 01 10 00 05 00 02 51 c9   [28.8 ms]
+      > 01 03 00 03 00 01 74 0a
+      < 01 03 02 2a 94 a6 8b   [22.2 ms]
+      > 01 10 00 04 00 02 04 3e d4 12 5b f2 d7
+      < 01 10 00 04 00 02 00 09   [28.6 ms]
+      > 01 06 00 05 ed 98 d5 31
+      < 01 06 00 05 ed 98 d5 31   [23.1 ms]
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ed 98 f4 be   [22.9 ms]
+      > 01 06 00 01 eb 7b d6 d9
+      < 01 06 00 01 eb 7b d6 d9   [23.3 ms]
+      > 01 10 00 01 00 02 04 7c 89 dd fe 22 c9
+      < 01 10 00 01 00 02 10 08   [28.7 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 39 36 2a 02   [22.0 ms]
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 39 36 2a 02   [22.1 ms]
+      > 01 10 00 03 00 02 04 06 c9 89 4e 84 a8
+      < 01 10 00 03 00 02 b1 c8   [29.0 ms]
+      > 01 06 00 02 f8 fe ea 4a
+      < 01 06 00 02 f8 fe ea 4a   [24.0 ms]
+      > 01 06 00 03 fc e2 b8 83
+      < 01 06 00 03 fc e2 b8 83   [23.3 ms]
+      > 01 10 00 06 00 02 04 72 f3 e9 b7 97 28
+      < 01 10 00 06 00 02 a1 c9   [28.8 ms]
+  FAIL  soak of 1000 requests without a single error               916/1000 correct, ms: median 23.2, p95 28.8, max 30.0
+      > 01 10 00 00 00 08 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 60 bc
+      < 01 10 00 00 00 08 c1 cf   [41.7 ms]
+      > 01 0f 00 00 00 08 01 c1 3f 05
+      < 01 0f 00 00 00 08 54 0d   [26.3 ms]
+
+RESULT: 43/51 requirements passed, 9 observations recorded
+  FAILED: foreign request, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign request, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign request, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: soak of 1000 requests without a single error  916/1000 correct, ms: median 23.2, p95 28.8, max 30.0
+
+log saved to /home/merdock/Documentos/deepseek-harness/Mi_GitHub/modbus-for-all-mcus/audits/hw/results/20261205-103756-20261205-103615-nano.log

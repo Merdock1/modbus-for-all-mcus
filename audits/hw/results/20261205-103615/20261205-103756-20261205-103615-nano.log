@@ -1,0 +1,816 @@
+Modbus for All MCUs - auditor battery   20261205-103756   seed 1796477876
+command: rtu /dev/ttyUSB3 --parity N --soak 1000 --label 20261205-103615-nano
+
+--- Discovery
+map from address 0: 8 holding, 4 input registers, 8 coils, 4 discrete inputs
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.5 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.1 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.4 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.4 ms]
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 c1 90 18   [21.4 ms]
+
+--- Reads and boundaries
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 5a 5a 30 02 30 03 aa aa 12 34 f0 ff 03 62 9d 28   [37.4 ms]
+  PASS  FC03 read the whole block (8)                              
+      > 01 04 00 00 00 04 f1 c9
+      < 01 04 08 40 00 40 01 40 02 40 03 d6 fc   [29.6 ms]
+  PASS  FC04 read the whole block (4)                              
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 c1 90 18   [22.1 ms]
+  PASS  FC01 read the whole block (8)                              
+      > 01 02 00 00 00 04 79 c9
+      < 01 02 01 0f e1 8c   [21.4 ms]
+  PASS  FC02 read the whole block (4)                              
+      > 01 03 00 00 00 09 85 cc
+      < 01 83 02 c0 f1   [20.4 ms]
+  PASS  FC03 one past the block -> exception 02                    got 83 02
+      > 01 03 00 08 00 01 05 c8
+      < 01 83 02 c0 f1   [20.9 ms]
+  PASS  FC03 first address after the block -> exception 02         got 83 02
+      > 01 03 00 00 00 00 45 ca
+      < 01 83 03 01 31   [20.0 ms]
+  PASS  FC03 quantity 0 -> exception 03                            got 83 03
+      > 01 03 00 00 00 7e c5 ea
+      < 01 83 03 01 31   [20.9 ms]
+  PASS  FC03 quantity 126 -> exception 03                          got 83 03
+      > 01 01 00 00 07 d1 fe 66
+      < 01 81 03 00 51   [20.8 ms]
+  PASS  FC01 quantity 2001 -> exception 03                         got 81 03
+      > 01 63 00 00 00 01 04 02
+      < 01 e3 01 a8 f0   [19.9 ms]
+  PASS  unknown function 0x63 -> exception 01                      got e3 01
+
+--- Writes, echoes and read-back
+      > 01 06 00 05 ab cd 27 6e
+      < 01 06 00 05 ab cd 27 6e   [23.1 ms]
+  PASS  FC06 echo equals the request                               got 06 00 05 ab cd
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ab cd 06 e1   [23.1 ms]
+  PASS  FC06 value read back                                       
+      > 01 10 00 02 00 03 06 11 11 22 22 33 33 46 9f
+      < 01 10 00 02 00 03 21 c8   [30.9 ms]
+  PASS  FC16 answer is address + quantity                          got 10 00 02 00 03
+      > 01 03 00 02 00 03 a4 0b
+      < 01 03 06 11 11 22 22 33 33 20 a0   [27.5 ms]
+  PASS  FC16 values read back                                      
+      > 01 10 00 02 00 03 04 00 00 00 00 00 00 64 8a
+      < 01 90 03 0c 01   [27.8 ms]
+  PASS  FC16 byte count that does not match -> exception 03        got 90 03
+      > 01 10 00 07 00 02 04 00 00 00 00 b2 49
+      < 01 90 02 cd c1   [25.4 ms]
+  PASS  FC16 crossing the end of the block -> exception 02         got 90 02
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 64 b9 5f   [22.0 ms]
+      > 01 10 00 07 00 02 04 de ad be ef 29 ac
+      < 01 90 02 cd c1   [25.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 64 b9 5f   [22.2 ms]
+  PASS  rejected FC16 changed nothing (atomic)                     
+      > 01 05 00 03 ff 00 7c 3a
+      < 01 05 00 03 ff 00 7c 3a   [23.3 ms]
+  PASS  FC05 echo equals the request                               got 05 00 03 ff 00
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 c9 91 de   [22.1 ms]
+  PASS  FC05 coil read back                                        
+      > 01 05 00 03 12 34 30 bd
+      < 01 85 03 02 91   [20.9 ms]
+  PASS  FC05 value other than FF00/0000 -> exception 03            got 85 03
+      > 01 0f 00 00 00 08 01 4d 3e a0
+      < 01 0f 00 00 00 08 54 0d   [26.2 ms]
+  PASS  FC15 answer is address + quantity                          got 0f 00 00 00 08
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 4d 91 bd   [21.2 ms]
+  PASS  FC15 coils read back                                       
+      > 01 0f 00 00 00 08 01 00 fe 95
+      < 01 0f 00 00 00 08 54 0d   [26.2 ms]
+      > 01 06 00 06 f0 f0 2d 8f
+      < 01 06 00 06 f0 f0 2d 8f   [23.2 ms]
+      > 01 16 00 06 ff 00 00 ff 0e 52
+      < 01 16 00 06 ff 00 00 ff 0e 52   [27.6 ms]
+  PASS  FC22 echo equals the request                               got 16 00 06 ff 00 00 ff
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f0 ff bc 04   [23.2 ms]
+  PASS  FC22 result (reg AND FF00) OR (00FF AND NOT FF00)          
+      > 01 17 00 04 00 02 00 04 00 01 02 43 21 a5 c2
+      < 01 17 04 43 21 ab cd 02 0c   [32.0 ms]
+  PASS  FC23 writes first, then reads the new value                got 17 04 43 21 ab cd
+
+--- Silence cases
+      > 02 03 00 00 00 01 84 39
+      < (nothing)   [1000.6 ms]
+  PASS  request for unit 2 -> silence                              got (nothing)
+      < (nothing)
+  PASS  request with a wrong CRC -> silence                        got (nothing)
+      > 00 03 00 00 00 01 85 db
+      < (nothing)   [1001.2 ms]
+  PASS  broadcast read (unit 0, FC03) -> silence                   got (nothing)
+      > 00 06 00 01 5a 5a 63 40
+      < (nothing)   [1001.2 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 5a 5a 02 df   [22.0 ms]
+  PASS  broadcast write -> silence and value applied               answer (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.0 ms]
+  PASS  still answering after the silence cases                    got 03 02 30 00
+
+--- Malformed and oversized frames
+      > 01 03 00 00 f1 d8
+      < 01 83 03 01 31   [18.7 ms]
+  INFO  FC03 with a truncated PDU and a valid CRC                  answer 01 83 03 01 31
+      > 01 00 00 00 00 01 c0 0a
+      < (nothing)   [1001.2 ms]
+  INFO  function code 0x00                                         answer (nothing)
+      > 01 83 02 c0 f1
+      < (nothing)   [1000.2 ms]
+  INFO  a response-like frame (FC 0x83) sent as a request          answer (nothing)
+      > 300-byte frame with a valid CRC
+      < (nothing)
+  PASS  300-byte frame with a valid CRC -> silence                 got (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.0 ms]
+  PASS  still answering after the oversized frame                  got 03 02 30 00
+      > 64 random bytes
+      < (nothing)
+  INFO  64 random bytes                                            answer (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.1 ms]
+  PASS  still answering after random noise                         got 03 02 30 00
+
+--- Frames for another unit followed by ours (shared-bus case, audit MF-31)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [21.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6b f9 5b   [22.4 ms]
+  PASS  foreign request, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  INFO  foreign request, then ours after 1.5 x t3.5 (6.0 ms): our request answered 0/10 (the gap may shrink below t3.5 on a USB adapter)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6c b8 99   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 6c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 6e 39 58   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 6e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 70 b9 50   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 70
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 72 38 91   [23.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 72
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 74 b8 93   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 74
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 76 39 52   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 76
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 78 b8 96   [22.4 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 78
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 7a 39 57   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 7a
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 7c b9 55   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 7c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 7e 38 94   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 7e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+  FAIL  foreign request, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign request, then ours after 3 x t3.5 (12.0 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 80 b9 14   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 80
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 82 38 d5   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 82
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 84 b8 d7   [22.7 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 84
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 86 39 16   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 86
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 88 b8 d2   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 88
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 8a 39 13   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 8a
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 8c b9 11   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 8c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 8e 38 d0   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 8e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 90 b8 d8   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 90
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 92 39 19   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 92
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+  FAIL  foreign request, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign request, then ours after 8 x t3.5 (32.1 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 94 b9 1b   [22.6 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 94
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 96 38 da   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 96
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 98 b9 1e   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 98
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 9a 38 df   [22.7 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 9a
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 9c b8 dd   [22.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 9c
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 9e 39 1c   [22.8 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 9e
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a0 b8 cc   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a2 39 0d   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a4 b9 0f   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a6 38 ce   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+  FAIL  foreign request, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign request, then ours after 20 x t3.5 (80.2 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a7 f9 0e   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a7
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a8 b9 0a   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 a9 78 ca   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 a9
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 aa 38 cb   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 aa
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ab f9 0b   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ab
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ac b8 c9   [21.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ac
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ad 79 09   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ad
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ae 39 08   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ae
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 af f8 c8   [23.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 af
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b0 b9 00   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+  FAIL  foreign response, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  INFO  foreign response, then ours after 1.5 x t3.5 (6.0 ms): our request answered 0/10 (the gap may shrink below t3.5 on a USB adapter)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b2 38 c1   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b4 b8 c3   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b6 39 02   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 b8 b8 c6   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 b8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ba 39 07   [22.5 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ba
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 bc b9 05   [22.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 bc
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 be 38 c4   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 be
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c0 b8 e4   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c2 39 25   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c4 b9 27   [22.4 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.4 ms]
+  FAIL  foreign response, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign response, then ours after 3 x t3.5 (12.0 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c6 38 e6   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 c8 b9 22   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 c8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ca 38 e3   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ca
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.6 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 cc b8 e1   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 cc
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ce 39 20   [23.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ce
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d0 b9 28   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d2 38 e9   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d4 b8 eb   [23.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d6 39 2a   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 d8 b8 ee   [22.4 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 d8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.5 ms]
+  FAIL  foreign response, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign response, then ours after 8 x t3.5 (32.1 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 da 39 2f   [22.0 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 da
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 dc b9 2d   [22.3 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 dc
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 de 38 ec   [22.8 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 de
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e0 b9 3c   [22.5 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e0
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e2 38 fd   [23.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e2
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e4 b8 ff   [22.6 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e4
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e6 39 3e   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e6
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 e8 b8 fa   [22.1 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 e8
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [24.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ea 39 3b   [22.9 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ea
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 ec b9 39   [22.2 ms]
+      ! register 7 changed by a frame addressed to unit 2: 03 02 03 ec
+      > 01 06 00 07 03 6b 79 14
+      < 01 06 00 07 03 6b 79 14   [23.3 ms]
+  FAIL  foreign response, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 10 foreign writes applied
+  PASS  foreign response, then ours after 20 x t3.5 (80.2 ms): our request answered 10/10 answered
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.2 ms]
+  PASS  still answering after the shared-bus sequences             got 03 02 30 00
+
+--- Timing
+      > two requests back to back, no gap
+      < (nothing)
+  INFO  two requests with no silence between them                  0 valid answers, 0 other bytes
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.2 ms]
+  PASS  still answering after back-to-back requests                got 03 02 30 00
+      > one request with a pause of 10 x t3.5 in the middle
+      < (nothing)
+  INFO  request split by a long pause                              answer (nothing) (the specification asks to discard it)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.2 ms]
+  PASS  still answering after the split request                    got 03 02 30 00
+  INFO  round trip of FC03 x2                                      min 24.1 ms, median 24.4 ms, on the wire 19.5 ms
+
+--- Soak: 1000 mixed requests with verification
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 03 fe 39 34   [23.0 ms]
+      ^ soak request 23 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 03 fa 85   [23.0 ms]
+      ^ soak request 31 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 1e 3a 8c   [22.2 ms]
+      ^ soak request 64 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 2d 7a 99   [22.0 ms]
+      ^ soak request 90 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 2e 3a 98   [21.9 ms]
+      ^ soak request 98 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 34 bb 53   [23.1 ms]
+      ^ soak request 109 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 38 bb 56   [22.2 ms]
+      ^ soak request 120 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 39 7a 96   [23.1 ms]
+      ^ soak request 122 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 4d 7a b1   [22.0 ms]
+      ^ soak request 157 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 4d 7a b1   [22.2 ms]
+      ^ soak request 158 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 5f fa bc   [23.0 ms]
+      ^ soak request 186 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 61 7b 6c   [22.2 ms]
+      ^ soak request 191 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 62 3b 6d   [23.1 ms]
+      ^ soak request 193 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 67 fb 6e   [22.3 ms]
+      ^ soak request 202 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 71 7a a0   [22.1 ms]
+      ^ soak request 218 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 73 fb 61   [22.5 ms]
+      ^ soak request 222 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 75 7b 63   [22.1 ms]
+      ^ soak request 225 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 76 3b 62   [22.1 ms]
+      ^ soak request 227 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 88 ba e2   [22.1 ms]
+      ^ soak request 255 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 89 7b 22   [22.0 ms]
+      ^ soak request 257 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 89 7b 22   [23.0 ms]
+      ^ soak request 258 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 9c ba ed   [22.3 ms]
+      ^ soak request 298 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 9c ba ed   [23.0 ms]
+      ^ soak request 299 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 a5 7a ff   [21.9 ms]
+      ^ soak request 316 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 b5 7b 33   [22.0 ms]
+      ^ soak request 341 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 bf fb 34   [22.1 ms]
+      ^ soak request 357 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 c1 7b 14   [22.8 ms]
+      ^ soak request 361 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 c5 7a d7   [22.3 ms]
+      ^ soak request 369 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 cd 7b 11   [22.0 ms]
+      ^ soak request 385 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 ce 3b 10   [22.2 ms]
+      ^ soak request 387 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 d3 fb 19   [22.2 ms]
+      ^ soak request 400 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 e1 7a cc   [22.1 ms]
+      ^ soak request 421 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 ee 3a c8   [21.9 ms]
+      ^ soak request 439 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 f0 ba c0   [22.0 ms]
+      ^ soak request 443 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 f7 fb 02   [22.1 ms]
+      ^ soak request 455 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 04 fe 3b 04   [21.9 ms]
+      ^ soak request 465 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 04 ba d7   [22.1 ms]
+      ^ soak request 472 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 06 3b 16   [22.2 ms]
+      ^ soak request 475 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 07 fa d6   [23.3 ms]
+      ^ soak request 480 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 08 ba d2   [22.9 ms]
+      ^ soak request 482 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 08 ba d2   [22.0 ms]
+      ^ soak request 483 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 09 7b 12   [23.0 ms]
+      ^ soak request 485 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 17 fb 1a   [22.0 ms]
+      ^ soak request 503 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 18 bb 1e   [22.8 ms]
+      ^ soak request 505 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 1f fa dc   [22.9 ms]
+      ^ soak request 520 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 21 7b 0c   [22.0 ms]
+      ^ soak request 523 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 31 7a c0   [22.1 ms]
+      ^ soak request 549 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 32 3a c1   [23.1 ms]
+      ^ soak request 552 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 35 7b 03   [22.0 ms]
+      ^ soak request 560 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 50 bb 28   [21.9 ms]
+      ^ soak request 597 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 50 bb 28   [22.0 ms]
+      ^ soak request 598 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 53 fb 29   [23.0 ms]
+      ^ soak request 602 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 56 3b 2a   [22.2 ms]
+      ^ soak request 609 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5b fa ef   [22.2 ms]
+      ^ soak request 621 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5d 7a ed   [23.1 ms]
+      ^ soak request 625 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5d 7a ed   [23.2 ms]
+      ^ soak request 626 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 5e 3a ec   [23.0 ms]
+      ^ soak request 629 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 63 fb 3d   [22.0 ms]
+      ^ soak request 644 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 69 7b 3a   [22.4 ms]
+      ^ soak request 654 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 6d 7a f9   [21.9 ms]
+      ^ soak request 662 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 7b fb 37   [22.0 ms]
+      ^ soak request 683 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 80 ba b4   [23.0 ms]
+      ^ soak request 690 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 86 3a b6   [22.3 ms]
+      ^ soak request 700 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 8d 7b 71   [22.9 ms]
+      ^ soak request 712 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 8d 7b 71   [23.2 ms]
+      ^ soak request 713 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 99 7b 7e   [22.0 ms]
+      ^ soak request 733 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 a9 7b 6a   [23.1 ms]
+      ^ soak request 763 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 b7 fb 62   [22.8 ms]
+      ^ soak request 788 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 ba 3a a7   [22.4 ms]
+      ^ soak request 796 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 c0 bb 44   [22.7 ms]
+      ^ soak request 811 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 ce 3a 80   [21.9 ms]
+      ^ soak request 831 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 d1 7b 48   [22.0 ms]
+      ^ soak request 839 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e4 bb 5f   [22.0 ms]
+      ^ soak request 865 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e4 bb 5f   [23.2 ms]
+      ^ soak request 868 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e5 7a 9f   [22.2 ms]
+      ^ soak request 872 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e7 fb 5e   [23.0 ms]
+      ^ soak request 879 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 e7 fb 5e   [22.4 ms]
+      ^ soak request 881 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 f3 fb 51   [22.2 ms]
+      ^ soak request 898 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 f7 fa 92   [22.1 ms]
+      ^ soak request 906 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 05 fe 3a 94   [22.2 ms]
+      ^ soak request 919 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 06 3b e6   [22.8 ms]
+      ^ soak request 935 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 1c ba 2d   [23.2 ms]
+      ^ soak request 973 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 20 ba 3c   [22.3 ms]
+      ^ soak request 978 FAILED
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 06 20 ba 3c   [23.2 ms]
+      ^ soak request 980 FAILED
+  FAIL  soak of 1000 requests without a single error               916/1000 correct, ms: median 23.2, p95 28.8, max 30.0
+
+RESULT: 43/51 requirements passed, 9 observations recorded
+  FAILED: foreign request, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign request, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign request, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: foreign response, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer  10 runs: 0 wrong answers, 10 foreign writes applied
+  FAILED: soak of 1000 requests without a single error  916/1000 correct, ms: median 23.2, p95 28.8, max 30.0
