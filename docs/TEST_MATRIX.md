@@ -8,13 +8,13 @@ Status legend: **done** = covered by host tests *and* measured on a board;
 
 | # | Combination | What is tested | Status |
 |---|---|---|---|
-| 1 | **RTU -> RTU** | `RtuPort` bytes + CRC + t3.5, Client + Server | **done, on hardware** |
-| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, split header | **done, on hardware** |
-| 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response | **done, on hardware** |
+| 1 | **RTU -> RTU** | `RtuPort` bytes + CRC + t3.5, Client + Server | server on hardware; **Client host only** (the master was always the PC) |
+| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, split header | server on hardware; **`TcpClientPort` host only** (only the TLS client ran on a board) |
+| 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response | **host only**: no such gateway firmware exists in `scripts/hw/firmware/` |
 | 4 | **TCP -> RTU** | Reverse gateway: TCP request to RTU client, response with original TCP transaction id | **done, on hardware** |
 | 5 | **RTU bytes** | good/bad CRC, t3.5, 256/257-byte limit, noise, broadcast | **done, on hardware** |
 | 6a | **ASCII** | client/server bytes, LRC, bad LRC ignored, delimiter change | host |
-| 6 | **TCP bytes** | MBAP, split header, partial-PDU timeout, malformed headers, several clients | **done, on hardware** |
+| 6 | **TCP bytes** | MBAP, split header, partial-PDU timeout, malformed headers, several clients | **partial**: this is exactly what failed as B-2; the split-frame check passes 30/30 after A9-2 |
 | 7 | **TLS -> TLS** | real handshake, mutual authentication, MBAP over TLS | **done, on hardware** (ESP32 client to a PC server; no TLS server on ESP32) |
 | 8 | **RTU -> TLS** | Gateway RTU server to TLS client | pending |
 | 9 | **TLS -> RTU** | Gateway TLS server to RTU client | ESP8266 only; pending |

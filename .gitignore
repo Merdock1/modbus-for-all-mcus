@@ -17,3 +17,10 @@ ca.key
 # Clock baked at build time by scripts/hw/set_clock.sh; it changes on every run,
 # so it is generated, never committed.  The sketch falls back to 0 when missing.
 scripts/hw/firmware/wroom_tls_client/src/modbus_epoch.h
+
+# The generated certificate header embeds a PRIVATE KEY: it is produced by
+# scripts/hw/gen_certs.sh and never committed.  certs.h in the tree is a
+# placeholder without material.
+scripts/hw/firmware/wroom_tls_client/src/certs.h
+__pycache__/
+*.pyc

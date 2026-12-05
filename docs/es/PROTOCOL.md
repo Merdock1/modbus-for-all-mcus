@@ -116,21 +116,26 @@ Desde el 2026-12-05 el receptor mide los silencios sólo cuando `task()` encuent
 el búfer de recepción **vacío**, así que el período del bucle nunca se confunde
 con un hueco en la línea.  Antes de esa corrección, un bucle de más de 1,5
 caracteres descartaba la trama: a 9600 bps, 1,7 ms de bucle bastaban para dejar
-de responder, y a 115200 el límite era de 142 us.
+de responder.
 
-| Baud | Un carácter | Bucle que todavía funciona |
-|---|---|---|
-| 1200 | 9,2 ms | hasta unos 9 ms |
-| 9600 | 1,15 ms | medido hasta 20 ms |
-| 115200 | 95 us | medido hasta 2 ms |
+El límite ahora es el **búfer de recepción de la UART**: el bucle no puede tardar
+más de lo que tarda en llenarse, porque los bytes que llegan con el búfer lleno se
+pierden y falla el CRC.
 
-El límite pasa a ser el t3.5 entre el último byte y el siguiente `task()`, que es
-de 4 ms a 9600 y 1,75 ms por encima de 19200; más allá de eso la trama se cierra
-y los bytes que seguían llegando se tratan como otra trama.  Hay dos pruebas de
-regresión que recorren períodos de bucle a 9600 y 115200
-(`test_rtu_slow_loop_still_receives_*`).
-- Las excepciones del cliente se informan como `Result::ExceptionReceived`; el
-  código de cable está en `Client::lastException()`.
+| Placa | Búfer RX | Fuente | A 9600 | A 115200 |
+|---|---|---|---|---|
+| AVR (UART de hardware y SoftwareSerial) | 64 B | `SERIAL_RX_BUFFER_SIZE` | 73 ms | 6 ms |
+| ESP32 | 256 B | `_rxBufferSize(256)` en `HardwareSerial.cpp` | 293 ms | 24 ms |
+
+Un bucle de 100 ms con tramas de 209 bytes responde 20 de 20 en la sonda del
+auditor, así que el límite práctico es amplio mientras la trama entre en el búfer.
+Hay dos pruebas de regresión para el caso de tramas cortas a 9600 y 115200
+(`test_rtu_slow_loop_still_receives_*`); la sonda es
+`audits/auditoria8-probes.cpp`.
+
+Un sketch que necesite más margen tiene tres opciones: bajar la velocidad,
+subir `SERIAL_RX_BUFFER_SIZE` o `Serial.setRxBufferSize()` antes de `begin()`, o
+mantener el bucle por debajo del tiempo de llenado de la tabla.
 
 ## Hooks
 

@@ -93,7 +93,15 @@ class TcpServerPort : public Port {
         for (uint8_t n = 0; n < kMaxTcpClients; ++n) {
             const uint8_t i = static_cast<uint8_t>((nextSlot_ + n) % kMaxTcpClients);
             if (!used_[i]) continue;
-            if (!clients_[i].connected()) {
+            // Ask connected() only when the next piece (header or PDU) is not
+            // complete yet: data that already arrived is served first.  On
+            // Arduino-ESP32 connected() consults errno after a zero-length
+            // recv(), and a recv() that returns data does not clear errno, so a
+            // socket with pending bytes can be reported as closed because of an
+            // error that belongs to another connection.  Audit A9-2.
+            const int wanted = (state_[i] == 0) ? 7 : static_cast<int>(need_[i]);
+            if (clients_[i].available() < wanted && !clients_[i].connected()) {
+                ++stats_.disconnects;   // a close nobody in the library asked for
                 drop(i, false);
                 continue;
             }

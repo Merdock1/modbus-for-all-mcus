@@ -31,6 +31,10 @@ struct PortStats {
     uint32_t protocolErrors = 0;
     uint32_t overrunErrors = 0;
     uint32_t timeouts = 0;
+    /// Connections the TCP server saw closed without the library asking for it.
+    /// A close that arrives while bytes are pending is the A9-2 defect; this
+    /// counter is how the next case is diagnosed instead of guessed.
+    uint32_t disconnects = 0;
 };
 class Port {
   public:

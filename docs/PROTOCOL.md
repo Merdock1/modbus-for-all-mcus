@@ -113,22 +113,26 @@ fast; a blocking user task delays the response and can make the master time out.
 Since 2026-12-05 the receiver measures silence only when `task()` finds the
 receive buffer **empty**, so the loop period is never mistaken for a gap on the
 wire.  Before that fix a loop longer than 1.5 characters dropped the frame: at
-9600 bps, 1.7 ms of loop was enough to stop answering, and at 115200 the limit
-was 142 us.
+9600 bps, 1.7 ms of loop was enough to stop answering.
 
-| Baud | One character | Loop period that still works |
-|---|---|---|
-| 1200 | 9.2 ms | up to about 9 ms |
-| 9600 | 1.15 ms | measured up to 20 ms |
-| 115200 | 95 us | measured up to 2 ms |
+The limit now is the **UART receive buffer**: the loop may not take longer than
+the buffer takes to fill, because bytes that arrive once it is full are lost and
+the CRC fails.
 
-The limit is now t3.5 between the last byte and the next `task()`, which is
-4 ms at 9600 and 1.75 ms above 19200; beyond that the frame is closed and the
-bytes that were still arriving are treated as a new frame.  Two regression tests
-iterate over loop periods at 9600 and 115200
-(`test_rtu_slow_loop_still_receives_*`).
-- Client exception responses are reported as `Result::ExceptionReceived`; the
-  wire code is available from `Client::lastException()`.
+| Board | RX buffer | Source | At 9600 | At 115200 |
+|---|---|---|---|---|
+| AVR (hardware UART and SoftwareSerial) | 64 B | `SERIAL_RX_BUFFER_SIZE` | 73 ms | 6 ms |
+| ESP32 | 256 B | `_rxBufferSize(256)` in `HardwareSerial.cpp` | 293 ms | 24 ms |
+
+A loop of 100 ms with 209-byte frames answers 20 of 20 on the auditor's probe, so
+the practical limit is generous as long as the frame fits the buffer.  Two
+regression tests cover the short-frame case at 9600 and 115200
+(`test_rtu_slow_loop_still_receives_*`); the probe is
+`audits/auditoria8-probes.cpp`.
+
+A sketch that needs more headroom has three options: lower the baud rate, raise
+`SERIAL_RX_BUFFER_SIZE` or `Serial.setRxBufferSize()` before `begin()`, or keep
+the loop shorter than the buffer fill time above.
 
 ## Hooks
 

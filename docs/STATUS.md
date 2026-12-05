@@ -8,9 +8,9 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **143** (115 core/services + 28 transport), ASan/UBSan |
+| Host tests | **143** (113 core/services + 30 transport), ASan/UBSan |
 | Example builds | **26/26** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR budget | RTU server 664 B; RTU client 979 B; ASCII server 676 B; ASCII client 991 B |
+| AVR budget | RTU server 669 B; RTU client 984 B; ASCII server 680 B; ASCII client 995 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
 | **Hardware, 2026-12-05** | four boards: Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/TEST_MATRIX.md`, `docs/BENCH.md`) |
