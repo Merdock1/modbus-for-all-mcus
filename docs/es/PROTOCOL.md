@@ -107,7 +107,28 @@ esperas son deliberadas y ocurren dentro de `send()`:
 | `flush()` | ambos puertos serie | proporcional: 8 bytes ≈9 ms a 9600; 256 bytes ≈293 ms a 9600 y ≈24 ms a 115200 |
 
 Consecuencia: no uses `delay()` en el `loop()` y mantén el bucle rápido; una
-tarea bloqueante retrasa la respuesta y puede provocar timeout en el maestro.
+tarea bloqueante del usuario retrasa la respuesta y puede hacer que el maestro
+agote su tiempo.
+
+### Cuán lento puede ser el bucle
+
+Desde el 2026-12-05 el receptor mide los silencios sólo cuando `task()` encuentra
+el búfer de recepción **vacío**, así que el período del bucle nunca se confunde
+con un hueco en la línea.  Antes de esa corrección, un bucle de más de 1,5
+caracteres descartaba la trama: a 9600 bps, 1,7 ms de bucle bastaban para dejar
+de responder, y a 115200 el límite era de 142 us.
+
+| Baud | Un carácter | Bucle que todavía funciona |
+|---|---|---|
+| 1200 | 9,2 ms | hasta unos 9 ms |
+| 9600 | 1,15 ms | medido hasta 20 ms |
+| 115200 | 95 us | medido hasta 2 ms |
+
+El límite pasa a ser el t3.5 entre el último byte y el siguiente `task()`, que es
+de 4 ms a 9600 y 1,75 ms por encima de 19200; más allá de eso la trama se cierra
+y los bytes que seguían llegando se tratan como otra trama.  Hay dos pruebas de
+regresión que recorren períodos de bucle a 9600 y 115200
+(`test_rtu_slow_loop_still_receives_*`).
 - Las excepciones del cliente se informan como `Result::ExceptionReceived`; el
   código de cable está en `Client::lastException()`.
 

@@ -99,24 +99,43 @@ void RtuPort::task() {
     // The service owns the last delivered frame until it calls receive().
     // Never read into pending_ while a validated frame is still pending.
     if (hasPending_) return;
-    if (!stream_.available() && rxLen_ == 0) return;
+    if (stream_.available() <= 0) {
+        // Silence is only proven here: the receive buffer is empty *now*.
+        // The time between two reads is the sketch's loop period, not a gap
+        // on the line, so it must never be used to split or discard a frame.
+        if (rxLen_ == 0) return;
+        const uint32_t gap = static_cast<uint32_t>(micros()) - lastByteUs_;
+        if (gap >= interFrameUs_) {
+            parse();
+            rxLen_ = 0;
+            pduLen_ = 0;
+            tailLen_ = 0;
+            gapSeen_ = false;
+        } else if (gap > (charUs_ + (charUs_ >> 1))) {
+            gapSeen_ = true;   // SL 2.5.1.1: the frame is broken if more bytes follow
+        }
+        return;
+    }
     while (stream_.available() > 0) {
         const uint32_t now = static_cast<uint32_t>(micros());
-        if (rxLen_ > 0) {
-            const uint32_t gap = now - lastByteUs_;
-            if (gap >= interFrameUs_) {
-                parse();
-                rxLen_ = 0;
-                pduLen_ = 0;
-                tailLen_ = 0;
-                if (hasPending_) return;  // keep the next bytes for the next task()
-            } else if (gap > (charUs_ + (charUs_ >> 1))) {
-                // Gap longer than 1.5 characters inside a frame: SL §2.5.1.1.
-                rxLen_ = 0;
-                pduLen_ = 0;
-                tailLen_ = 0;
-                ++stats_.framingErrors;
-            }
+        if (gapSeen_) {
+            gapSeen_ = false;
+            rxLen_ = 0;
+            pduLen_ = 0;
+            tailLen_ = 0;
+            ++stats_.framingErrors;
+        }
+        if (rxLen_ >= 4 && (now - lastByteUs_) >= interFrameUs_ && tailLen_ == 2 &&
+            crc16(pending_.unit, pending_.pdu, pduLen_) ==
+                (static_cast<uint16_t>(tail_[0]) |
+                 static_cast<uint16_t>(static_cast<uint16_t>(tail_[1]) << 8))) {
+            // The sketch did not poll for longer than t3.5 and what was read
+            // before is already a complete, valid frame: these bytes start a new one.
+            parse();
+            rxLen_ = 0;
+            pduLen_ = 0;
+            tailLen_ = 0;
+            if (hasPending_) return;  // keep the next bytes for the next task()
         }
         const int value = stream_.read();
         if (value < 0) break;

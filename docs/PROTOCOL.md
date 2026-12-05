@@ -107,6 +107,26 @@ are deliberate and happen inside `send()`:
 
 Consequence: do not put `delay()` in the sketch's `loop()` and keep the loop
 fast; a blocking user task delays the response and can make the master time out.
+
+### How slow may the loop be
+
+Since 2026-12-05 the receiver measures silence only when `task()` finds the
+receive buffer **empty**, so the loop period is never mistaken for a gap on the
+wire.  Before that fix a loop longer than 1.5 characters dropped the frame: at
+9600 bps, 1.7 ms of loop was enough to stop answering, and at 115200 the limit
+was 142 us.
+
+| Baud | One character | Loop period that still works |
+|---|---|---|
+| 1200 | 9.2 ms | up to about 9 ms |
+| 9600 | 1.15 ms | measured up to 20 ms |
+| 115200 | 95 us | measured up to 2 ms |
+
+The limit is now t3.5 between the last byte and the next `task()`, which is
+4 ms at 9600 and 1.75 ms above 19200; beyond that the frame is closed and the
+bytes that were still arriving are treated as a new frame.  Two regression tests
+iterate over loop periods at 9600 and 115200
+(`test_rtu_slow_loop_still_receives_*`).
 - Client exception responses are reported as `Result::ExceptionReceived`; the
   wire code is available from `Client::lastException()`.
 
