@@ -101,7 +101,7 @@ protocol limit.  Frame length includes the unit, the PDU and the two CRC bytes.
 |---|---|---|---|---|
 | ESP32-WROOM, 9600 8E1 | 125 regs | **125 (protocol maximum)** | 255 B | **2000 (maximum)**, 255 B |
 | ESP32-S3, RS-485 9600 8E1 | 125 regs | **125 (protocol maximum)** | 255 B | **2000**, 255 B |
-| STM32F411 | 125 regs | built, needs DFU to flash | 255 B | 2000 |
+| STM32F411, RS-485 9600 8E1 | 125 regs | **125 (protocol maximum)** | 255 B | **2000**, 255 B |
 | Arduino Nano, SoftwareSerial 8N1 | 60 regs | 60 (whole block) | 125 B | 16 (whole block) |
 
 - Over the limit every board answers exactly exception 03: 126 registers gives
@@ -110,8 +110,11 @@ protocol limit.  Frame length includes the unit, the PDU and the two CRC bytes.
 - The Nano cannot reach 125: two 125-register areas plus 2000 coils need 5.3 KB
   and it has 2 KB of RAM (`RAM 260.4%`, the sketch does not fit).  With 60
   registers it uses 1106 B of 2048 and answers 125-byte frames.
-- Timing at 9600: 125 registers take about 308 ms (255 bytes at 11 bits/byte is
-  292 ms of line time), so the packet size, not the library, sets the pace.
+- Timing at 9600: 125 registers take 308 ms on both the F411 and the S3 (255
+  bytes at 11 bits/byte is 292 ms of line time), so the packet size, not the
+  board, sets the pace.
+- The three boards with enough RAM reach the same ceiling, which is the point:
+  the limit is the Modbus specification, not the library or the MCU.
 
 ## B-2: open, and not a slot-exhaustion limit after all
 
