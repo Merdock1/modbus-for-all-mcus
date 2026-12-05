@@ -15,6 +15,10 @@ reproduced.
 | `battery_gateway.py` | End-to-end Modbus/TCP to RTU gateway check |
 | `battery_slave_via_gateway.py` | The full function set on a slave reached through a gateway |
 | `firmware/` | The sketches each battery needs, with their `platformio.ini` (H-2) |
+| `check_identities.sh` | Fails if a firmware does not name its board (see the policy in `firmware/board_id.h`) |
+| `whois.py` | Prints which board answers on every serial port and on the gateway |
+| `modbus_ascii.py` | Modbus ASCII master, with LRC |
+| `gen_certs.sh`, `set_clock.sh`, `tls_server.py` | The TLS bench: CA and certificates, the build-time clock, the PC server |
 
 ## Firmware
 
