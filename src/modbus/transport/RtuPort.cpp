@@ -46,6 +46,9 @@ bool RtuPort::begin() {
     pduLen_ = 0;
     tailLen_ = 0;
     hasPending_ = false;
+    // A gap noted before begin() belongs to the previous session: without this
+    // the first frame after a restart could count one extra framing error.
+    gapSeen_ = false;
     lastByteUs_ = static_cast<uint32_t>(micros());
     resetStats();
     return true;

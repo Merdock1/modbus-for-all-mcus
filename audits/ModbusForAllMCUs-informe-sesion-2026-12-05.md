@@ -14,7 +14,7 @@ que la registra.  Lo que **no** está probado aparece en el apartado 6.
 Sólo dos archivos de `src/` cambiaron; el resto de la sesión es herramienta de
 banco, documentación y evidencia.
 
-### F-1 — `SERIAL_8E1` se truncaba en ARM (commit `25ffce5`)
+### E-1 — `SERIAL_8E1` se truncaba en ARM (commit `25ffce5`)
 
 `SERIAL_8E1` vale **1041** en STM32 y la cadena de configuración lo recibía en
 `uint8_t`, reduciéndolo a **17** (valor inválido).  La UART se configuraba mal en

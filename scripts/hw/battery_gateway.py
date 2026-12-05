@@ -86,6 +86,13 @@ for i in range(50):
         pass
 total = time.perf_counter() - t0
 check("50 requests through gateway", good == 50, f"{good}/50, {total*1000/50:.1f} ms each")
+
+# Leave HR1 as it was: the next battery in run_bench.sh expects the start value.
+if old is not None:
+    try:
+        transact(s, 90, 1, bytes([6, 0, 1, old >> 8, old & 0xFF]))
+    except (socket.timeout, ConnectionError, OSError):
+        pass
 s.close()
 
 passed = sum(results)

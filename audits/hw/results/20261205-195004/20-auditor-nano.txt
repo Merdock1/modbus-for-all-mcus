@@ -1,0 +1,16 @@
+Modbus for All MCUs - auditor battery   20261205-195435   seed 1796511275
+command: rtu /dev/ttyUSB3 --parity N --soak 1000 --label 20261205-195004-nano
+
+--- Discovery
+      > 01 03 00 00 00 01 84 0a
+      < (nothing)   [1001.2 ms]
+      > 01 04 00 00 00 01 31 ca
+      < (nothing)   [1000.8 ms]
+      > 01 01 00 00 00 01 fd ca
+      < (nothing)   [1001.0 ms]
+      > 01 02 00 00 00 01 b9 ca
+      < (nothing)   [1000.7 ms]
+map from address 0: 0 holding, 0 input registers, 0 coils, 0 discrete inputs
+STOP: the device does not answer FC03 for 7 holding registers at address 0. Check wiring, speed, parity and unit.
+
+log saved to /home/merdock/Documentos/deepseek-harness/Mi_GitHub/modbus-for-all-mcus/audits/hw/results/20261205-195435-20261205-195004-nano.log

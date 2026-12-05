@@ -1,0 +1,1122 @@
+Modbus for All MCUs - auditor battery   20261205-195005   seed 1796511005
+command: tcp 192.168.1.23 --port 502 --soak 1000 --label 20261205-195004-s3-gateway-f411
+
+--- Discovery
+map from address 0: 15 holding, 1 input registers, 3 coils, 1 discrete inputs
+      > 11 f2 00 00 00 06 01 03 00 00 00 0f
+      < 11 f2 00 00 00 21 01 03 1e b0 04 77 88 10 02 10 03 10 04 ab cd 10 06 10 07 aa aa bb bb f0 ff 10 0b 10 0c 10 0d 10 0e   [114.1 ms]
+      > 11 f3 00 00 00 06 01 03 00 00 00 0f
+      < 11 f3 00 00 00 03 01 83 0b   [612.5 ms]
+      > 11 f4 00 00 00 06 01 03 00 00 00 0f
+      < 11 f4 00 00 00 03 01 83 0b   [539.6 ms]
+      > 11 f5 00 00 00 06 01 03 00 00 00 0f
+      < 11 f5 00 00 00 21 01 03 1e b0 04 77 88 10 02 10 03 10 04 ab cd 10 06 10 07 aa aa bb bb f0 ff 10 0b 10 0c 10 0d 10 0e   [95.4 ms]
+      > 11 f6 00 00 00 06 01 01 00 00 00 03
+      < 11 f6 00 00 00 03 01 81 0b   [549.9 ms]
+
+--- Reads and boundaries
+      > 11 f7 00 00 00 06 01 03 00 00 00 0f
+      < 11 f7 00 00 00 03 01 83 0b   [550.3 ms]
+  FAIL  FC03 read the whole block (15)                             
+      > 11 f8 00 00 00 06 01 04 00 00 00 01
+      < 11 f8 00 00 00 03 01 84 0b   [553.2 ms]
+  FAIL  FC04 read the whole block (1)                              
+      > 11 f9 00 00 00 06 01 01 00 00 00 03
+      < 11 f9 00 00 00 04 01 01 01 05   [127.1 ms]
+  PASS  FC01 read the whole block (3)                              
+      > 11 fa 00 00 00 06 01 02 00 00 00 01
+      < 11 fa 00 00 00 04 01 02 01 00   [104.3 ms]
+  PASS  FC02 read the whole block (1)                              
+      > 11 fb 00 00 00 06 01 03 00 00 00 10
+      < 11 fb 00 00 00 03 01 83 0b   [557.6 ms]
+  FAIL  FC03 one past the block -> exception 02                    got 83 0b
+      > 11 fc 00 00 00 06 01 03 00 0f 00 01
+      < 11 fc 00 00 00 05 01 03 02 10 0f   [156.3 ms]
+  FAIL  FC03 first address after the block -> exception 02         got 03 02 10 0f
+      > 11 fd 00 00 00 06 01 03 00 00 00 00
+      < 11 fd 00 00 00 03 01 83 03   [99.9 ms]
+  PASS  FC03 quantity 0 -> exception 03                            got 83 03
+      > 11 fe 00 00 00 06 01 03 00 00 00 7e
+      < 11 fe 00 00 00 03 01 83 03   [207.4 ms]
+  PASS  FC03 quantity 126 -> exception 03                          got 83 03
+      > 11 ff 00 00 00 06 01 01 00 00 07 d1
+      < 11 ff 00 00 00 03 01 81 03   [98.3 ms]
+  PASS  FC01 quantity 2001 -> exception 03                         got 81 03
+      > 12 00 00 00 00 06 01 63 00 00 00 01
+      < 12 00 00 00 00 03 01 e3 01   [102.3 ms]
+  PASS  unknown function 0x63 -> exception 01                      got e3 01
+
+--- Writes, echoes and read-back
+      > 12 01 00 00 00 06 01 06 00 05 ab cd
+      < 12 01 00 00 00 03 01 86 0b   [550.1 ms]
+  FAIL  FC06 echo equals the request                               got 86 0b
+      > 12 02 00 00 00 06 01 03 00 05 00 01
+      < 12 02 00 00 00 03 01 83 0b   [548.5 ms]
+  FAIL  FC06 value read back                                       
+      > 12 03 00 00 00 0d 01 10 00 02 00 03 06 11 11 22 22 33 33
+      < 12 03 00 00 00 03 01 90 0b   [553.2 ms]
+  FAIL  FC16 answer is address + quantity                          got 90 0b
+      > 12 04 00 00 00 06 01 03 00 02 00 03
+      < 12 04 00 00 00 03 01 83 0b   [548.7 ms]
+  FAIL  FC16 values read back                                      
+      > 12 05 00 00 00 0d 01 10 00 02 00 03 04 00 00 00 00 00 00
+      < 12 05 00 00 00 03 01 90 03   [86.9 ms]
+  PASS  FC16 byte count that does not match -> exception 03        got 90 03
+      > 12 06 00 00 00 0b 01 10 00 0e 00 02 04 00 00 00 00
+      < 12 06 00 00 00 03 01 90 0b   [553.9 ms]
+  FAIL  FC16 crossing the end of the block -> exception 02         got 90 0b
+      > 12 07 00 00 00 06 01 03 00 0e 00 01
+      < 12 07 00 00 00 05 01 03 02 00 00   [127.7 ms]
+      > 12 08 00 00 00 0b 01 10 00 0e 00 02 04 de ad be ef
+      < 12 08 00 00 00 03 01 90 0b   [548.7 ms]
+      > 12 09 00 00 00 06 01 03 00 0e 00 01
+      < 12 09 00 00 00 05 01 03 02 de ad   [173.9 ms]
+  FAIL  rejected FC16 changed nothing (atomic)                     
+      > 12 0a 00 00 00 06 01 05 00 03 ff 00
+      < 12 0a 00 00 00 03 01 85 0b   [548.6 ms]
+  FAIL  FC05 echo equals the request                               got 85 0b
+      > 12 0b 00 00 00 06 01 01 00 00 00 08
+      < 12 0b 00 00 00 03 01 81 0b   [550.2 ms]
+  FAIL  FC05 coil read back                                        
+      > 12 0c 00 00 00 06 01 05 00 03 12 34
+      < 12 0c 00 00 00 03 01 85 0b   [547.6 ms]
+  FAIL  FC05 value other than FF00/0000 -> exception 03            got 85 0b
+      > 12 0d 00 00 00 08 01 0f 00 00 00 08 01 4d
+      < 12 0d 00 00 00 03 01 8f 0b   [546.8 ms]
+  FAIL  FC15 answer is address + quantity                          got 8f 0b
+      > 12 0e 00 00 00 06 01 01 00 00 00 08
+      < 12 0e 00 00 00 04 01 01 01 4d   [158.2 ms]
+  PASS  FC15 coils read back                                       
+      > 12 0f 00 00 00 08 01 0f 00 00 00 08 01 00
+      < 12 0f 00 00 00 06 01 0f 00 00 00 08   [204.5 ms]
+      > 12 10 00 00 00 06 01 06 00 06 f0 f0
+      < 12 10 00 00 00 06 01 06 00 06 f0 f0   [202.6 ms]
+      > 12 11 00 00 00 08 01 16 00 06 ff 00 00 ff
+      < 12 11 00 00 00 03 01 96 0b   [547.5 ms]
+  FAIL  FC22 echo equals the request                               got 96 0b
+      > 12 12 00 00 00 06 01 03 00 06 00 01
+      < 12 12 00 00 00 05 01 03 02 f0 ff   [171.2 ms]
+  PASS  FC22 result (reg AND FF00) OR (00FF AND NOT FF00)          
+      > 12 13 00 00 00 0d 01 17 00 04 00 02 00 04 00 01 02 43 21
+      < 12 13 00 00 00 07 01 17 04 43 21 ab cd   [88.7 ms]
+  PASS  FC23 writes first, then reads the new value                got 17 04 43 21 ab cd
+
+--- Connection behaviour
+  PASS  first request on a new connection is answered (no warm-up) 49 ms
+      > 12 14 00 00 00 06 4d 03 00 00 00 01
+      < 12 14 00 00 00 03 4d 83 0a   [10.8 ms]
+  PASS  unit without a route -> exception 0A                       got 83 0a
+
+--- Pipelining and isolation
+      > 12 15 00 00 00 06 01 06 00 00 0a 00
+      < 12 15 00 00 00 06 01 06 00 00 0a 00   [151.4 ms]
+      > 12 16 00 00 00 06 01 06 00 01 0a 01
+      < 12 16 00 00 00 06 01 06 00 01 0a 01   [209.8 ms]
+      > 12 17 00 00 00 06 01 06 00 02 0a 02
+      < 12 17 00 00 00 06 01 06 00 02 0a 02   [198.1 ms]
+      > 12 18 00 00 00 06 01 06 00 03 0a 03
+      < 12 18 00 00 00 06 01 06 00 03 0a 03   [109.8 ms]
+  FAIL  4 requests sent at once: 4 answers, each with its own transaction id 100:03 02 0a 00, 101:03 02 0a 01, 102:83 0b, 103:03 02 0a 03
+      > 12 19 00 00 00 06 01 06 00 00 aa aa
+      < 12 19 00 00 00 06 01 06 00 00 aa aa   [40.4 ms]
+      > 12 1a 00 00 00 06 01 06 00 01 bb bb
+      < 12 1a 00 00 00 03 01 86 0b   [548.5 ms]
+  FAIL  two connections using the same transaction ids never get each other's answer TimeoutError: timed out
+
+--- Malformed MBAP and partial frames
+  INFO  MBAP with protocol id 1                                    connection closed by the device
+  PASS  still serving after MBAP with protocol id 1                
+  INFO  MBAP with length 0                                         connection closed by the device
+  PASS  still serving after MBAP with length 0                     
+  INFO  MBAP with length 300                                       connection closed by the device
+  PASS  still serving after MBAP with length 300                   
+  PASS  frame sent in two parts 200 ms apart is answered           
+  INFO  frame left unfinished for 4 s                              connection closed by the device
+  PASS  still serving after an unfinished frame                    
+
+--- More connections than slots
+  INFO  6 more connections opened one after another                1 served (the battery keeps 1 open); the first of them still works afterwards: True
+  PASS  still serving after closing all of them                    
+
+--- Soak: 1000 mixed requests with verification
+      > 12 1d 00 00 00 06 01 03 00 00 00 01
+      < 12 1d 00 00 00 03 01 83 0b   [550.8 ms]
+      ^ soak request 2 FAILED
+      > 12 22 00 00 00 06 01 06 00 04 42 e4
+      < 12 22 00 00 00 03 01 86 0b   [549.4 ms]
+      ^ soak request 7 FAILED
+      > 12 23 00 00 00 06 01 03 00 02 00 01
+      < 12 23 00 00 00 03 01 83 0b   [549.3 ms]
+      ^ soak request 8 FAILED
+      > 12 26 00 00 00 06 01 06 00 04 1e e6
+      < 12 26 00 00 00 03 01 86 0b   [563.9 ms]
+      ^ soak request 11 FAILED
+      > 12 2b 00 00 00 0b 01 10 00 00 00 02 04 22 ed 4e d8
+      < 12 2b 00 00 00 03 01 90 0b   [560.9 ms]
+      ^ soak request 16 FAILED
+      > 12 2c 00 00 00 0b 01 10 00 02 00 02 04 61 be 2d f7
+      < 12 2c 00 00 00 03 01 90 0b   [556.3 ms]
+      ^ soak request 17 FAILED
+      > 12 2d 00 00 00 06 01 06 00 05 2b d0
+      < 12 2d 00 00 00 03 01 86 0b   [547.4 ms]
+      ^ soak request 18 FAILED
+      > 12 2e 00 00 00 06 01 06 00 04 51 56
+      < 12 2e 00 00 00 03 01 86 0b   [549.7 ms]
+      ^ soak request 19 FAILED
+      > 12 2f 00 00 00 06 01 06 00 06 7b 36
+      < 12 2f 00 00 00 03 01 86 0b   [552.3 ms]
+      ^ soak request 20 FAILED
+      > 12 30 00 00 00 06 01 03 00 06 00 01
+      < 12 30 00 00 00 03 01 83 0b   [554.5 ms]
+      ^ soak request 21 FAILED
+      > 12 31 00 00 00 06 01 06 00 07 ab 7c
+      < 12 31 00 00 00 03 01 86 0b   [569.0 ms]
+      ^ soak request 22 FAILED
+      > 12 36 00 00 00 06 01 03 00 00 00 01
+      < 12 36 00 00 00 03 01 83 0b   [567.2 ms]
+      ^ soak request 27 FAILED
+      > 12 39 00 00 00 0b 01 10 00 02 00 02 04 3f 4f c8 86
+      < 12 39 00 00 00 03 01 90 0b   [561.5 ms]
+      ^ soak request 30 FAILED
+      > 12 3a 00 00 00 06 01 06 00 07 5b b4
+      < 12 3a 00 00 00 03 01 86 0b   [553.7 ms]
+      ^ soak request 31 FAILED
+      > 12 3b 00 00 00 06 01 03 00 07 00 01
+      < 12 3b 00 00 00 03 01 83 0b   [557.4 ms]
+      ^ soak request 32 FAILED
+      > 12 3c 00 00 00 06 01 06 00 00 5f dc
+      < 12 3c 00 00 00 03 01 86 0b   [550.7 ms]
+      ^ soak request 33 FAILED
+      > 12 3d 00 00 00 06 01 06 00 01 4e 1f
+      < 12 3d 00 00 00 03 01 86 0b   [554.8 ms]
+      ^ soak request 34 FAILED
+      > 12 3f 00 00 00 06 01 03 00 06 00 01
+      < 12 3f 00 00 00 03 01 83 0b   [548.3 ms]
+      ^ soak request 36 FAILED
+      > 12 41 00 00 00 06 01 03 00 00 00 01
+      < 12 41 00 00 00 05 01 03 02 5f dc   [88.7 ms]
+      ^ soak request 38 FAILED
+      > 12 43 00 00 00 06 01 03 00 06 00 01
+      < 12 43 00 00 00 03 01 83 0b   [549.0 ms]
+      ^ soak request 40 FAILED
+      > 12 44 00 00 00 06 01 06 00 04 67 77
+      < 12 44 00 00 00 03 01 86 0b   [551.3 ms]
+      ^ soak request 41 FAILED
+      > 12 48 00 00 00 06 01 03 00 03 00 01
+      < 12 48 00 00 00 05 01 03 02 c8 86   [86.0 ms]
+      ^ soak request 45 FAILED
+      > 12 4b 00 00 00 06 01 03 00 02 00 01
+      < 12 4b 00 00 00 03 01 83 0b   [549.5 ms]
+      ^ soak request 48 FAILED
+      > 12 4c 00 00 00 06 01 03 00 02 00 01
+      < 12 4c 00 00 00 03 01 83 0b   [561.9 ms]
+      ^ soak request 49 FAILED
+      > 12 54 00 00 00 06 01 03 00 05 00 01
+      < 12 54 00 00 00 03 01 83 0b   [562.4 ms]
+      ^ soak request 57 FAILED
+      > 12 55 00 00 00 06 01 06 00 06 5a a4
+      < 12 55 00 00 00 03 01 86 0b   [638.6 ms]
+      ^ soak request 58 FAILED
+      > 12 58 00 00 00 06 01 03 00 03 00 01
+      < 12 58 00 00 00 05 01 03 02 c8 86   [127.7 ms]
+      ^ soak request 61 FAILED
+      > 12 59 00 00 00 06 01 03 00 04 00 01
+      < 12 59 00 00 00 03 01 83 0b   [556.5 ms]
+      ^ soak request 62 FAILED
+      > 12 5b 00 00 00 06 01 03 00 06 00 01
+      < 12 5b 00 00 00 03 01 83 0b   [550.2 ms]
+      ^ soak request 64 FAILED
+      > 12 5e 00 00 00 0b 01 10 00 04 00 02 04 3f 72 c6 67
+      < 12 5e 00 00 00 03 01 90 0b   [555.7 ms]
+      ^ soak request 67 FAILED
+      > 12 61 00 00 00 0b 01 10 00 04 00 02 04 dc 39 e7 ce
+      < 12 61 00 00 00 03 01 90 0b   [559.5 ms]
+      ^ soak request 70 FAILED
+      > 12 65 00 00 00 06 01 03 00 04 00 01
+      < 12 65 00 00 00 05 01 03 02 dc 39   [211.0 ms]
+      ^ soak request 74 FAILED
+      > 12 6a 00 00 00 06 01 06 00 04 11 74
+      < 12 6a 00 00 00 03 01 86 0b   [549.0 ms]
+      ^ soak request 79 FAILED
+      > 12 6b 00 00 00 06 01 06 00 01 60 4c
+      < 12 6b 00 00 00 03 01 86 0b   [555.2 ms]
+      ^ soak request 80 FAILED
+      > 12 6e 00 00 00 06 01 06 00 04 e3 9b
+      < 12 6e 00 00 00 03 01 86 0b   [554.6 ms]
+      ^ soak request 83 FAILED
+      > 12 6f 00 00 00 0b 01 10 00 02 00 02 04 61 99 ad 3a
+      < 12 6f 00 00 00 03 01 90 0b   [549.5 ms]
+      ^ soak request 84 FAILED
+      > 12 71 00 00 00 06 01 03 00 07 00 01
+      < 12 71 00 00 00 03 01 83 0b   [552.4 ms]
+      ^ soak request 86 FAILED
+      > 12 72 00 00 00 06 01 06 00 04 79 0b
+      < 12 72 00 00 00 03 01 86 0b   [548.4 ms]
+      ^ soak request 87 FAILED
+      > 12 74 00 00 00 06 01 03 00 07 00 01
+      < 12 74 00 00 00 03 01 83 0b   [554.2 ms]
+      ^ soak request 89 FAILED
+      > 12 77 00 00 00 06 01 03 00 00 00 01
+      < 12 77 00 00 00 03 01 83 0b   [554.6 ms]
+      ^ soak request 92 FAILED
+      > 12 78 00 00 00 06 01 06 00 07 f8 bf
+      < 12 78 00 00 00 03 01 86 0b   [550.3 ms]
+      ^ soak request 93 FAILED
+      > 12 79 00 00 00 06 01 03 00 05 00 01
+      < 12 79 00 00 00 03 01 83 0b   [552.2 ms]
+      ^ soak request 94 FAILED
+      > 12 7a 00 00 00 06 01 06 00 07 4e 79
+      < 12 7a 00 00 00 03 01 86 0b   [549.9 ms]
+      ^ soak request 95 FAILED
+      > 12 7b 00 00 00 0b 01 10 00 06 00 02 04 ab 33 9e c3
+      < 12 7b 00 00 00 03 01 90 0b   [553.5 ms]
+      ^ soak request 96 FAILED
+      > 12 7c 00 00 00 0b 01 10 00 06 00 02 04 db 0d 1b 7f
+      < 12 7c 00 00 00 03 01 90 0b   [548.2 ms]
+      ^ soak request 97 FAILED
+      > 12 7d 00 00 00 0b 01 10 00 06 00 02 04 16 8c f8 ad
+      < 12 7d 00 00 00 03 01 90 0b   [547.9 ms]
+      ^ soak request 98 FAILED
+      > 12 7e 00 00 00 06 01 03 00 02 00 01
+      < 12 7e 00 00 00 03 01 83 0b   [552.3 ms]
+      ^ soak request 99 FAILED
+      > 12 7f 00 00 00 0b 01 10 00 02 00 02 04 01 04 d1 c9
+      < 12 7f 00 00 00 03 01 90 0b   [551.7 ms]
+      ^ soak request 100 FAILED
+      > 12 80 00 00 00 06 01 03 00 02 00 01
+      < 12 80 00 00 00 05 01 03 02 01 04   [159.3 ms]
+      ^ soak request 101 FAILED
+      > 12 81 00 00 00 0b 01 10 00 02 00 02 04 13 92 ec 4e
+      < 12 81 00 00 00 03 01 90 0b   [548.4 ms]
+      ^ soak request 102 FAILED
+      > 12 82 00 00 00 06 01 03 00 05 00 01
+      < 12 82 00 00 00 05 01 03 02 e7 ce   [175.0 ms]
+      ^ soak request 103 FAILED
+      > 12 83 00 00 00 06 01 06 00 05 c8 72
+      < 12 83 00 00 00 03 01 86 0b   [552.5 ms]
+      ^ soak request 104 FAILED
+      > 12 84 00 00 00 06 01 03 00 04 00 01
+      < 12 84 00 00 00 03 01 83 0b   [548.8 ms]
+      ^ soak request 105 FAILED
+      > 12 85 00 00 00 06 01 06 00 06 93 b1
+      < 12 85 00 00 00 03 01 86 0b   [547.3 ms]
+      ^ soak request 106 FAILED
+      > 12 86 00 00 00 06 01 06 00 04 57 e0
+      < 12 86 00 00 00 03 01 86 0b   [559.3 ms]
+      ^ soak request 107 FAILED
+      > 12 8a 00 00 00 06 01 03 00 06 00 01
+      < 12 8a 00 00 00 03 01 83 0b   [551.1 ms]
+      ^ soak request 111 FAILED
+      > 12 8c 00 00 00 0b 01 10 00 00 00 02 04 78 6b 85 02
+      < 12 8c 00 00 00 03 01 90 0b   [549.2 ms]
+      ^ soak request 113 FAILED
+      > 12 8e 00 00 00 06 01 03 00 04 00 01
+      < 12 8e 00 00 00 05 01 03 02 57 e0   [181.8 ms]
+      ^ soak request 115 FAILED
+      > 12 8f 00 00 00 06 01 06 00 07 e9 da
+      < 12 8f 00 00 00 03 01 86 0b   [549.2 ms]
+      ^ soak request 116 FAILED
+      > 12 90 00 00 00 06 01 06 00 02 e4 75
+      < 12 90 00 00 00 03 01 86 0b   [547.6 ms]
+      ^ soak request 117 FAILED
+      > 12 91 00 00 00 0b 01 10 00 07 00 02 04 52 cd 81 fb
+      < 12 91 00 00 00 03 01 90 0b   [548.7 ms]
+      ^ soak request 118 FAILED
+      > 12 9b 00 00 00 0b 01 10 00 03 00 02 04 e7 8c 79 81
+      < 12 9b 00 00 00 03 01 90 0b   [551.4 ms]
+      ^ soak request 128 FAILED
+      > 12 9d 00 00 00 06 01 06 00 05 c5 46
+      < 12 9d 00 00 00 03 01 86 0b   [553.0 ms]
+      ^ soak request 130 FAILED
+      > 12 9e 00 00 00 06 01 03 00 00 00 01
+      < 12 9e 00 00 00 05 01 03 02 78 6b   [163.4 ms]
+      ^ soak request 131 FAILED
+      > 12 a2 00 00 00 06 01 03 00 01 00 01
+      < 12 a2 00 00 00 05 01 03 02 85 02   [199.9 ms]
+      ^ soak request 135 FAILED
+      > 12 a3 00 00 00 06 01 03 00 03 00 01
+      < 12 a3 00 00 00 05 01 03 02 e7 8c   [91.2 ms]
+      ^ soak request 136 FAILED
+      > 12 a6 00 00 00 06 01 03 00 01 00 01
+      < 12 a6 00 00 00 05 01 03 02 85 02   [88.0 ms]
+      ^ soak request 139 FAILED
+      > 12 ad 00 00 00 06 01 03 00 04 00 01
+      < 12 ad 00 00 00 05 01 03 02 79 81   [84.7 ms]
+      ^ soak request 146 FAILED
+      > 12 b3 00 00 00 06 01 03 00 05 00 01
+      < 12 b3 00 00 00 03 01 83 0b   [548.1 ms]
+      ^ soak request 152 FAILED
+      > 12 b8 00 00 00 06 01 03 00 07 00 01
+      < 12 b8 00 00 00 03 01 83 0b   [547.8 ms]
+      ^ soak request 157 FAILED
+      > 12 ba 00 00 00 06 01 03 00 05 00 01
+      < 12 ba 00 00 00 03 01 83 0b   [549.8 ms]
+      ^ soak request 159 FAILED
+      > 12 c5 00 00 00 0b 01 10 00 03 00 02 04 27 51 63 93
+      < 12 c5 00 00 00 03 01 90 0b   [552.4 ms]
+      ^ soak request 170 FAILED
+      > 12 c9 00 00 00 06 01 06 00 06 be 1a
+      < 12 c9 00 00 00 03 01 86 0b   [556.3 ms]
+      ^ soak request 174 FAILED
+      > 12 ca 00 00 00 0b 01 10 00 00 00 02 04 79 00 f7 74
+      < 12 ca 00 00 00 03 01 90 0b   [552.8 ms]
+      ^ soak request 175 FAILED
+      > 12 cc 00 00 00 0b 01 10 00 07 00 02 04 c5 e6 bd ea
+      < 12 cc 00 00 00 03 01 90 0b   [552.7 ms]
+      ^ soak request 177 FAILED
+      > 12 ce 00 00 00 06 01 06 00 03 05 f4
+      < 12 ce 00 00 00 03 01 86 0b   [547.8 ms]
+      ^ soak request 179 FAILED
+      > 12 d1 00 00 00 0b 01 10 00 02 00 02 04 70 f0 c4 ad
+      < 12 d1 00 00 00 03 01 90 0b   [550.0 ms]
+      ^ soak request 182 FAILED
+      > 12 d5 00 00 00 06 01 06 00 02 a5 2f
+      < 12 d5 00 00 00 03 01 86 0b   [549.8 ms]
+      ^ soak request 186 FAILED
+      > 12 d6 00 00 00 06 01 03 00 06 00 01
+      < 12 d6 00 00 00 05 01 03 02 be 1a   [177.6 ms]
+      ^ soak request 187 FAILED
+      > 12 d7 00 00 00 06 01 03 00 03 00 01
+      < 12 d7 00 00 00 03 01 83 0b   [614.4 ms]
+      ^ soak request 188 FAILED
+      > 12 d8 00 00 00 06 01 06 00 03 18 73
+      < 12 d8 00 00 00 03 01 86 0b   [547.9 ms]
+      ^ soak request 189 FAILED
+      > 12 e5 00 00 00 0b 01 10 00 05 00 02 04 4c b6 7d a1
+      < 12 e5 00 00 00 03 01 90 0b   [548.7 ms]
+      ^ soak request 202 FAILED
+      > 12 e9 00 00 00 0b 01 10 00 00 00 02 04 9a 6a 36 de
+      < 12 e9 00 00 00 03 01 90 0b   [554.6 ms]
+      ^ soak request 206 FAILED
+      > 12 eb 00 00 00 06 01 03 00 01 00 01
+      < 12 eb 00 00 00 05 01 03 02 36 de   [104.2 ms]
+      ^ soak request 208 FAILED
+      > 12 ed 00 00 00 0b 01 10 00 02 00 02 04 8e e4 f0 7c
+      < 12 ed 00 00 00 03 01 90 0b   [549.5 ms]
+      ^ soak request 210 FAILED
+      > 12 ef 00 00 00 06 01 03 00 00 00 01
+      < 12 ef 00 00 00 03 01 83 0b   [550.2 ms]
+      ^ soak request 212 FAILED
+      > 12 f1 00 00 00 06 01 03 00 06 00 01
+      < 12 f1 00 00 00 03 01 83 0b   [560.8 ms]
+      ^ soak request 214 FAILED
+      > 12 f2 00 00 00 06 01 03 00 02 00 01
+      < 12 f2 00 00 00 05 01 03 02 8e e4   [155.9 ms]
+      ^ soak request 215 FAILED
+      > 12 f3 00 00 00 06 01 03 00 01 00 01
+      < 12 f3 00 00 00 05 01 03 02 36 de   [102.2 ms]
+      ^ soak request 216 FAILED
+      > 12 f4 00 00 00 06 01 03 00 05 00 01
+      < 12 f4 00 00 00 05 01 03 02 4c b6   [103.6 ms]
+      ^ soak request 217 FAILED
+      > 12 f6 00 00 00 06 01 06 00 04 9b c9
+      < 12 f6 00 00 00 03 01 86 0b   [553.8 ms]
+      ^ soak request 219 FAILED
+      > 12 f7 00 00 00 0b 01 10 00 03 00 02 04 6c 7b 49 65
+      < 12 f7 00 00 00 03 01 90 0b   [550.4 ms]
+      ^ soak request 220 FAILED
+      > 12 fc 00 00 00 06 01 03 00 02 00 01
+      < 12 fc 00 00 00 05 01 03 02 8e e4   [115.8 ms]
+      ^ soak request 225 FAILED
+      > 12 fe 00 00 00 0b 01 10 00 02 00 02 04 f6 d3 03 a2
+      < 12 fe 00 00 00 03 01 90 0b   [553.5 ms]
+      ^ soak request 227 FAILED
+      > 13 00 00 00 00 06 01 03 00 07 00 01
+      < 13 00 00 00 00 03 01 83 0b   [553.7 ms]
+      ^ soak request 229 FAILED
+      > 13 03 00 00 00 06 01 03 00 06 00 01
+      < 13 03 00 00 00 03 01 83 0b   [559.3 ms]
+      ^ soak request 232 FAILED
+      > 13 06 00 00 00 06 01 06 00 05 62 75
+      < 13 06 00 00 00 03 01 86 0b   [553.1 ms]
+      ^ soak request 235 FAILED
+      > 13 07 00 00 00 06 01 03 00 03 00 01
+      < 13 07 00 00 00 05 01 03 02 03 a2   [166.6 ms]
+      ^ soak request 236 FAILED
+      > 13 09 00 00 00 06 01 06 00 04 e5 5a
+      < 13 09 00 00 00 03 01 86 0b   [559.1 ms]
+      ^ soak request 238 FAILED
+      > 13 0a 00 00 00 06 01 03 00 05 00 01
+      < 13 0a 00 00 00 05 01 03 02 62 75   [158.0 ms]
+      ^ soak request 239 FAILED
+      > 13 0b 00 00 00 06 01 06 00 02 bf cb
+      < 13 0b 00 00 00 03 01 86 0b   [556.3 ms]
+      ^ soak request 240 FAILED
+      > 13 0e 00 00 00 06 01 06 00 04 18 4f
+      < 13 0e 00 00 00 03 01 86 0b   [547.2 ms]
+      ^ soak request 243 FAILED
+      > 13 13 00 00 00 06 01 03 00 04 00 01
+      < 13 13 00 00 00 05 01 03 02 18 4f   [102.0 ms]
+      ^ soak request 248 FAILED
+      > 13 14 00 00 00 06 01 03 00 03 00 01
+      < 13 14 00 00 00 03 01 83 0b   [556.0 ms]
+      ^ soak request 249 FAILED
+      > 13 15 00 00 00 06 01 03 00 05 00 01
+      < 13 15 00 00 00 03 01 83 0b   [555.0 ms]
+      ^ soak request 250 FAILED
+      > 13 19 00 00 00 06 01 03 00 03 00 01
+      < 13 19 00 00 00 05 01 03 02 03 a2   [85.6 ms]
+      ^ soak request 254 FAILED
+      > 13 1a 00 00 00 06 01 06 00 06 4b 4c
+      < 13 1a 00 00 00 03 01 86 0b   [552.7 ms]
+      ^ soak request 255 FAILED
+      > 13 1b 00 00 00 06 01 03 00 04 00 01
+      < 13 1b 00 00 00 05 01 03 02 18 4f   [109.8 ms]
+      ^ soak request 256 FAILED
+      > 13 1c 00 00 00 06 01 06 00 04 d0 7e
+      < 13 1c 00 00 00 03 01 86 0b   [555.0 ms]
+      ^ soak request 257 FAILED
+      > 13 20 00 00 00 06 01 06 00 04 c8 0c
+      < 13 20 00 00 00 03 01 86 0b   [552.6 ms]
+      ^ soak request 261 FAILED
+      > 13 21 00 00 00 06 01 06 00 00 10 c7
+      < 13 21 00 00 00 03 01 86 0b   [552.0 ms]
+      ^ soak request 262 FAILED
+      > 13 23 00 00 00 06 01 03 00 03 00 01
+      < 13 23 00 00 00 03 01 83 0b   [550.2 ms]
+      ^ soak request 264 FAILED
+      > 13 24 00 00 00 06 01 03 00 05 00 01
+      < 13 24 00 00 00 03 01 83 0b   [551.5 ms]
+      ^ soak request 265 FAILED
+      > 13 27 00 00 00 06 01 06 00 03 af b7
+      < 13 27 00 00 00 03 01 86 0b   [552.1 ms]
+      ^ soak request 268 FAILED
+      > 13 29 00 00 00 06 01 03 00 04 00 01
+      < 13 29 00 00 00 05 01 03 02 c8 0c   [204.4 ms]
+      ^ soak request 270 FAILED
+      > 13 2a 00 00 00 06 01 03 00 07 00 01
+      < 13 2a 00 00 00 03 01 83 0b   [548.0 ms]
+      ^ soak request 271 FAILED
+      > 13 2b 00 00 00 06 01 03 00 00 00 01
+      < 13 2b 00 00 00 05 01 03 02 10 c7   [168.6 ms]
+      ^ soak request 272 FAILED
+      > 13 2c 00 00 00 06 01 03 00 03 00 01
+      < 13 2c 00 00 00 05 01 03 02 af b7   [206.3 ms]
+      ^ soak request 273 FAILED
+      > 13 2d 00 00 00 0b 01 10 00 07 00 02 04 86 ad 59 cb
+      < 13 2d 00 00 00 03 01 90 0b   [554.3 ms]
+      ^ soak request 274 FAILED
+      > 13 2e 00 00 00 06 01 03 00 04 00 01
+      < 13 2e 00 00 00 05 01 03 02 c8 0c   [162.9 ms]
+      ^ soak request 275 FAILED
+      > 13 2f 00 00 00 06 01 06 00 01 56 d0
+      < 13 2f 00 00 00 03 01 86 0b   [558.7 ms]
+      ^ soak request 276 FAILED
+      > 13 32 00 00 00 06 01 03 00 00 00 01
+      < 13 32 00 00 00 05 01 03 02 10 c7   [102.0 ms]
+      ^ soak request 279 FAILED
+      > 13 33 00 00 00 06 01 03 00 05 00 01
+      < 13 33 00 00 00 03 01 83 0b   [552.0 ms]
+      ^ soak request 280 FAILED
+      > 13 35 00 00 00 06 01 06 00 07 96 58
+      < 13 35 00 00 00 03 01 86 0b   [548.5 ms]
+      ^ soak request 282 FAILED
+      > 13 36 00 00 00 06 01 03 00 03 00 01
+      < 13 36 00 00 00 03 01 83 0b   [549.1 ms]
+      ^ soak request 283 FAILED
+      > 13 38 00 00 00 06 01 06 00 06 48 c9
+      < 13 38 00 00 00 03 01 86 0b   [558.0 ms]
+      ^ soak request 285 FAILED
+      > 13 3b 00 00 00 06 01 03 00 04 00 01
+      < 13 3b 00 00 00 03 01 83 0b   [547.8 ms]
+      ^ soak request 288 FAILED
+      > 13 3d 00 00 00 06 01 06 00 00 da 5b
+      < 13 3d 00 00 00 03 01 86 0b   [547.0 ms]
+      ^ soak request 290 FAILED
+      > 13 3e 00 00 00 06 01 03 00 01 00 01
+      < 13 3e 00 00 00 03 01 83 0b   [549.7 ms]
+      ^ soak request 291 FAILED
+      > 13 3f 00 00 00 06 01 03 00 01 00 01
+      < 13 3f 00 00 00 03 01 83 0b   [551.2 ms]
+      ^ soak request 292 FAILED
+      > 13 41 00 00 00 06 01 03 00 01 00 01
+      < 13 41 00 00 00 05 01 03 02 56 d0   [103.1 ms]
+      ^ soak request 294 FAILED
+      > 13 47 00 00 00 06 01 03 00 05 00 01
+      < 13 47 00 00 00 03 01 83 0b   [547.3 ms]
+      ^ soak request 300 FAILED
+      > 13 4b 00 00 00 0b 01 10 00 07 00 02 04 2b 42 57 a5
+      < 13 4b 00 00 00 03 01 90 0b   [553.6 ms]
+      ^ soak request 304 FAILED
+      > 13 4e 00 00 00 06 01 06 00 02 8d 53
+      < 13 4e 00 00 00 03 01 86 0b   [548.6 ms]
+      ^ soak request 307 FAILED
+      > 13 4f 00 00 00 06 01 06 00 07 d5 e3
+      < 13 4f 00 00 00 03 01 86 0b   [548.2 ms]
+      ^ soak request 308 FAILED
+      > 13 50 00 00 00 06 01 03 00 04 00 01
+      < 13 50 00 00 00 03 01 83 0b   [550.8 ms]
+      ^ soak request 309 FAILED
+      > 13 53 00 00 00 06 01 06 00 01 94 d6
+      < 13 53 00 00 00 03 01 86 0b   [548.7 ms]
+      ^ soak request 312 FAILED
+      > 13 54 00 00 00 06 01 03 00 04 00 01
+      < 13 54 00 00 00 03 01 83 0b   [547.9 ms]
+      ^ soak request 313 FAILED
+      > 13 62 00 00 00 06 01 06 00 05 fc 1d
+      < 13 62 00 00 00 03 01 86 0b   [549.8 ms]
+      ^ soak request 327 FAILED
+      > 13 63 00 00 00 06 01 06 00 06 17 61
+      < 13 63 00 00 00 03 01 86 0b   [551.8 ms]
+      ^ soak request 328 FAILED
+      > 13 64 00 00 00 06 01 03 00 06 00 01
+      < 13 64 00 00 00 05 01 03 02 17 61   [191.8 ms]
+      ^ soak request 329 FAILED
+      > 13 65 00 00 00 0b 01 10 00 00 00 02 04 1b a8 7b 07
+      < 13 65 00 00 00 03 01 90 0b   [558.0 ms]
+      ^ soak request 330 FAILED
+      > 13 66 00 00 00 06 01 06 00 00 26 d8
+      < 13 66 00 00 00 03 01 86 0b   [548.7 ms]
+      ^ soak request 331 FAILED
+      > 13 67 00 00 00 06 01 03 00 00 00 01
+      < 13 67 00 00 00 05 01 03 02 26 d8   [121.1 ms]
+      ^ soak request 332 FAILED
+      > 13 69 00 00 00 06 01 06 00 00 a3 53
+      < 13 69 00 00 00 03 01 86 0b   [552.5 ms]
+      ^ soak request 334 FAILED
+      > 13 6f 00 00 00 06 01 03 00 00 00 01
+      < 13 6f 00 00 00 05 01 03 02 a3 53   [114.7 ms]
+      ^ soak request 340 FAILED
+      > 13 72 00 00 00 06 01 03 00 06 00 01
+      < 13 72 00 00 00 03 01 83 0b   [556.2 ms]
+      ^ soak request 343 FAILED
+      > 13 73 00 00 00 06 01 03 00 05 00 01
+      < 13 73 00 00 00 05 01 03 02 fc 1d   [178.6 ms]
+      ^ soak request 344 FAILED
+      > 13 76 00 00 00 06 01 06 00 06 81 d0
+      < 13 76 00 00 00 03 01 86 0b   [548.6 ms]
+      ^ soak request 347 FAILED
+      > 13 79 00 00 00 06 01 03 00 06 00 01
+      < 13 79 00 00 00 05 01 03 02 81 d0   [128.0 ms]
+      ^ soak request 350 FAILED
+      > 13 7d 00 00 00 06 01 03 00 04 00 01
+      < 13 7d 00 00 00 03 01 83 0b   [552.1 ms]
+      ^ soak request 354 FAILED
+      > 13 7e 00 00 00 06 01 03 00 01 00 01
+      < 13 7e 00 00 00 03 01 83 0b   [547.6 ms]
+      ^ soak request 355 FAILED
+      > 13 7f 00 00 00 06 01 03 00 06 00 01
+      < 13 7f 00 00 00 03 01 83 0b   [551.8 ms]
+      ^ soak request 356 FAILED
+      > 13 80 00 00 00 06 01 03 00 06 00 01
+      < 13 80 00 00 00 05 01 03 02 81 d0   [189.0 ms]
+      ^ soak request 357 FAILED
+      > 13 91 00 00 00 06 01 03 00 01 00 01
+      < 13 91 00 00 00 03 01 83 0b   [549.1 ms]
+      ^ soak request 374 FAILED
+      > 13 94 00 00 00 06 01 03 00 02 00 01
+      < 13 94 00 00 00 03 01 83 0b   [549.4 ms]
+      ^ soak request 377 FAILED
+      > 13 95 00 00 00 06 01 06 00 00 48 f6
+      < 13 95 00 00 00 03 01 86 0b   [550.3 ms]
+      ^ soak request 378 FAILED
+      > 13 96 00 00 00 0b 01 10 00 05 00 02 04 c3 fd d0 c0
+      < 13 96 00 00 00 03 01 90 0b   [562.6 ms]
+      ^ soak request 379 FAILED
+      > 13 9a 00 00 00 0b 01 10 00 07 00 02 04 1a be 4f f0
+      < 13 9a 00 00 00 03 01 90 0b   [548.0 ms]
+      ^ soak request 383 FAILED
+      > 13 9c 00 00 00 06 01 06 00 07 b6 8c
+      < 13 9c 00 00 00 03 01 86 0b   [715.9 ms]
+      ^ soak request 385 FAILED
+      > 13 a1 00 00 00 0b 01 10 00 02 00 02 04 ba ea 56 df
+      < 13 a1 00 00 00 03 01 90 0b   [633.4 ms]
+      ^ soak request 390 FAILED
+      > 13 a3 00 00 00 06 01 06 00 03 00 a9
+      < 13 a3 00 00 00 03 01 86 0b   [616.3 ms]
+      ^ soak request 392 FAILED
+      > 13 a5 00 00 00 06 01 03 00 05 00 01
+      < 13 a5 00 00 00 03 01 83 0b   [756.9 ms]
+      ^ soak request 394 FAILED
+      > 13 a9 00 00 00 06 01 06 00 04 e8 30
+      < 13 a9 00 00 00 03 01 86 0b   [814.7 ms]
+      ^ soak request 398 FAILED
+      > 13 ac 00 00 00 06 01 03 00 04 00 01
+      < 13 ac 00 00 00 05 01 03 02 e8 30   [308.0 ms]
+      ^ soak request 401 FAILED
+      > 13 b2 00 00 00 06 01 03 00 02 00 01
+      < 13 b2 00 00 00 03 01 83 0b   [715.0 ms]
+      ^ soak request 407 FAILED
+      > 13 b3 00 00 00 0b 01 10 00 05 00 02 04 65 38 90 25
+      < 13 b3 00 00 00 03 01 90 0b   [721.3 ms]
+      ^ soak request 408 FAILED
+      > 13 c1 00 00 00 0b 01 10 00 05 00 02 04 7b c9 21 29
+      < 13 c1 00 00 00 03 01 90 0b   [551.6 ms]
+      ^ soak request 422 FAILED
+      > 13 ca 00 00 00 06 01 06 00 06 f0 7c
+      < 13 ca 00 00 00 03 01 86 0b   [552.8 ms]
+      ^ soak request 431 FAILED
+      > 13 cd 00 00 00 06 01 03 00 06 00 01
+      < 13 cd 00 00 00 05 01 03 02 f0 7c   [101.6 ms]
+      ^ soak request 434 FAILED
+      > 13 cf 00 00 00 06 01 06 00 03 30 26
+      < 13 cf 00 00 00 03 01 86 0b   [549.3 ms]
+      ^ soak request 436 FAILED
+      > 13 d1 00 00 00 06 01 03 00 06 00 01
+      < 13 d1 00 00 00 05 01 03 02 f0 7c   [102.5 ms]
+      ^ soak request 438 FAILED
+      > 13 d3 00 00 00 06 01 06 00 05 5c 9b
+      < 13 d3 00 00 00 03 01 86 0b   [549.0 ms]
+      ^ soak request 440 FAILED
+      > 13 d4 00 00 00 06 01 06 00 04 72 4c
+      < 13 d4 00 00 00 03 01 86 0b   [549.6 ms]
+      ^ soak request 441 FAILED
+      > 13 d5 00 00 00 06 01 03 00 07 00 01
+      < 13 d5 00 00 00 03 01 83 0b   [549.1 ms]
+      ^ soak request 442 FAILED
+      > 13 d6 00 00 00 06 01 03 00 04 00 01
+      < 13 d6 00 00 00 03 01 83 0b   [549.0 ms]
+      ^ soak request 443 FAILED
+      > 13 da 00 00 00 06 01 03 00 00 00 01
+      < 13 da 00 00 00 03 01 83 0b   [548.0 ms]
+      ^ soak request 447 FAILED
+      > 13 dc 00 00 00 06 01 03 00 06 00 01
+      < 13 dc 00 00 00 05 01 03 02 f0 7c   [201.2 ms]
+      ^ soak request 449 FAILED
+      > 13 e7 00 00 00 0b 01 10 00 07 00 02 04 0f ed 09 79
+      < 13 e7 00 00 00 03 01 90 0b   [550.3 ms]
+      ^ soak request 460 FAILED
+      > 13 ea 00 00 00 0b 01 10 00 07 00 02 04 26 59 aa 7f
+      < 13 ea 00 00 00 03 01 90 0b   [547.4 ms]
+      ^ soak request 463 FAILED
+      > 13 ec 00 00 00 0b 01 10 00 04 00 02 04 ce a9 62 5a
+      < 13 ec 00 00 00 03 01 90 0b   [550.1 ms]
+      ^ soak request 465 FAILED
+      > 13 ed 00 00 00 0b 01 10 00 04 00 02 04 82 a0 e8 03
+      < 13 ed 00 00 00 03 01 90 0b   [551.5 ms]
+      ^ soak request 466 FAILED
+      > 13 f3 00 00 00 06 01 06 00 01 b6 66
+      < 13 f3 00 00 00 03 01 86 0b   [548.4 ms]
+      ^ soak request 472 FAILED
+      > 13 fe 00 00 00 06 01 06 00 02 50 49
+      < 13 fe 00 00 00 03 01 86 0b   [551.9 ms]
+      ^ soak request 483 FAILED
+      > 14 05 00 00 00 06 01 06 00 04 09 0c
+      < 14 05 00 00 00 03 01 86 0b   [557.5 ms]
+      ^ soak request 490 FAILED
+      > 14 06 00 00 00 06 01 06 00 04 0b 8e
+      < 14 06 00 00 00 03 01 86 0b   [553.9 ms]
+      ^ soak request 491 FAILED
+      > 14 08 00 00 00 06 01 03 00 01 00 01
+      < 14 08 00 00 00 03 01 83 0b   [553.4 ms]
+      ^ soak request 493 FAILED
+      > 14 10 00 00 00 06 01 06 00 04 76 ca
+      < 14 10 00 00 00 03 01 86 0b   [549.1 ms]
+      ^ soak request 501 FAILED
+      > 14 13 00 00 00 06 01 03 00 04 00 01
+      < 14 13 00 00 00 05 01 03 02 76 ca   [81.3 ms]
+      ^ soak request 504 FAILED
+      > 14 14 00 00 00 0b 01 10 00 07 00 02 04 67 9a 28 3d
+      < 14 14 00 00 00 03 01 90 0b   [555.1 ms]
+      ^ soak request 505 FAILED
+      > 14 15 00 00 00 06 01 06 00 05 6d 0c
+      < 14 15 00 00 00 03 01 86 0b   [548.5 ms]
+      ^ soak request 506 FAILED
+      > 14 19 00 00 00 06 01 03 00 04 00 01
+      < 14 19 00 00 00 05 01 03 02 76 ca   [102.3 ms]
+      ^ soak request 510 FAILED
+      > 14 1b 00 00 00 06 01 06 00 02 db 49
+      < 14 1b 00 00 00 03 01 86 0b   [556.6 ms]
+      ^ soak request 512 FAILED
+      > 14 28 00 00 00 06 01 06 00 07 4f 49
+      < 14 28 00 00 00 03 01 86 0b   [549.0 ms]
+      ^ soak request 525 FAILED
+      > 14 29 00 00 00 06 01 03 00 02 00 01
+      < 14 29 00 00 00 05 01 03 02 db 49   [84.3 ms]
+      ^ soak request 526 FAILED
+      > 14 35 00 00 00 06 01 03 00 02 00 01
+      < 14 35 00 00 00 03 01 83 0b   [548.5 ms]
+      ^ soak request 538 FAILED
+      > 14 37 00 00 00 06 01 06 00 02 bf 5d
+      < 14 37 00 00 00 03 01 86 0b   [549.2 ms]
+      ^ soak request 540 FAILED
+      > 14 38 00 00 00 06 01 06 00 03 d0 68
+      < 14 38 00 00 00 03 01 86 0b   [562.6 ms]
+      ^ soak request 541 FAILED
+      > 14 3b 00 00 00 0b 01 10 00 07 00 02 04 03 e6 87 1b
+      < 14 3b 00 00 00 03 01 90 0b   [555.9 ms]
+      ^ soak request 544 FAILED
+      > 14 3d 00 00 00 06 01 06 00 07 df b4
+      < 14 3d 00 00 00 03 01 86 0b   [552.7 ms]
+      ^ soak request 546 FAILED
+      > 14 3e 00 00 00 0b 01 10 00 04 00 02 04 3d d3 f3 3e
+      < 14 3e 00 00 00 03 01 90 0b   [549.2 ms]
+      ^ soak request 547 FAILED
+      > 14 3f 00 00 00 0b 01 10 00 02 00 02 04 b2 2f ae 8f
+      < 14 3f 00 00 00 03 01 90 0b   [548.6 ms]
+      ^ soak request 548 FAILED
+      > 14 40 00 00 00 06 01 03 00 03 00 01
+      < 14 40 00 00 00 05 01 03 02 ae 8f   [191.7 ms]
+      ^ soak request 549 FAILED
+      > 14 44 00 00 00 06 01 03 00 07 00 01
+      < 14 44 00 00 00 03 01 83 0b   [552.6 ms]
+      ^ soak request 553 FAILED
+      > 14 45 00 00 00 06 01 03 00 02 00 01
+      < 14 45 00 00 00 03 01 83 0b   [548.2 ms]
+      ^ soak request 554 FAILED
+      > 14 47 00 00 00 06 01 06 00 03 86 19
+      < 14 47 00 00 00 03 01 86 0b   [548.7 ms]
+      ^ soak request 556 FAILED
+      > 14 4c 00 00 00 06 01 06 00 02 8e 92
+      < 14 4c 00 00 00 03 01 86 0b   [549.2 ms]
+      ^ soak request 561 FAILED
+      > 14 5c 00 00 00 0b 01 10 00 00 00 02 04 f8 f5 07 ab
+      < 14 5c 00 00 00 03 01 90 0b   [548.2 ms]
+      ^ soak request 577 FAILED
+      > 14 5d 00 00 00 06 01 03 00 00 00 01
+      < 14 5d 00 00 00 05 01 03 02 f8 f5   [133.4 ms]
+      ^ soak request 578 FAILED
+      > 14 5e 00 00 00 06 01 03 00 00 00 01
+      < 14 5e 00 00 00 05 01 03 02 f8 f5   [86.4 ms]
+      ^ soak request 579 FAILED
+      > 14 67 00 00 00 06 01 03 00 02 00 01
+      < 14 67 00 00 00 03 01 83 0b   [552.9 ms]
+      ^ soak request 588 FAILED
+      > 14 69 00 00 00 06 01 06 00 05 48 26
+      < 14 69 00 00 00 03 01 86 0b   [547.9 ms]
+      ^ soak request 590 FAILED
+      > 14 6b 00 00 00 06 01 06 00 07 e7 1e
+      < 14 6b 00 00 00 03 01 86 0b   [548.4 ms]
+      ^ soak request 592 FAILED
+      > 14 6d 00 00 00 0b 01 10 00 04 00 02 04 84 9b 61 ff
+      < 14 6d 00 00 00 03 01 90 0b   [547.7 ms]
+      ^ soak request 594 FAILED
+      > 14 6e 00 00 00 06 01 03 00 00 00 01
+      < 14 6e 00 00 00 05 01 03 02 f8 f5   [161.9 ms]
+      ^ soak request 595 FAILED
+      > 14 79 00 00 00 06 01 03 00 05 00 01
+      < 14 79 00 00 00 05 01 03 02 61 ff   [77.7 ms]
+      ^ soak request 606 FAILED
+      > 14 81 00 00 00 06 01 03 00 03 00 01
+      < 14 81 00 00 00 03 01 83 0b   [548.6 ms]
+      ^ soak request 614 FAILED
+      > 14 83 00 00 00 06 01 03 00 04 00 01
+      < 14 83 00 00 00 03 01 83 0b   [553.2 ms]
+      ^ soak request 616 FAILED
+      > 14 84 00 00 00 06 01 03 00 06 00 01
+      < 14 84 00 00 00 03 01 83 0b   [556.6 ms]
+      ^ soak request 617 FAILED
+      > 14 87 00 00 00 0b 01 10 00 03 00 02 04 7f 55 70 41
+      < 14 87 00 00 00 03 01 90 0b   [552.8 ms]
+      ^ soak request 620 FAILED
+      > 14 8b 00 00 00 06 01 03 00 04 00 01
+      < 14 8b 00 00 00 05 01 03 02 70 41   [101.8 ms]
+      ^ soak request 624 FAILED
+      > 14 8e 00 00 00 06 01 03 00 04 00 01
+      < 14 8e 00 00 00 05 01 03 02 70 41   [202.6 ms]
+      ^ soak request 627 FAILED
+      > 14 90 00 00 00 06 01 06 00 06 ba ce
+      < 14 90 00 00 00 03 01 86 0b   [551.8 ms]
+      ^ soak request 629 FAILED
+      > 14 92 00 00 00 06 01 03 00 04 00 01
+      < 14 92 00 00 00 05 01 03 02 70 41   [106.6 ms]
+      ^ soak request 631 FAILED
+      > 14 97 00 00 00 06 01 03 00 05 00 01
+      < 14 97 00 00 00 05 01 03 02 61 ff   [78.9 ms]
+      ^ soak request 636 FAILED
+      > 14 9b 00 00 00 06 01 03 00 06 00 01
+      < 14 9b 00 00 00 05 01 03 02 ba ce   [78.5 ms]
+      ^ soak request 640 FAILED
+      > 14 9d 00 00 00 06 01 03 00 04 00 01
+      < 14 9d 00 00 00 05 01 03 02 70 41   [76.8 ms]
+      ^ soak request 642 FAILED
+      > 14 a7 00 00 00 06 01 03 00 06 00 01
+      < 14 a7 00 00 00 03 01 83 0b   [547.0 ms]
+      ^ soak request 652 FAILED
+      > 14 ab 00 00 00 06 01 03 00 02 00 01
+      < 14 ab 00 00 00 03 01 83 0b   [546.9 ms]
+      ^ soak request 656 FAILED
+      > 14 b0 00 00 00 06 01 03 00 07 00 01
+      < 14 b0 00 00 00 03 01 83 0b   [546.8 ms]
+      ^ soak request 661 FAILED
+      > 14 b1 00 00 00 06 01 03 00 04 00 01
+      < 14 b1 00 00 00 03 01 83 0b   [550.4 ms]
+      ^ soak request 662 FAILED
+      > 14 b4 00 00 00 06 01 03 00 07 00 01
+      < 14 b4 00 00 00 03 01 83 0b   [549.1 ms]
+      ^ soak request 665 FAILED
+      > 14 b7 00 00 00 06 01 03 00 02 00 01
+      < 14 b7 00 00 00 03 01 83 0b   [550.4 ms]
+      ^ soak request 668 FAILED
+      > 14 cb 00 00 00 0b 01 10 00 02 00 02 04 f7 8f 90 30
+      < 14 cb 00 00 00 03 01 90 0b   [551.5 ms]
+      ^ soak request 688 FAILED
+      > 14 cf 00 00 00 06 01 06 00 03 fb e9
+      < 14 cf 00 00 00 03 01 86 0b   [546.8 ms]
+      ^ soak request 692 FAILED
+      > 14 d1 00 00 00 0b 01 10 00 03 00 02 04 1a 59 9f ab
+      < 14 d1 00 00 00 03 01 90 0b   [548.0 ms]
+      ^ soak request 694 FAILED
+      > 14 d2 00 00 00 06 01 03 00 02 00 01
+      < 14 d2 00 00 00 03 01 83 0b   [551.2 ms]
+      ^ soak request 695 FAILED
+      > 14 d5 00 00 00 06 01 03 00 02 00 01
+      < 14 d5 00 00 00 05 01 03 02 f7 8f   [139.6 ms]
+      ^ soak request 698 FAILED
+      > 14 d6 00 00 00 06 01 06 00 00 56 b1
+      < 14 d6 00 00 00 03 01 86 0b   [552.9 ms]
+      ^ soak request 699 FAILED
+      > 14 d7 00 00 00 06 01 03 00 00 00 01
+      < 14 d7 00 00 00 05 01 03 02 56 b1   [164.5 ms]
+      ^ soak request 700 FAILED
+      > 14 d8 00 00 00 06 01 03 00 02 00 01
+      < 14 d8 00 00 00 05 01 03 02 f7 8f   [103.2 ms]
+      ^ soak request 701 FAILED
+      > 14 e2 00 00 00 06 01 06 00 06 28 49
+      < 14 e2 00 00 00 03 01 86 0b   [548.9 ms]
+      ^ soak request 711 FAILED
+      > 14 e3 00 00 00 06 01 03 00 01 00 01
+      < 14 e3 00 00 00 03 01 83 0b   [547.6 ms]
+      ^ soak request 712 FAILED
+      > 14 e9 00 00 00 06 01 03 00 00 00 01
+      < 14 e9 00 00 00 03 01 83 0b   [555.2 ms]
+      ^ soak request 718 FAILED
+      > 14 ea 00 00 00 06 01 03 00 06 00 01
+      < 14 ea 00 00 00 05 01 03 02 28 49   [81.6 ms]
+      ^ soak request 719 FAILED
+      > 14 ed 00 00 00 06 01 06 00 07 7d 5e
+      < 14 ed 00 00 00 03 01 86 0b   [551.2 ms]
+      ^ soak request 722 FAILED
+      > 14 f1 00 00 00 06 01 03 00 00 00 01
+      < 14 f1 00 00 00 05 01 03 02 56 b1   [123.7 ms]
+      ^ soak request 726 FAILED
+      > 14 f4 00 00 00 06 01 03 00 00 00 01
+      < 14 f4 00 00 00 05 01 03 02 56 b1   [86.0 ms]
+      ^ soak request 729 FAILED
+      > 14 fa 00 00 00 0b 01 10 00 04 00 02 04 b3 00 ef c4
+      < 14 fa 00 00 00 03 01 90 0b   [548.8 ms]
+      ^ soak request 735 FAILED
+      > 14 fd 00 00 00 06 01 06 00 07 5b e0
+      < 14 fd 00 00 00 03 01 86 0b   [555.5 ms]
+      ^ soak request 738 FAILED
+      > 14 fe 00 00 00 06 01 03 00 07 00 01
+      < 14 fe 00 00 00 05 01 03 02 5b e0   [162.1 ms]
+      ^ soak request 739 FAILED
+      > 15 02 00 00 00 06 01 03 00 05 00 01
+      < 15 02 00 00 00 03 01 83 0b   [553.1 ms]
+      ^ soak request 743 FAILED
+      > 15 03 00 00 00 06 01 03 00 00 00 01
+      < 15 03 00 00 00 03 01 83 0b   [551.3 ms]
+      ^ soak request 744 FAILED
+      > 15 05 00 00 00 06 01 03 00 05 00 01
+      < 15 05 00 00 00 03 01 83 0b   [549.0 ms]
+      ^ soak request 746 FAILED
+      > 15 07 00 00 00 0b 01 10 00 04 00 02 04 94 59 c6 8d
+      < 15 07 00 00 00 03 01 90 0b   [552.1 ms]
+      ^ soak request 748 FAILED
+      > 15 0b 00 00 00 06 01 03 00 07 00 01
+      < 15 0b 00 00 00 05 01 03 02 5b e0   [124.2 ms]
+      ^ soak request 752 FAILED
+      > 15 0e 00 00 00 06 01 06 00 00 5f 66
+      < 15 0e 00 00 00 03 01 86 0b   [548.2 ms]
+      ^ soak request 755 FAILED
+      > 15 10 00 00 00 06 01 03 00 01 00 01
+      < 15 10 00 00 00 03 01 83 0b   [547.8 ms]
+      ^ soak request 757 FAILED
+      > 15 12 00 00 00 06 01 06 00 00 ae f4
+      < 15 12 00 00 00 03 01 86 0b   [552.7 ms]
+      ^ soak request 759 FAILED
+      > 15 15 00 00 00 06 01 03 00 00 00 01
+      < 15 15 00 00 00 05 01 03 02 ae f4   [86.3 ms]
+      ^ soak request 762 FAILED
+      > 15 1c 00 00 00 06 01 03 00 00 00 01
+      < 15 1c 00 00 00 05 01 03 02 ae f4   [78.2 ms]
+      ^ soak request 769 FAILED
+      > 15 1e 00 00 00 06 01 03 00 01 00 01
+      < 15 1e 00 00 00 03 01 83 0b   [547.9 ms]
+      ^ soak request 771 FAILED
+      > 15 21 00 00 00 06 01 06 00 03 e1 ff
+      < 15 21 00 00 00 03 01 86 0b   [555.3 ms]
+      ^ soak request 774 FAILED
+      > 15 22 00 00 00 06 01 06 00 03 c3 c8
+      < 15 22 00 00 00 03 01 86 0b   [556.7 ms]
+      ^ soak request 775 FAILED
+      > 15 25 00 00 00 06 01 03 00 02 00 01
+      < 15 25 00 00 00 03 01 83 0b   [548.9 ms]
+      ^ soak request 778 FAILED
+      > 15 27 00 00 00 0b 01 10 00 00 00 02 04 96 fd 12 c0
+      < 15 27 00 00 00 03 01 90 0b   [557.8 ms]
+      ^ soak request 780 FAILED
+      > 15 2c 00 00 00 06 01 03 00 04 00 01
+      < 15 2c 00 00 00 03 01 83 0b   [552.7 ms]
+      ^ soak request 785 FAILED
+      > 15 30 00 00 00 06 01 03 00 00 00 01
+      < 15 30 00 00 00 03 01 83 0b   [550.5 ms]
+      ^ soak request 789 FAILED
+      > 15 31 00 00 00 06 01 03 00 01 00 01
+      < 15 31 00 00 00 03 01 83 0b   [550.4 ms]
+      ^ soak request 790 FAILED
+      > 15 32 00 00 00 06 01 06 00 01 bc ad
+      < 15 32 00 00 00 03 01 86 0b   [549.5 ms]
+      ^ soak request 791 FAILED
+      > 15 35 00 00 00 0b 01 10 00 04 00 02 04 1f f8 43 55
+      < 15 35 00 00 00 03 01 90 0b   [548.3 ms]
+      ^ soak request 794 FAILED
+      > 15 36 00 00 00 06 01 06 00 04 18 0d
+      < 15 36 00 00 00 03 01 86 0b   [548.5 ms]
+      ^ soak request 795 FAILED
+      > 15 39 00 00 00 06 01 06 00 01 70 24
+      < 15 39 00 00 00 03 01 86 0b   [548.2 ms]
+      ^ soak request 798 FAILED
+      > 15 3a 00 00 00 06 01 03 00 06 00 01
+      < 15 3a 00 00 00 03 01 83 0b   [556.9 ms]
+      ^ soak request 799 FAILED
+      > 15 3b 00 00 00 06 01 03 00 00 00 01
+      < 15 3b 00 00 00 03 01 83 0b   [550.4 ms]
+      ^ soak request 800 FAILED
+      > 15 3f 00 00 00 0b 01 10 00 04 00 02 04 46 f4 25 d7
+      < 15 3f 00 00 00 03 01 90 0b   [551.5 ms]
+      ^ soak request 804 FAILED
+      > 15 41 00 00 00 06 01 03 00 05 00 01
+      < 15 41 00 00 00 05 01 03 02 25 d7   [205.5 ms]
+      ^ soak request 806 FAILED
+      > 15 42 00 00 00 0b 01 10 00 01 00 02 04 66 c8 65 17
+      < 15 42 00 00 00 03 01 90 0b   [553.0 ms]
+      ^ soak request 807 FAILED
+      > 15 44 00 00 00 06 01 03 00 04 00 01
+      < 15 44 00 00 00 05 01 03 02 46 f4   [101.5 ms]
+      ^ soak request 809 FAILED
+      > 15 46 00 00 00 06 01 03 00 01 00 01
+      < 15 46 00 00 00 05 01 03 02 66 c8   [100.4 ms]
+      ^ soak request 811 FAILED
+      > 15 47 00 00 00 06 01 03 00 04 00 01
+      < 15 47 00 00 00 05 01 03 02 46 f4   [102.0 ms]
+      ^ soak request 812 FAILED
+      > 15 48 00 00 00 06 01 03 00 04 00 01
+      < 15 48 00 00 00 05 01 03 02 46 f4   [84.3 ms]
+      ^ soak request 813 FAILED
+      > 15 49 00 00 00 06 01 06 00 04 35 f3
+      < 15 49 00 00 00 03 01 86 0b   [549.6 ms]
+      ^ soak request 814 FAILED
+      > 15 4a 00 00 00 0b 01 10 00 01 00 02 04 94 0e fd d1
+      < 15 4a 00 00 00 03 01 90 0b   [551.5 ms]
+      ^ soak request 815 FAILED
+      > 15 51 00 00 00 06 01 03 00 01 00 01
+      < 15 51 00 00 00 05 01 03 02 94 0e   [78.4 ms]
+      ^ soak request 822 FAILED
+      > 15 5f 00 00 00 0b 01 10 00 05 00 02 04 67 19 a7 81
+      < 15 5f 00 00 00 03 01 90 0b   [548.3 ms]
+      ^ soak request 836 FAILED
+      > 15 60 00 00 00 06 01 03 00 04 00 01
+      < 15 60 00 00 00 03 01 83 0b   [551.2 ms]
+      ^ soak request 837 FAILED
+      > 15 68 00 00 00 06 01 03 00 04 00 01
+      < 15 68 00 00 00 03 01 83 0b   [549.7 ms]
+      ^ soak request 845 FAILED
+      > 15 6a 00 00 00 0b 01 10 00 01 00 02 04 bf 89 78 de
+      < 15 6a 00 00 00 03 01 90 0b   [548.2 ms]
+      ^ soak request 847 FAILED
+      > 15 6e 00 00 00 06 01 03 00 01 00 01
+      < 15 6e 00 00 00 05 01 03 02 bf 89   [202.2 ms]
+      ^ soak request 851 FAILED
+      > 15 70 00 00 00 06 01 06 00 01 bc ef
+      < 15 70 00 00 00 03 01 86 0b   [551.6 ms]
+      ^ soak request 853 FAILED
+      > 15 7e 00 00 00 06 01 03 00 05 00 01
+      < 15 7e 00 00 00 03 01 83 0b   [548.3 ms]
+      ^ soak request 867 FAILED
+      > 15 7f 00 00 00 06 01 06 00 07 0e 9b
+      < 15 7f 00 00 00 03 01 86 0b   [548.0 ms]
+      ^ soak request 868 FAILED
+      > 15 8e 00 00 00 06 01 06 00 05 d4 e2
+      < 15 8e 00 00 00 03 01 86 0b   [548.0 ms]
+      ^ soak request 883 FAILED
+      > 15 9b 00 00 00 06 01 06 00 00 91 56
+      < 15 9b 00 00 00 03 01 86 0b   [547.9 ms]
+      ^ soak request 896 FAILED
+      > 15 9d 00 00 00 06 01 03 00 01 00 01
+      < 15 9d 00 00 00 03 01 83 0b   [562.6 ms]
+      ^ soak request 898 FAILED
+      > 15 9e 00 00 00 06 01 03 00 01 00 01
+      < 15 9e 00 00 00 03 01 83 0b   [552.9 ms]
+      ^ soak request 899 FAILED
+      > 15 b2 00 00 00 0b 01 10 00 07 00 02 04 5f d0 8d ec
+      < 15 b2 00 00 00 03 01 90 0b   [547.4 ms]
+      ^ soak request 919 FAILED
+      > 15 b4 00 00 00 06 01 03 00 05 00 01
+      < 15 b4 00 00 00 03 01 83 0b   [551.1 ms]
+      ^ soak request 921 FAILED
+      > 15 bf 00 00 00 0b 01 10 00 00 00 02 04 93 ac be 5c
+      < 15 bf 00 00 00 03 01 90 0b   [550.0 ms]
+      ^ soak request 932 FAILED
+      > 15 c3 00 00 00 06 01 06 00 01 1a a8
+      < 15 c3 00 00 00 03 01 86 0b   [551.2 ms]
+      ^ soak request 936 FAILED
+      > 15 c9 00 00 00 0b 01 10 00 02 00 02 04 5f c5 3b 8c
+      < 15 c9 00 00 00 03 01 90 0b   [548.1 ms]
+      ^ soak request 942 FAILED
+      > 15 cb 00 00 00 06 01 03 00 00 00 01
+      < 15 cb 00 00 00 05 01 03 02 93 ac   [202.8 ms]
+      ^ soak request 944 FAILED
+      > 15 d2 00 00 00 06 01 03 00 01 00 01
+      < 15 d2 00 00 00 05 01 03 02 1a a8   [79.8 ms]
+      ^ soak request 951 FAILED
+      > 15 db 00 00 00 06 01 06 00 04 de 3d
+      < 15 db 00 00 00 03 01 86 0b   [636.9 ms]
+      ^ soak request 960 FAILED
+      > 15 df 00 00 00 06 01 03 00 07 00 01
+      < 15 df 00 00 00 03 01 83 0b   [547.9 ms]
+      ^ soak request 964 FAILED
+      > 15 e1 00 00 00 06 01 06 00 07 63 e9
+      < 15 e1 00 00 00 03 01 86 0b   [555.4 ms]
+      ^ soak request 966 FAILED
+      > 15 e4 00 00 00 06 01 06 00 01 6a 8b
+      < 15 e4 00 00 00 03 01 86 0b   [548.9 ms]
+      ^ soak request 969 FAILED
+      > 15 e7 00 00 00 06 01 06 00 01 19 0a
+      < 15 e7 00 00 00 03 01 86 0b   [549.9 ms]
+      ^ soak request 972 FAILED
+      > 15 ea 00 00 00 06 01 06 00 01 f2 d6
+      < 15 ea 00 00 00 03 01 86 0b   [552.8 ms]
+      ^ soak request 975 FAILED
+      > 15 ed 00 00 00 06 01 06 00 02 d2 f5
+      < 15 ed 00 00 00 03 01 86 0b   [553.5 ms]
+      ^ soak request 978 FAILED
+      > 15 f0 00 00 00 06 01 03 00 06 00 01
+      < 15 f0 00 00 00 03 01 83 0b   [552.4 ms]
+      ^ soak request 981 FAILED
+      > 15 f1 00 00 00 06 01 03 00 00 00 01
+      < 15 f1 00 00 00 03 01 83 0b   [548.4 ms]
+      ^ soak request 982 FAILED
+      > 15 f2 00 00 00 06 01 06 00 06 67 33
+      < 15 f2 00 00 00 03 01 86 0b   [547.4 ms]
+      ^ soak request 983 FAILED
+      > 15 f9 00 00 00 06 01 06 00 03 75 80
+      < 15 f9 00 00 00 03 01 86 0b   [550.9 ms]
+      ^ soak request 990 FAILED
+      > 15 fa 00 00 00 06 01 03 00 02 00 01
+      < 15 fa 00 00 00 05 01 03 02 d2 f5   [163.0 ms]
+      ^ soak request 991 FAILED
+      > 15 fb 00 00 00 0b 01 10 00 05 00 02 04 df 29 96 1e
+      < 15 fb 00 00 00 03 01 90 0b   [548.1 ms]
+      ^ soak request 992 FAILED
+      > 15 fd 00 00 00 06 01 03 00 05 00 01
+      < 15 fd 00 00 00 05 01 03 02 df 29   [105.0 ms]
+      ^ soak request 994 FAILED
+      > 15 fe 00 00 00 06 01 03 00 03 00 01
+      < 15 fe 00 00 00 03 01 83 0b   [549.2 ms]
+      ^ soak request 995 FAILED
+      > 16 00 00 00 00 06 01 03 00 02 00 01
+      < 16 00 00 00 00 05 01 03 02 d2 f5   [83.5 ms]
+      ^ soak request 997 FAILED
+  FAIL  soak of 1000 requests without a single error               680/1000 correct, ms: median 87.9, p95 204.9, max 311.1
+
+RESULT: 18/36 requirements passed, 5 observations recorded
+  FAILED: FC03 read the whole block (15)  
+  FAILED: FC04 read the whole block (1)  
+  FAILED: FC03 one past the block -> exception 02  got 83 0b
+  FAILED: FC03 first address after the block -> exception 02  got 03 02 10 0f
+  FAILED: FC06 echo equals the request  got 86 0b
+  FAILED: FC06 value read back  
+  FAILED: FC16 answer is address + quantity  got 90 0b
+  FAILED: FC16 values read back  
+  FAILED: FC16 crossing the end of the block -> exception 02  got 90 0b
+  FAILED: rejected FC16 changed nothing (atomic)  
+  FAILED: FC05 echo equals the request  got 85 0b
+  FAILED: FC05 coil read back  
+  FAILED: FC05 value other than FF00/0000 -> exception 03  got 85 0b
+  FAILED: FC15 answer is address + quantity  got 8f 0b
+  FAILED: FC22 echo equals the request  got 96 0b
+  FAILED: 4 requests sent at once: 4 answers, each with its own transaction id  100:03 02 0a 00, 101:03 02 0a 01, 102:83 0b, 103:03 02 0a 03
+  FAILED: two connections using the same transaction ids never get each other's answer  TimeoutError: timed out
+  FAILED: soak of 1000 requests without a single error  680/1000 correct, ms: median 87.9, p95 204.9, max 311.1

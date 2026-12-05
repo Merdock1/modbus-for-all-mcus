@@ -26,7 +26,7 @@ del editor responden con mediciones.
 | ID | Hallazgo | Estado |
 |---|---|---|
 | R8-1 | recepción RTU si `loop()` tarda más de un carácter | **corregido**, con regresión |
-| F-1 | `SERIAL_8E1` truncado en ARM | **corregido** |
+| E-1 | `SERIAL_8E1` truncado en ARM | **corregido** |
 | B-1 | pasarela pierde ~1/1000 | **no reproducido**: 0 perdidas en 4781 |
 | B-2 | reset con trama partida | **abierto**, sólo en `run_bench.sh` |
 | B-3 | 78 ms por petición en la pasarela | medio: es el tiempo de espera de TCP y del enlace |

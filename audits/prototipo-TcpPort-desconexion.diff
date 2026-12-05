@@ -1,0 +1,16 @@
+--- a/src/modbus/transport/TcpPort.h	2026-12-05 19:24:34.808633230 -0300
++++ b/src/modbus/transport/TcpPort.h	2026-12-05 19:33:02.038518945 -0300
+@@ -93,7 +93,12 @@
+         for (uint8_t n = 0; n < kMaxTcpClients; ++n) {
+             const uint8_t i = static_cast<uint8_t>((nextSlot_ + n) % kMaxTcpClients);
+             if (!used_[i]) continue;
+-            if (!clients_[i].connected()) {
++            // Ask connected() only when the next piece (header or PDU) is not
++            // complete yet: data that already arrived is served first.  (On
++            // Arduino-ESP32 connected() can report a stale error of another
++            // socket while bytes are waiting to be read.)
++            const int wanted = (state_[i] == 0) ? 7 : static_cast<int>(need_[i]);
++            if (clients_[i].available() < wanted && !clients_[i].connected()) {
+                 drop(i, false);
+                 continue;
+             }

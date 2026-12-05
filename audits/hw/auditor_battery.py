@@ -62,14 +62,17 @@ def resp_len(pdu_head):
 # ---------------------------------------------------------------- transports
 class RtuLink:
     kind = "rtu"
-    def __init__(self, port, baud, parity):
+    def __init__(self, port, baud, parity, settle=2.5):
         import serial
         par = {"E": serial.PARITY_EVEN, "N": serial.PARITY_NONE, "O": serial.PARITY_ODD}[parity]
         self.ser = serial.Serial(port, baud, bytesize=8, parity=par, stopbits=1, timeout=0)
         self.baud = baud
         self.char_s = 11.0 / baud
         self.t35 = max(0.00175, 3.5 * self.char_s) if baud > 19200 else 3.5 * self.char_s
-        time.sleep(0.3)
+        # Opening the port toggles DTR, and that resets an Arduino wired through
+        # its USB adapter.  Wait for the board to boot instead of retrying
+        # requests: a retry would hide a first request that is really lost.
+        time.sleep(max(0.3, settle))
         self.drain()
 
     def drain(self):
@@ -212,11 +215,6 @@ def discover(link, unit, fc):
     best = 0
     for n in (1, 2, 4, 8, 16, 32, 64):
         p, _, _ = rd(link, unit, fc, 0, n)
-        if not (p and p[0] == fc):
-            # A board that just started (or a lost frame) can miss the first
-            # request; retry once before calling this count unsupported.
-            time.sleep(0.25)
-            p, _, _ = rd(link, unit, fc, 0, n)
         if p and p[0] == fc:
             best = n
         else:
@@ -580,6 +578,8 @@ def main():
     sub = ap.add_subparsers(dest="mode", required=True)
     r = sub.add_parser("rtu"); r.add_argument("port"); r.add_argument("--baud", type=int, default=9600)
     r.add_argument("--parity", default="E", choices=["E", "N", "O"])
+    r.add_argument("--settle", type=float, default=2.5,
+                   help="seconds to wait after opening the port (board reset by DTR); default 2.5")
     t = sub.add_parser("tcp"); t.add_argument("host"); t.add_argument("--port", type=int, default=502)
     t.add_argument("--direct", action="store_true", help="the device is a TCP server, not a gateway")
     for p in (r, t):
@@ -593,7 +593,7 @@ def main():
     stamp = time.strftime("%Y%m%d-%H%M%S")
     log(f"Modbus for All MCUs - auditor battery   {stamp}   seed {seed}")
     log("command: " + " ".join(sys.argv[1:]))
-    link = RtuLink(a.port, a.baud, a.parity) if a.mode == "rtu" else TcpLink(a.host, a.port)
+    link = RtuLink(a.port, a.baud, a.parity, a.settle) if a.mode == "rtu" else TcpLink(a.host, a.port)
     unit = a.unit
     log("\n--- Discovery")
     m = {k: discover(link, unit, fc) for k, fc in (("H", 3), ("I", 4), ("C", 1), ("D", 2))}
