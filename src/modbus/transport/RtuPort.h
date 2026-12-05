@@ -22,7 +22,7 @@ class RtuPort : public Port {
     bool send(const Frame& frame) override;
     bool usesTransactionIds() const override { return false; }
     bool isSerialLine() const override { return true; }
-    bool configureSerial(uint32_t baud, uint8_t config) override;
+    bool configureSerial(uint32_t baud, uint32_t config) override;
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
     void discardInput() override;

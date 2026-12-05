@@ -32,7 +32,7 @@ class Client {
 #endif
     bool begin() { return port_.begin(); }
     /** Configure the UART (baud + SERIAL_xEy) and then begin(). */
-    bool begin(uint32_t baud, uint8_t config) {
+    bool begin(uint32_t baud, uint32_t config) {
         return port_.configureSerial(baud, config) && port_.begin();
     }
     bool isSerialLine() const { return port_.isSerialLine(); }

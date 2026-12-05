@@ -55,7 +55,7 @@ class Port {
      * false when the port does not own a HardwareSerial, in which case the
      * sketch must call Serial.begin() itself.
      */
-    virtual bool configureSerial(uint32_t, uint8_t) { return false; }
+    virtual bool configureSerial(uint32_t, uint32_t) { return false; }
     /**
      * Fill PeerInfo for an opaque Frame::peer token.  Return false when the
      * transport cannot identify the origin (serial line, fake ports).

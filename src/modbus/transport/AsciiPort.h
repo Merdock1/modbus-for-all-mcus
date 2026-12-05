@@ -29,7 +29,7 @@ class AsciiPort : public Port {
     bool usesTransactionIds() const override { return false; }
     bool isSerialLine() const override { return true; }
     bool isAsciiLine() const override { return true; }
-    bool configureSerial(uint32_t baud, uint8_t config) override;
+    bool configureSerial(uint32_t baud, uint32_t config) override;
     void discardInput() override;
     void setAsciiDelimiter(uint8_t delimiter) override { endDelimiter_ = delimiter; }
     const PortStats& stats() const override { return stats_; }
