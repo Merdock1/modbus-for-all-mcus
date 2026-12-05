@@ -6,7 +6,7 @@ test CA, and answers the function codes the batteries use.
 """
 import socket, ssl, struct, sys, threading, time
 
-CA, CERT, KEY = 'ca.crt', 'server.crt', 'server.key'
+CA, CERT, KEY = 'local/certs/ca.crt', 'local/certs/server.crt', 'local/certs/server.key'
 HR = {i: 0x1000 + i for i in range(16)}
 IR = {i: 0x2000 + i for i in range(8)}
 COILS = {i: 0 for i in range(16)}
@@ -124,15 +124,27 @@ srv.bind(("0.0.0.0", PORT))
 srv.listen(5)
 print(f"TLS Modbus server listening on {PORT} (mutual auth, CA =", CA, ")", flush=True)
 
-while True:
-    raw, peer = srv.accept()
+def handshake(raw, peer):
+    # A handshake that stalls must not stop the accept loop.
     try:
+        raw.settimeout(15)
         conn = ctx.wrap_socket(raw, server_side=True)
-        subj = conn.getpeercert().get('subject', ())
+        cert = conn.getpeercert()
+        subj = cert.get('subject', ()) if cert else ()
         cn = [v for rdn in subj for k, v in rdn if k == 'commonName']
         print(f"client {peer[0]} authenticated, cert CN={cn}", flush=True)
-    except ssl.SSLError as e:
+        conn.settimeout(60)
+        serve(conn, peer)
+    except (ssl.SSLError, OSError) as e:
         print(f"handshake rejected from {peer[0]}: {e}", flush=True)
-        raw.close()
+        try: raw.close()
+        except OSError: pass
+
+
+srv.settimeout(1.0)
+while True:
+    try:
+        raw, peer = srv.accept()
+    except socket.timeout:
         continue
-    threading.Thread(target=serve, args=(conn, peer), daemon=True).start()
+    threading.Thread(target=handshake, args=(raw, peer), daemon=True).start()

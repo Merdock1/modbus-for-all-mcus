@@ -26,7 +26,11 @@ cat > server.ext <<EXT
 basicConstraints=critical,CA:FALSE
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
-subjectAltName=IP:$SERVER_IP,DNS:modbus-server.local,DNS:localhost
+# mbedTLS (Arduino-ESP32) compares the hostname as a DNS name and does not match
+# SAN entries of type IP: the client connects to "$SERVER_IP", so that string
+# must appear as a DNS SAN.  OpenSSL accepts the IP form too, which is why the
+# same certificate works from a PC and fails from the board.
+subjectAltName=DNS:$SERVER_IP,DNS:modbus-server.local,DNS:localhost
 EXT
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -days 825 -sha256 -extfile server.ext -out server.crt 2>/dev/null
@@ -43,6 +47,7 @@ openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -days 825 -sha256 -extfile client.ext -out client.crt 2>/dev/null
 
 openssl verify -CAfile ca.crt server.crt client.crt
+openssl x509 -in server.crt -noout -ext subjectAltName
 
 # C header for the sketch: the PEM must start right after R"EOF( , because the
 # TLS stack expects the text to begin with '-'.
