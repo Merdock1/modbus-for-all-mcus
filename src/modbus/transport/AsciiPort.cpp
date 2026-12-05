@@ -16,11 +16,11 @@ AsciiPort::AsciiPort(HardwareSerial& stream, int16_t dePin, DePolarity polarity,
                      uint32_t baud)
     : AsciiPort(stream, dePin, polarity == DePolarity::ActiveHigh, baud) {}
 #endif
-bool AsciiPort::configureSerial(uint32_t baud, uint8_t config) {
+bool AsciiPort::configureSerial(uint32_t baud, uint32_t config) {
 #if defined(ARDUINO)
     if (!hardware_) return false;
 #if defined(ESP8266)
-    hardware_->begin(baud, static_cast<SerialConfig>(config));
+    hardware_->begin(baud, static_cast<SerialConfig>(static_cast<uint8_t>(config)));
 #else
     hardware_->begin(baud, config);
 #endif
