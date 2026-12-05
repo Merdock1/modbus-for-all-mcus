@@ -91,6 +91,24 @@ TLS is therefore a **level-X** feature; RTU/ASCII remain the 8-bit path.
 - support a development profile with a local CA and explicit `setInsecure()`
   **only** in a separate example, never as default.
 
+### Pitfalls measured on the bench (2026-12-05)
+
+Every one of these fails with the same opaque `-9984` from the Arduino wrapper,
+so they are worth knowing before debugging the library:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Handshake fails in ~100 ms, works from a PC with the same certificate | The server certificate carries `subjectAltName = IP:<addr>`.  mbedTLS in Arduino-ESP32 compares the hostname as a string and does not match IP-type SANs; OpenSSL does, so the PC accepts it | Put the address in a **DNS** SAN: `subjectAltName=DNS:192.168.1.21,DNS:modbus-server.local`.  mbedTLS then matches the text it was given |
+| Same, after the SAN is fixed | The board has no plausible clock, so the validity window check fails | `settimeofday()` from an epoch baked in at build time before connecting, then NTP as a refinement |
+| The client seems to hang in `connect()` | The server blocked in `accept()` on a stalled handshake | Give each connection its own thread and a socket timeout |
+
+Getting the reason out of the wrapper takes one extra step, because it returns a
+generic error: after the handshake, `mbedtls_ssl_get_verify_result()` gives the
+flags, and `0x4` is `BADCERT_CN_MISMATCH`.  A working bench setup is in
+`scripts/hw/` (`gen_certs.sh`, `set_clock.sh`, `tls_server.py`,
+`firmware/wroom_tls_client`), measured against an ESP32-WROOM with mutual
+authentication in both directions.
+
 ## Test plan
 
 1. OpenSSL `s_server`/`s_client` with a local CA, mTLS, TLS 1.2 and TLS 1.3
