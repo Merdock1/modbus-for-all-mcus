@@ -92,32 +92,59 @@ Functions exercised on hardware for the first time by these batteries: FC22
 (mask write), FC23 (read/write multiple), broadcast writes (unit 0), unit 0xFF
 on TCP, and the TCP-to-RTU gateway.
 
-## B-2: the gateway resets a connection when its slots are exhausted
+## Largest single request per board
 
-The auditor battery reports one failure, intermittently, and it moves between
-runs: `frame sent in two parts 200 ms apart is answered` fails with
-ConnectionResetError in step 10 in some runs and in step 40 in others, never in
-both.  Isolated it never fails: 100 split frames with 100 ms of spacing, at
-split points 1, 2, 4, 6, 7 and 9, alone and after malformed MBAP headers.
+Firmware in `firmware/*_maxregs/` publishes a full block so one FC03 can fill the
+protocol limit.  Frame length includes the unit, the PDU and the two CRC bytes.
 
-The gateway firmware now prints its counters when it receives `s` on the
-console.  Read after a full bench run:
+| Board | Holding block | Largest FC03 answered | Frame | Coils (FC01) |
+|---|---|---|---|---|
+| ESP32-WROOM, 9600 8E1 | 125 regs | **125 (protocol maximum)** | 255 B | **2000 (maximum)**, 255 B |
+| ESP32-S3, RS-485 9600 8E1 | 125 regs | **125 (protocol maximum)** | 255 B | **2000**, 255 B |
+| STM32F411 | 125 regs | built, needs DFU to flash | 255 B | 2000 |
+| Arduino Nano, SoftwareSerial 8N1 | 60 regs | 60 (whole block) | 125 B | 16 (whole block) |
+
+- Over the limit every board answers exactly exception 03: 126 registers gives
+  `83 03`, and a count past the block gives exception 02.  No board truncates
+  silently.
+- The Nano cannot reach 125: two 125-register areas plus 2000 coils need 5.3 KB
+  and it has 2 KB of RAM (`RAM 260.4%`, the sketch does not fit).  With 60
+  registers it uses 1106 B of 2048 and answers 125-byte frames.
+- Timing at 9600: 125 registers take about 308 ms (255 bytes at 11 bits/byte is
+  292 ms of line time), so the packet size, not the library, sets the pace.
+
+## B-2: open, and not a slot-exhaustion limit after all
+
+The auditor battery fails `frame sent in two parts 200 ms apart is answered`
+with ConnectionResetError, in 2 or 3 of every 6 runs, in step 10 or step 40 but
+never both.  The failure is purely random.  What was measured:
+
+| Experiment | Result |
+|---|---|
+| Same request isolated, 100 tries, split at 1, 2, 4, 6, 7 and 9 bytes | 0 failures |
+| Exact replica of the battery sequence, 20 rounds | 0 failures |
+| Bursts of 6 connections plus the split frame, 20 rounds | 0 failures |
+| `MODBUS_MAX_TCP_CLIENTS` = 4 / 8 / 16 | **2/6, 1/3, 1/3 failures**: the limit does not matter |
+| Draining the listen backlog instead of returning early | 3/6: no better than the original 2/6, reverted |
+
+Gateway counters around a failing run (`s` on the console):
 
 ```
-TCP  rxB=30666 rxF=2385 proto=1 frame=0 crc=0 over=6 to=2
-RTU  rxB=18337 rxF=2382 proto=0 frame=0 crc=0
+before : TCP rxB=5598 rxF=437 proto=2 frame=0 crc=0 over=0 to=1
+after  : TCP rxB=11214 rxF=873 proto=4 frame=0 crc=0 over=0 to=2
 ```
 
-`frame=0` and `crc=0` rule out the MBAP state machine: no frame was ever
-malformed.  `over=6` counts connections that arrived with every slot busy and
-`to=2` a connection that was left half-open until it timed out.  The battery
-opens and closes connections faster than the ESP32 frees the closed ones
-(`WiFiServer` reports the close on a later `task()`), so the fourth slot runs
-out and `TcpServerPort::accept()` closes the incoming connection.
+`frame=0` and `crc=0` say no frame was ever malformed, and `over=0` says no
+connection was refused for lack of a slot.  The counters of a failing run and a
+passing one are indistinguishable, so **the reset happens before the bytes reach
+the library**: it is the ESP32 network stack dropping the socket, not the MBAP
+state machine.
 
-So B-2 is a capacity limit, not a protocol defect: `MODBUS_MAX_TCP_CLIENTS` is 4
-by default.  Options if a real installation reconnects that fast: raise the
-limit, or make the bench wait between connections.
+An earlier note in this file blamed slot exhaustion.  That was wrong: raising the
+slot count from 4 to 16 did not change the failure rate.
+
+Open.  What would settle it: a packet capture on the ESP32, or building the same
+gateway on ESP8266 to see whether the reset follows the platform.
 
 ## Traps found on the bench
 
