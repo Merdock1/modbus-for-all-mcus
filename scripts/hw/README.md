@@ -71,6 +71,23 @@ Functions exercised on hardware for the first time by these batteries: FC22
 (mask write), FC23 (read/write multiple), broadcast writes (unit 0), unit 0xFF
 on TCP, and the TCP-to-RTU gateway.
 
+## Known issue: the gateway resets the first connections after boot (B-2)
+
+In three bench runs the auditor battery reports one failure inside
+`run_bench.sh` step 10 only:
+
+```
+frame sent in two parts 200 ms apart is answered      ConnectionResetError
+```
+
+The same check passes in step 40, which runs the same battery later, and it
+passes in 111 isolated attempts outside the bench (split at 4, 1, 2, 6, 7 and
+9 bytes, alone and right after three malformed MBAP headers).  Step 10 is the
+first traffic the ESP32-S3 gateway sees after boot, so the working theory is
+that the socket is reset while WiFi settles, not a defect of the MBAP state
+machine.  Not fixed; needs a counter on the gateway that reports closes per
+slot, or starting the battery after a fixed delay.
+
 ## Traps found on the bench
 
 - **Start the TCP server after WiFi is connected.** Calling `Gateway::begin()`

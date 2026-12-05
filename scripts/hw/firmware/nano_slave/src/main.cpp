@@ -1,4 +1,8 @@
-// Battery: Nano slave on SoftwareSerial D2/D3, hardware UART only for onWrite marker.
+// Bench firmware: Arduino Nano RTU slave on SoftwareSerial D2/D3 (8N1).
+//
+// The map is fixed and never written by the sketch: a battery that finds a
+// register changing on its own cannot tell its own write from a foreign one.
+// HR0..HR7 = 0x3000+i, IR0..IR3 = 0x4000+i, 8 coils, 4 discrete inputs (1).
 #include <Arduino.h>
 #include <SoftwareSerial.h>
 #include <modbus/Modbus.h>
@@ -13,7 +17,6 @@ modbus::RegisterBank::Block blocks[4];
 modbus::RegisterBank bank(blocks, 4);
 modbus::RtuPort port(bus, -1, modbus::DePolarity::ActiveHigh, 9600);
 modbus::Server server(port, bank, 1);
-volatile uint16_t wev = 0;
 
 void setup() {
     for (uint8_t i = 0; i < 8; i++) hr[i] = static_cast<uint16_t>(0x3000 + i);
@@ -24,15 +27,10 @@ void setup() {
     bank.addInputs(0, ir, 4);
     bank.addCoils(0, coils, 8);
     bank.addDiscretes(0, di, 4);
-#if MODBUS_ENABLE_ON_WRITE
-    server.onWrite([](void*, modbus::Area, uint16_t, uint16_t) { ++wev; });
-#endif
     bus.begin(9600);
     server.begin();
 }
 
 void loop() {
     server.task();
-    // Service the onWrite counter into a holding register, owner-side.
-    bank.update(modbus::holding(7), wev);
 }
