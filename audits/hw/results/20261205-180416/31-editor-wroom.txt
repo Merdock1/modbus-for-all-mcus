@@ -1,0 +1,24 @@
+=== RTU slave battery: wroom via /dev/ttyUSB1 (unit 1) ===
+  INFO  board identity                          ESP32-WROOM (HR0=0xB002)
+  PASS  FC03 read 4 holding                          ['0xb002', '0x1001', '0x1002', '0x1003'] 30.3ms  (HR0 = board id)
+  PASS  FC04 read 4 inputs                           ['0x2000', '0x2001', '0x2002', '0x2003']
+  PASS  FC01 read coils (idle)                       byte=0x00 of 16
+  PASS  FC02 read discretes                          byte=0xaa (expect 0xaa)
+  PASS  FC05 echo                                    01 05 00 03 ff 00 7c 3a
+  PASS  FC05 coil 3 on -> FC01                       byte=0x08
+  PASS  FC06 echo                                    01 06 00 05 ab cd 27 6e
+  PASS  FC06 write reg 5 -> FC03                     
+  PASS  FC15 write 8 coils -> FC01                   byte=0x4d
+  PASS  FC16 echo                                    01 10 00 04 00 03 c1 c9
+  PASS  FC16 write 3 regs -> FC03                    (43690, 48059, 52428)
+  PASS  FC22 mask write                              0xF0FF (expect 0xF0FF)
+  PASS  FC23 read+write in one                       read=(45058, 4097) reg12=0x1234
+  PASS  FC03 unmapped address -> exc 02              exc=2
+  PASS  FC03 count>125 -> exc 03                     exc=3
+  PASS  unknown FC 0x63 -> exc 01                    exc=1
+  PASS  wrong unit 9 -> silence                      0 bytes
+  PASS  bad CRC -> silence                           0 bytes
+  PASS  broadcast FC06 (unit 0)                      answer=0B reg1=0x5A5A
+  PASS  100 back-to-back FC03                        100/100 valid, median 25.6 ms
+
+  RESULT: 20/20 passed

@@ -1,0 +1,11 @@
+Modbus for All MCUs - bench run 20261205-180416
+commit: 343cdb9  dirty files: 34
+host: Linux 7.0.0-44-generic x86_64   python: Python 3.14.4
+FAILED   10-auditor-gateway-f411 (exit 1; see audits/hw/results/20261205-180416/10-auditor-gateway-f411.txt)
+PASSED   11-editor-gateway
+FAILED   12-editor-slave-via-gateway (exit 1; see audits/hw/results/20261205-180416/12-editor-slave-via-gateway.txt)
+PASSED   20-auditor-nano
+PASSED   21-editor-nano
+PASSED   30-auditor-wroom
+PASSED   31-editor-wroom
+FAILED   40-auditor-gateway-second-pass (exit 1; see audits/hw/results/20261205-180416/40-auditor-gateway-second-pass.txt)

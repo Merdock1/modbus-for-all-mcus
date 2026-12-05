@@ -1,0 +1,11 @@
+Modbus for All MCUs - bench run 20261205-112756
+commit: a978fcd  dirty files: 2
+host: Linux 7.0.0-44-generic x86_64   python: Python 3.14.4
+PASSED   10-auditor-gateway-f411
+PASSED   11-editor-gateway
+FAILED   12-editor-slave-via-gateway (exit 1; see audits/hw/results/20261205-112756/12-editor-slave-via-gateway.txt)
+PASSED   20-auditor-nano
+PASSED   21-editor-nano
+PASSED   30-auditor-wroom
+PASSED   31-editor-wroom
+FAILED   40-auditor-gateway-second-pass (exit 1; see audits/hw/results/20261205-112756/40-auditor-gateway-second-pass.txt)

@@ -1,0 +1,10 @@
+=== Battery E: gateway TCP:192.168.1.23 -> RTU ===
+  PASS  first request on a fresh connection      fc=0x03 in 36ms
+  PASS  TCP FC03 -> RTU FC03                     ['0x1000', '0x7788', '0x1002', '0x1003'] 83ms
+  PASS  transaction id preserved                 HR1=0x7788 (expect 0x2222)
+  PASS  unmapped TCP unit 2 -> exception 0A      83 0a
+  PASS  unknown function through gateway         fc=0xe3
+  PASS  write through gateway visible            0x7788
+  FAIL  50 requests through gateway              44/50, 147.6 ms each
+
+  RESULT: 6/7 passed

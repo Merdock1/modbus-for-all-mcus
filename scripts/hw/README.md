@@ -24,6 +24,7 @@ its own `platformio.ini`:
 | Folder | Board | Map |
 |---|---|---|
 | `nano_slave` | Arduino Nano, SoftwareSerial D2/D3 (8N1) | 8 HR at 0x3000, 4 IR at 0x4000, 8 coils, 4 DI |
+| `nano_slave_hw` | Arduino Nano, **hardware UART D0/D1 at 9600 8E1** | same map; the USB console is the Modbus line while it runs |
 | `wroom_slave` | ESP32-WROOM, UART1 GPIO16/17 (8E1) | 16 HR at 0x1000, 8 IR at 0x2000, 16 coils, 8 DI; `B<baud>` on the console changes the rate |
 | `f411_slave` | STM32F411, Serial2 A2/A3 (8E1) | same as the WROOM |
 | `s3_gateway` | ESP32-S3, TCP 502 to RTU UART1 | needs `WIFI_SSID` and `WIFI_PASS` in the environment |
@@ -69,6 +70,24 @@ Also useful: the Arduino wrapper returns a generic error for a certificate
 failure, so the reason has to be read from the TLS log.  Building with verbose
 logging and printing `mbedtls_ssl_get_verify_result()` after the handshake shows
 the flags (for the IP-SAN case it was `0x4`, `BADCERT_CN_MISMATCH`).
+
+## The Nano on its hardware UART (8E1)
+
+`nano_slave_hw` puts the slave on D0/D1, the UART shared with the USB bridge, at
+9600 8E1, which is what a real installation uses.  The USB console is occupied by
+the Modbus line, so `upload_port` is the Nano's own USB port and the bus is
+`/dev/ttyUSB0` as well.
+
+Two things to know, both measured:
+
+- **The first requests after a reset are lost.** Waiting 0.5 s before polling
+  gives 5/6; waiting 5 s gives 6/6.  The ATmega's receiver needs time to settle.
+- Because of that, `audits/hw/auditor_battery.py` retries a register count once in
+  `discover()` before calling it unsupported.  Without the retry a single lost
+  frame made it report "0 holding registers" and stop.
+
+With the fix the auditor battery on this board is **51/51**, against 20/20 for the
+SoftwareSerial sketch (which is 8N1 only).
 
 ## Identify the wiring before trusting a result
 

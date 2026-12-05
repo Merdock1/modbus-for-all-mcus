@@ -1,0 +1,18 @@
+=== RTU slave battery: wroom via /dev/ttyUSB3 (unit 1) ===
+  FAIL  FC03 read 4 holding                          [] 500.8ms
+  FAIL  FC04 read 4 inputs                           []
+  FAIL  FC01 read coils (idle)                       byte=0x00 of 16
+  FAIL  FC02 read discretes                          byte=0xd8 (expect 0xaa)
+  FAIL  FC05 echo                                    01 41 03 00 e9
+  FAIL  FC05 coil 3 on -> FC01                       byte=0xe5
+  FAIL  FC06 echo                                    01 10 05 b5 ee 72 ff
+  FAIL  FC06 write reg 5 -> FC03                     
+  FAIL  FC15 write 8 coils -> FC01                   byte=0x0a
+  FAIL  FC16 echo                                    01 04 04 03 70 fe
+  FAIL  FC16 write 3 regs -> FC03                    ()
+  FAIL  FC22 mask write                              no answer
+Traceback (most recent call last):
+  File "/home/merdock/Documentos/deepseek-harness/Mi_GitHub/modbus-for-all-mcus/scripts/hw/battery_rtu_slave.py", line 137, in <module>
+    check("FC23 read+write in one", ok and ok2 and v12 == 0x1234, f"read={vals} reg12=0x{v12:04X}")
+                                                                                        ^^^^^^^^^
+TypeError: unsupported format string passed to NoneType.__format__

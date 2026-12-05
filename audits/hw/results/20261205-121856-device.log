@@ -1,0 +1,144 @@
+Modbus for All MCUs - auditor battery   20261205-121856   seed 1796483936
+command: tcp 192.168.1.23 --port 502 --soak 300
+
+--- Discovery
+map from address 0: 16 holding, 8 input registers, 16 coils, 8 discrete inputs
+      > 22 13 00 00 00 06 01 03 00 00 00 10
+      < 22 13 00 00 00 23 01 03 20 10 00 77 88 10 02 10 03 10 04 ab cd 10 06 10 07 aa aa bb bb f0 ff 10 0b 10 0c 10 0d 10 0e 10 0f   [111.7 ms]
+      > 22 14 00 00 00 06 01 03 00 00 00 10
+      < 22 14 00 00 00 23 01 03 20 10 00 77 88 10 02 10 03 10 04 ab cd 10 06 10 07 aa aa bb bb f0 ff 10 0b 10 0c 10 0d 10 0e 10 0f   [173.1 ms]
+      > 22 15 00 00 00 06 01 03 00 00 00 10
+      < 22 15 00 00 00 23 01 03 20 10 00 77 88 10 02 10 03 10 04 ab cd 10 06 10 07 aa aa bb bb f0 ff 10 0b 10 0c 10 0d 10 0e 10 0f   [130.9 ms]
+      > 22 16 00 00 00 06 01 03 00 00 00 10
+      < 22 16 00 00 00 23 01 03 20 10 00 77 88 10 02 10 03 10 04 ab cd 10 06 10 07 aa aa bb bb f0 ff 10 0b 10 0c 10 0d 10 0e 10 0f   [131.2 ms]
+      > 22 17 00 00 00 06 01 01 00 00 00 10
+      < 22 17 00 00 00 05 01 01 02 4d 00   [137.0 ms]
+
+--- Reads and boundaries
+      > 22 18 00 00 00 06 01 03 00 00 00 10
+      < 22 18 00 00 00 23 01 03 20 10 00 77 88 10 02 10 03 10 04 ab cd 10 06 10 07 aa aa bb bb f0 ff 10 0b 10 0c 10 0d 10 0e 10 0f   [111.0 ms]
+  PASS  FC03 read the whole block (16)                             
+      > 22 19 00 00 00 06 01 04 00 00 00 08
+      < 22 19 00 00 00 13 01 04 10 20 00 20 01 20 02 20 03 20 04 20 05 20 06 20 07   [96.1 ms]
+  PASS  FC04 read the whole block (8)                              
+      > 22 1a 00 00 00 06 01 01 00 00 00 10
+      < 22 1a 00 00 00 05 01 01 02 4d 00   [99.4 ms]
+  PASS  FC01 read the whole block (16)                             
+      > 22 1b 00 00 00 06 01 02 00 00 00 08
+      < 22 1b 00 00 00 04 01 02 01 aa   [102.6 ms]
+  PASS  FC02 read the whole block (8)                              
+      > 22 1c 00 00 00 06 01 03 00 00 00 11
+      < 22 1c 00 00 00 03 01 83 02   [102.2 ms]
+  PASS  FC03 one past the block -> exception 02                    got 83 02
+      > 22 1d 00 00 00 06 01 03 00 10 00 01
+      < 22 1d 00 00 00 03 01 83 02   [84.9 ms]
+  PASS  FC03 first address after the block -> exception 02         got 83 02
+      > 22 1e 00 00 00 06 01 03 00 00 00 00
+      < 22 1e 00 00 00 03 01 83 03   [81.7 ms]
+  PASS  FC03 quantity 0 -> exception 03                            got 83 03
+      > 22 1f 00 00 00 06 01 03 00 00 00 7e
+      < 22 1f 00 00 00 03 01 83 03   [80.9 ms]
+  PASS  FC03 quantity 126 -> exception 03                          got 83 03
+      > 22 20 00 00 00 06 01 01 00 00 07 d1
+      < 22 20 00 00 00 03 01 81 03   [78.1 ms]
+  PASS  FC01 quantity 2001 -> exception 03                         got 81 03
+      > 22 21 00 00 00 06 01 63 00 00 00 01
+      < 22 21 00 00 00 03 01 e3 01   [75.6 ms]
+  PASS  unknown function 0x63 -> exception 01                      got e3 01
+
+--- Writes, echoes and read-back
+      > 22 22 00 00 00 06 01 06 00 05 ab cd
+      < 22 22 00 00 00 06 01 06 00 05 ab cd   [78.9 ms]
+  PASS  FC06 echo equals the request                               got 06 00 05 ab cd
+      > 22 23 00 00 00 06 01 03 00 05 00 01
+      < 22 23 00 00 00 05 01 03 02 ab cd   [76.1 ms]
+  PASS  FC06 value read back                                       
+      > 22 24 00 00 00 0d 01 10 00 02 00 03 06 11 11 22 22 33 33
+      < 22 24 00 00 00 06 01 10 00 02 00 03   [88.0 ms]
+  PASS  FC16 answer is address + quantity                          got 10 00 02 00 03
+      > 22 25 00 00 00 06 01 03 00 02 00 03
+      < 22 25 00 00 00 09 01 03 06 11 11 22 22 33 33   [80.8 ms]
+  PASS  FC16 values read back                                      
+      > 22 26 00 00 00 0d 01 10 00 02 00 03 04 00 00 00 00 00 00
+      < 22 26 00 00 00 03 01 90 03   [83.6 ms]
+  PASS  FC16 byte count that does not match -> exception 03        got 90 03
+      > 22 27 00 00 00 0b 01 10 00 0f 00 02 04 00 00 00 00
+      < 22 27 00 00 00 03 01 90 02   [79.2 ms]
+  PASS  FC16 crossing the end of the block -> exception 02         got 90 02
+      > 22 28 00 00 00 06 01 03 00 0f 00 01
+      < 22 28 00 00 00 05 01 03 02 10 0f   [75.9 ms]
+      > 22 29 00 00 00 0b 01 10 00 0f 00 02 04 de ad be ef
+      < 22 29 00 00 00 03 01 90 02   [84.6 ms]
+      > 22 2a 00 00 00 06 01 03 00 0f 00 01
+      < 22 2a 00 00 00 05 01 03 02 10 0f   [77.6 ms]
+  PASS  rejected FC16 changed nothing (atomic)                     
+      > 22 2b 00 00 00 06 01 05 00 03 ff 00
+      < 22 2b 00 00 00 06 01 05 00 03 ff 00   [77.7 ms]
+  PASS  FC05 echo equals the request                               got 05 00 03 ff 00
+      > 22 2c 00 00 00 06 01 01 00 00 00 08
+      < 22 2c 00 00 00 04 01 01 01 4d   [76.5 ms]
+  PASS  FC05 coil read back                                        
+      > 22 2d 00 00 00 06 01 05 00 03 12 34
+      < 22 2d 00 00 00 03 01 85 03   [75.4 ms]
+  PASS  FC05 value other than FF00/0000 -> exception 03            got 85 03
+      > 22 2e 00 00 00 08 01 0f 00 00 00 08 01 4d
+      < 22 2e 00 00 00 06 01 0f 00 00 00 08   [81.4 ms]
+  PASS  FC15 answer is address + quantity                          got 0f 00 00 00 08
+      > 22 2f 00 00 00 06 01 01 00 00 00 08
+      < 22 2f 00 00 00 04 01 01 01 4d   [75.3 ms]
+  PASS  FC15 coils read back                                       
+      > 22 30 00 00 00 08 01 0f 00 00 00 08 01 00
+      < 22 30 00 00 00 06 01 0f 00 00 00 08   [80.0 ms]
+      > 22 31 00 00 00 06 01 06 00 06 f0 f0
+      < 22 31 00 00 00 06 01 06 00 06 f0 f0   [76.9 ms]
+      > 22 32 00 00 00 08 01 16 00 06 ff 00 00 ff
+      < 22 32 00 00 00 08 01 16 00 06 ff 00 00 ff   [83.0 ms]
+  PASS  FC22 echo equals the request                               got 16 00 06 ff 00 00 ff
+      > 22 33 00 00 00 06 01 03 00 06 00 01
+      < 22 33 00 00 00 05 01 03 02 f0 ff   [76.8 ms]
+  PASS  FC22 result (reg AND FF00) OR (00FF AND NOT FF00)          
+      > 22 34 00 00 00 0d 01 17 00 04 00 02 00 04 00 01 02 43 21
+      < 22 34 00 00 00 07 01 17 04 43 21 ab cd   [87.6 ms]
+  PASS  FC23 writes first, then reads the new value                got 17 04 43 21 ab cd
+
+--- Connection behaviour
+  PASS  first request on a new connection is answered (no warm-up) 37 ms
+      > 22 35 00 00 00 06 4d 03 00 00 00 01
+      < 22 35 00 00 00 03 4d 83 0a   [10.3 ms]
+  PASS  unit without a route -> exception 0A                       got 83 0a
+
+--- Pipelining and isolation
+      > 22 36 00 00 00 06 01 06 00 00 0a 00
+      < 22 36 00 00 00 06 01 06 00 00 0a 00   [79.3 ms]
+      > 22 37 00 00 00 06 01 06 00 01 0a 01
+      < 22 37 00 00 00 06 01 06 00 01 0a 01   [79.7 ms]
+      > 22 38 00 00 00 06 01 06 00 02 0a 02
+      < 22 38 00 00 00 06 01 06 00 02 0a 02   [77.4 ms]
+      > 22 39 00 00 00 06 01 06 00 03 0a 03
+      < 22 39 00 00 00 06 01 06 00 03 0a 03   [77.0 ms]
+  PASS  4 requests sent at once: 4 answers, each with its own transaction id 100:03 02 0a 00, 101:03 02 0a 01, 102:03 02 0a 02, 103:03 02 0a 03
+      > 22 3a 00 00 00 06 01 06 00 00 aa aa
+      < 22 3a 00 00 00 06 01 06 00 00 aa aa   [39.6 ms]
+      > 22 3b 00 00 00 06 01 06 00 01 bb bb
+      < 22 3b 00 00 00 06 01 06 00 01 bb bb   [78.1 ms]
+  PASS  two connections using the same transaction ids never get each other's answer 0/20 mixed
+
+--- Malformed MBAP and partial frames
+  INFO  MBAP with protocol id 1                                    connection closed by the device
+  PASS  still serving after MBAP with protocol id 1                
+  INFO  MBAP with length 0                                         connection closed by the device
+  PASS  still serving after MBAP with length 0                     
+  INFO  MBAP with length 300                                       connection closed by the device
+  PASS  still serving after MBAP with length 300                   
+  PASS  frame sent in two parts 200 ms apart is answered           
+  INFO  frame left unfinished for 4 s                              connection closed by the device
+  PASS  still serving after an unfinished frame                    
+
+--- More connections than slots
+  INFO  6 more connections opened one after another                3 served (the battery keeps 1 open); the first of them still works afterwards: True
+  PASS  still serving after closing all of them                    
+
+--- Soak: 300 mixed requests with verification
+  PASS  soak of 300 requests without a single error                300/300 correct, ms: median 77.9, p95 86.3, max 142.3
+
+RESULT: 36/36 requirements passed, 5 observations recorded

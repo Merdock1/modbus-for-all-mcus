@@ -1,0 +1,346 @@
+Modbus for All MCUs - auditor battery   20261205-114047   seed 1796481647
+command: rtu /dev/ttyUSB3 --parity N --soak 1000 --label 20261205-113904-nano
+
+--- Discovery
+map from address 0: 8 holding, 4 input registers, 8 coils, 4 discrete inputs
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 30 01 30 02 30 03 30 04 30 05 30 06 30 07 a8 ec   [37.2 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 30 01 30 02 30 03 30 04 30 05 30 06 30 07 a8 ec   [37.3 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 30 01 30 02 30 03 30 04 30 05 30 06 30 07 a8 ec   [37.3 ms]
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 30 01 30 02 30 03 30 04 30 05 30 06 30 07 a8 ec   [37.4 ms]
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 00 51 88   [22.1 ms]
+
+--- Reads and boundaries
+      > 01 03 00 00 00 08 44 0c
+      < 01 03 10 30 00 30 01 30 02 30 03 30 04 30 05 30 06 30 07 a8 ec   [37.3 ms]
+  PASS  FC03 read the whole block (8)                              
+      > 01 04 00 00 00 04 f1 c9
+      < 01 04 08 40 00 40 01 40 02 40 03 d6 fc   [28.5 ms]
+  PASS  FC04 read the whole block (4)                              
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 00 51 88   [22.0 ms]
+  PASS  FC01 read the whole block (8)                              
+      > 01 02 00 00 00 04 79 c9
+      < 01 02 01 0f e1 8c   [21.9 ms]
+  PASS  FC02 read the whole block (4)                              
+      > 01 03 00 00 00 09 85 cc
+      < 01 83 02 c0 f1   [19.8 ms]
+  PASS  FC03 one past the block -> exception 02                    got 83 02
+      > 01 03 00 08 00 01 05 c8
+      < 01 83 02 c0 f1   [20.7 ms]
+  PASS  FC03 first address after the block -> exception 02         got 83 02
+      > 01 03 00 00 00 00 45 ca
+      < 01 83 03 01 31   [20.8 ms]
+  PASS  FC03 quantity 0 -> exception 03                            got 83 03
+      > 01 03 00 00 00 7e c5 ea
+      < 01 83 03 01 31   [19.7 ms]
+  PASS  FC03 quantity 126 -> exception 03                          got 83 03
+      > 01 01 00 00 07 d1 fe 66
+      < 01 81 03 00 51   [19.9 ms]
+  PASS  FC01 quantity 2001 -> exception 03                         got 81 03
+      > 01 63 00 00 00 01 04 02
+      < 01 e3 01 a8 f0   [19.9 ms]
+  PASS  unknown function 0x63 -> exception 01                      got e3 01
+
+--- Writes, echoes and read-back
+      > 01 06 00 05 ab cd 27 6e
+      < 01 06 00 05 ab cd 27 6e   [24.0 ms]
+  PASS  FC06 echo equals the request                               got 06 00 05 ab cd
+      > 01 03 00 05 00 01 94 0b
+      < 01 03 02 ab cd 06 e1   [22.8 ms]
+  PASS  FC06 value read back                                       
+      > 01 10 00 02 00 03 06 11 11 22 22 33 33 46 9f
+      < 01 10 00 02 00 03 21 c8   [30.5 ms]
+  PASS  FC16 answer is address + quantity                          got 10 00 02 00 03
+      > 01 03 00 02 00 03 a4 0b
+      < 01 03 06 11 11 22 22 33 33 20 a0   [26.4 ms]
+  PASS  FC16 values read back                                      
+      > 01 10 00 02 00 03 04 00 00 00 00 00 00 64 8a
+      < 01 90 03 0c 01   [27.5 ms]
+  PASS  FC16 byte count that does not match -> exception 03        got 90 03
+      > 01 10 00 07 00 02 04 00 00 00 00 b2 49
+      < 01 90 02 cd c1   [25.3 ms]
+  PASS  FC16 crossing the end of the block -> exception 02         got 90 02
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.7 ms]
+      > 01 10 00 07 00 02 04 de ad be ef 29 ac
+      < 01 90 02 cd c1   [25.3 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.1 ms]
+  PASS  rejected FC16 changed nothing (atomic)                     
+      > 01 05 00 03 ff 00 7c 3a
+      < 01 05 00 03 ff 00 7c 3a   [24.2 ms]
+  PASS  FC05 echo equals the request                               got 05 00 03 ff 00
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 08 50 4e   [22.1 ms]
+  PASS  FC05 coil read back                                        
+      > 01 05 00 03 12 34 30 bd
+      < 01 85 03 02 91   [19.9 ms]
+  PASS  FC05 value other than FF00/0000 -> exception 03            got 85 03
+      > 01 0f 00 00 00 08 01 4d 3e a0
+      < 01 0f 00 00 00 08 54 0d   [25.4 ms]
+  PASS  FC15 answer is address + quantity                          got 0f 00 00 00 08
+      > 01 01 00 00 00 08 3d cc
+      < 01 01 01 4d 91 bd   [22.1 ms]
+  PASS  FC15 coils read back                                       
+      > 01 0f 00 00 00 08 01 00 fe 95
+      < 01 0f 00 00 00 08 54 0d   [26.4 ms]
+      > 01 06 00 06 f0 f0 2d 8f
+      < 01 06 00 06 f0 f0 2d 8f   [23.3 ms]
+      > 01 16 00 06 ff 00 00 ff 0e 52
+      < 01 16 00 06 ff 00 00 ff 0e 52   [27.6 ms]
+  PASS  FC22 echo equals the request                               got 16 00 06 ff 00 00 ff
+      > 01 03 00 06 00 01 64 0b
+      < 01 03 02 f0 ff bc 04   [22.0 ms]
+  PASS  FC22 result (reg AND FF00) OR (00FF AND NOT FF00)          
+      > 01 17 00 04 00 02 00 04 00 01 02 43 21 a5 c2
+      < 01 17 04 43 21 ab cd 02 0c   [32.0 ms]
+  PASS  FC23 writes first, then reads the new value                got 17 04 43 21 ab cd
+
+--- Silence cases
+      > 02 03 00 00 00 01 84 39
+      < (nothing)   [1000.9 ms]
+  PASS  request for unit 2 -> silence                              got (nothing)
+      < (nothing)
+  PASS  request with a wrong CRC -> silence                        got (nothing)
+      > 00 03 00 00 00 01 85 db
+      < (nothing)   [1001.2 ms]
+  PASS  broadcast read (unit 0, FC03) -> silence                   got (nothing)
+      > 00 06 00 01 5a 5a 63 40
+      < (nothing)   [1000.8 ms]
+      > 01 03 00 01 00 01 d5 ca
+      < 01 03 02 5a 5a 02 df   [22.2 ms]
+  PASS  broadcast write -> silence and value applied               answer (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [23.2 ms]
+  PASS  still answering after the silence cases                    got 03 02 30 00
+
+--- Malformed and oversized frames
+      > 01 03 00 00 f1 d8
+      < 01 83 03 01 31   [17.9 ms]
+  INFO  FC03 with a truncated PDU and a valid CRC                  answer 01 83 03 01 31
+      > 01 00 00 00 00 01 c0 0a
+      < (nothing)   [1000.2 ms]
+  INFO  function code 0x00                                         answer (nothing)
+      > 01 83 02 c0 f1
+      < (nothing)   [1001.1 ms]
+  INFO  a response-like frame (FC 0x83) sent as a request          answer (nothing)
+      > 300-byte frame with a valid CRC
+      < (nothing)
+  PASS  300-byte frame with a valid CRC -> silence                 got (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [23.0 ms]
+  PASS  still answering after the oversized frame                  got 03 02 30 00
+      > 64 random bytes
+      < (nothing)
+  INFO  64 random bytes                                            answer (nothing)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [23.1 ms]
+  PASS  still answering after random noise                         got 03 02 30 00
+
+--- Frames for another unit followed by ours (shared-bus case, audit MF-31)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.9 ms]
+  PASS  foreign request, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  INFO  foreign request, then ours after 1.5 x t3.5 (6.0 ms): our request answered 0/10 (the gap may shrink below t3.5 on a USB adapter)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+  PASS  foreign request, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  PASS  foreign request, then ours after 3 x t3.5 (12.0 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [21.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+  PASS  foreign request, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  PASS  foreign request, then ours after 8 x t3.5 (32.1 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.7 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [21.9 ms]
+  PASS  foreign request, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  PASS  foreign request, then ours after 20 x t3.5 (80.2 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.8 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [21.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+  PASS  foreign response, then ours after 1.5 x t3.5 (6.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  INFO  foreign response, then ours after 1.5 x t3.5 (6.0 ms): our request answered 0/10 (the gap may shrink below t3.5 on a USB adapter)
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+  PASS  foreign response, then ours after 3 x t3.5 (12.0 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  PASS  foreign response, then ours after 3 x t3.5 (12.0 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.9 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+  PASS  foreign response, then ours after 8 x t3.5 (32.1 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  PASS  foreign response, then ours after 8 x t3.5 (32.1 ms): our request answered 10/10 answered
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.1 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [23.2 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.0 ms]
+      > 01 03 00 07 00 01 35 cb
+      < 01 03 02 30 07 ed 86   [22.2 ms]
+  PASS  foreign response, then ours after 20 x t3.5 (80.2 ms): no foreign data applied, no wrong answer 10 runs: 0 wrong answers, 0 foreign writes applied
+  PASS  foreign response, then ours after 20 x t3.5 (80.2 ms): our request answered 10/10 answered
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.1 ms]
+  PASS  still answering after the shared-bus sequences             got 03 02 30 00
+
+--- Timing
+      > two requests back to back, no gap
+      < (nothing)
+  INFO  two requests with no silence between them                  0 valid answers, 0 other bytes
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.0 ms]
+  PASS  still answering after back-to-back requests                got 03 02 30 00
+      > one request with a pause of 10 x t3.5 in the middle
+      < (nothing)
+  INFO  request split by a long pause                              answer (nothing) (the specification asks to discard it)
+      > 01 03 00 00 00 01 84 0a
+      < 01 03 02 30 00 ac 44   [22.1 ms]
+  PASS  still answering after the split request                    got 03 02 30 00
+  INFO  round trip of FC03 x2                                      min 24.1 ms, median 24.3 ms, on the wire 19.5 ms
+
+--- Soak: 1000 mixed requests with verification
+  PASS  soak of 1000 requests without a single error               1000/1000 correct, ms: median 23.1, p95 28.7, max 29.6
+
+RESULT: 51/51 requirements passed, 9 observations recorded

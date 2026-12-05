@@ -212,6 +212,11 @@ def discover(link, unit, fc):
     best = 0
     for n in (1, 2, 4, 8, 16, 32, 64):
         p, _, _ = rd(link, unit, fc, 0, n)
+        if not (p and p[0] == fc):
+            # A board that just started (or a lost frame) can miss the first
+            # request; retry once before calling this count unsupported.
+            time.sleep(0.25)
+            p, _, _ = rd(link, unit, fc, 0, n)
         if p and p[0] == fc:
             best = n
         else:

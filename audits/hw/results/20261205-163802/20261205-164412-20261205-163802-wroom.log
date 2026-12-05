@@ -1,0 +1,6 @@
+Modbus for All MCUs - auditor battery   20261205-164412   seed 1796499852
+command: rtu /dev/ttyUSB3 --soak 1000 --label 20261205-163802-wroom
+
+--- Discovery
+map from address 0: 0 holding, 0 input registers, 0 coils, 0 discrete inputs
+STOP: the device does not answer FC03 for 7 holding registers at address 0. Check wiring, speed, parity and unit.

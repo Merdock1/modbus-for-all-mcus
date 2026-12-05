@@ -1,0 +1,8 @@
+=== Battery E: gateway TCP:192.168.1.23 -> RTU ===
+  FAIL  first request on a fresh connection      fc=0x83 in 512ms
+  PASS  TCP FC03 -> RTU FC03                     ['0x1000', '0x1001', '0x1002', '0x1003'] 87ms
+Traceback (most recent call last):
+  File "/home/merdock/Documentos/deepseek-harness/Mi_GitHub/modbus-for-all-mcus/scripts/hw/battery_gateway.py", line 58, in <module>
+    check("transaction id preserved", tid == 2, f"HR1=0x{struct.unpack('>H', body[2:4])[0]:04X} (expect 0x2222)")
+                                                         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+struct.error: unpack requires a buffer of 2 bytes

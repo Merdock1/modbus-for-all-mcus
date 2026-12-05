@@ -13,7 +13,7 @@ set -u
 cd "$(dirname "$0")/../.." || exit 1
 GATEWAY="${GATEWAY:-192.168.1.23}"
 GATEWAY_PORT="${GATEWAY_PORT:-502}"
-NANO_PORT="${NANO_PORT:-/dev/ttyUSB3}"
+NANO_PORT="${NANO_PORT:-/dev/ttyUSB3}"   # only when a Nano slave is really there
 WROOM_PORT="${WROOM_PORT:-}"
 SOAK="${SOAK:-1000}"
 PY="${PYTHON:-python3}"

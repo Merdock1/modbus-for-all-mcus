@@ -1,0 +1,6 @@
+Modbus for All MCUs - auditor battery   20261205-182838   seed 1796506118
+command: rtu /dev/ttyUSB0 --parity E --soak 300
+
+--- Discovery
+map from address 0: 0 holding, 4 input registers, 8 coils, 4 discrete inputs
+STOP: the device does not answer FC03 for 7 holding registers at address 0. Check wiring, speed, parity and unit.

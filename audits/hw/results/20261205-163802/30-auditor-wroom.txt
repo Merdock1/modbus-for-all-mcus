@@ -1,0 +1,16 @@
+Modbus for All MCUs - auditor battery   20261205-164412   seed 1796499852
+command: rtu /dev/ttyUSB3 --soak 1000 --label 20261205-163802-wroom
+
+--- Discovery
+      > 01 03 00 00 00 01 84 0a
+      < 01 20 10 b5 f8   [23.4 ms]
+      > 01 04 00 00 00 01 31 ca
+      < 01 90 20 a0   [22.1 ms]
+      > 01 01 00 00 00 01 fd ca
+      < 01 40 00 54 fc   [23.2 ms]
+      > 01 02 00 00 00 01 b9 ca
+      < 01 30 c1 d8   [21.2 ms]
+map from address 0: 0 holding, 0 input registers, 0 coils, 0 discrete inputs
+STOP: the device does not answer FC03 for 7 holding registers at address 0. Check wiring, speed, parity and unit.
+
+log saved to /home/merdock/Documentos/deepseek-harness/Mi_GitHub/modbus-for-all-mcus/audits/hw/results/20261205-164412-20261205-163802-wroom.log

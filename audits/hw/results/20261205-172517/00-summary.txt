@@ -1,0 +1,10 @@
+Modbus for All MCUs - bench run 20261205-172517
+commit: 8b4215a  dirty files: 49
+host: Linux 7.0.0-44-generic x86_64   python: Python 3.14.4
+FAILED   10-auditor-gateway-f411 (exit 1; see audits/hw/results/20261205-172517/10-auditor-gateway-f411.txt)
+PASSED   11-editor-gateway
+FAILED   12-editor-slave-via-gateway (exit 1; see audits/hw/results/20261205-172517/12-editor-slave-via-gateway.txt)
+PASSED   20-auditor-nano
+FAILED   21-editor-nano (exit 1; see audits/hw/results/20261205-172517/21-editor-nano.txt)
+SKIPPED  30-auditor-wroom (WROOM_PORT not set; the board runs another firmware)
+FAILED   40-auditor-gateway-second-pass (exit 1; see audits/hw/results/20261205-172517/40-auditor-gateway-second-pass.txt)
