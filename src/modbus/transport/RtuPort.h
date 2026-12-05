@@ -47,6 +47,7 @@ class RtuPort : public Port {
     uint16_t rxLen_ = 0;
     Frame pending_;
     bool hasPending_ = false;
+    bool gapSeen_ = false;
     PortStats stats_;
 };
 }

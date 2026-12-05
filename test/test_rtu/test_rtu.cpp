@@ -198,6 +198,61 @@ static void test_rtu_pending_frame_is_not_overwritten() {
     TEST_ASSERT_EQUAL_UINT32(1, server.stats().requests);
 }
 
+// R8-1: a sketch whose loop() is slower than one character must still receive
+// whole frames.  Bytes arrive one character at a time and task() is called
+// every `loopUs`; before the fix, a loop of 1..5 ms at 9600 dropped the frame.
+static void run_frame_with_slow_loop(uint32_t baud, unsigned long loopUs) {
+    FakeStream stream;
+    RtuPort port(stream, -1, true, baud);
+    StaticBank<16, 2> bank;
+    bank.add(holding(0), 0x1234, 1);
+    Server server(port, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+
+    FakeStream answer;          // peer that receives the reply
+    stream.peer = &answer;
+    uint8_t request[8] = {1, 0x03, 0x00, 0x00, 0x00, 0x01, 0, 0};
+    const uint16_t requestCrc = modbusCrc(request, 6);
+    request[6] = static_cast<uint8_t>(requestCrc & 0xFF);
+    request[7] = static_cast<uint8_t>(requestCrc >> 8);
+
+    // One character is 11 bits at this rate; feed the frame at that speed and
+    // call task() once per loop period in between.
+    const unsigned long charUs = 11000000UL / baud;
+    size_t next = 0;
+    for (unsigned long elapsed = 0; elapsed < charUs * (sizeof(request) + 6);
+         elapsed += loopUs) {
+        while (next < sizeof(request) && elapsed >= charUs * (next + 1)) {
+            stream.rx.push_back(request[next++]);
+        }
+        server.task();
+        advance(loopUs);
+    }
+    for (; next < sizeof(request); ++next) stream.rx.push_back(request[next]);
+    // Let t3.5 elapse with an empty buffer so the frame is closed.
+    advance(50000);
+    server.task();
+
+    TEST_ASSERT_EQUAL_UINT32(1, server.stats().requests);
+    TEST_ASSERT_EQUAL_UINT32(0, port.stats().framingErrors);
+    TEST_ASSERT_EQUAL_UINT32(0, port.stats().crcErrors);
+    // The answer goes to the peer's rx buffer as raw RTU bytes.
+    TEST_ASSERT_TRUE(stream.peer != nullptr);
+    TEST_ASSERT_TRUE(stream.peer->rx.size() >= 7);
+}
+
+static void test_rtu_slow_loop_still_receives_9600() {
+    for (unsigned long loopUs : {100UL, 1000UL, 2000UL, 5000UL, 10000UL}) {
+        run_frame_with_slow_loop(9600, loopUs);
+    }
+}
+
+static void test_rtu_slow_loop_still_receives_115200() {
+    for (unsigned long loopUs : {50UL, 200UL, 500UL, 1000UL}) {
+        run_frame_with_slow_loop(115200, loopUs);
+    }
+}
+
 static void test_rtu_send_waits_t3_5_after_tx() {
     FakeStream master;
     FakeStream slave;
@@ -260,6 +315,8 @@ int main(int, char**) {
     RUN_TEST(test_rtu_random_bytes_do_not_crash);
     RUN_TEST(test_rtu_bad_crc_is_ignored);
     RUN_TEST(test_rtu_pending_frame_is_not_overwritten);
+    RUN_TEST(test_rtu_slow_loop_still_receives_9600);
+    RUN_TEST(test_rtu_slow_loop_still_receives_115200);
     RUN_TEST(test_rtu_send_waits_t3_5_after_tx);
     RUN_TEST(test_rtu_de_polarity);
     return UNITY_END();
