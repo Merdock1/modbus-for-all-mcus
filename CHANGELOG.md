@@ -2,13 +2,13 @@
 
 All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
-`audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
+`local/audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
 ## [Unreleased] — hardware session and audit 9 (2026-12-05)
 
 Two library defects found while running the library on four boards, and the
-bench that found them.  Reports: `audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
-(R8-1), `audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) and the response
+bench that found them.  Reports: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
+(R8-1), `local/audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) and the response
 in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
 
 ### Fixed

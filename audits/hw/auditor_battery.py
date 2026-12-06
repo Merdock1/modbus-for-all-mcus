@@ -13,7 +13,7 @@ every frame so the auditor can review the run afterwards.
 Needs pyserial only for the rtu mode.  The register map is discovered at run
 time, so no per-board table is needed.  The device under test must publish at
 least 7 holding registers starting at address 0 (and 8 coils, if it has coils), and its values are
-restored at the end.  Results go to audits/hw/results/<date>-<label>.log.
+restored at the end.  Results go to local/bench-results/<date>-<label>.log (outside git).
 
 REQ lines are requirements (PASS/FAIL).  INFO lines record observed behaviour
 where the specification leaves room; they never fail the run.
@@ -586,6 +586,8 @@ def main():
         p.add_argument("--unit", type=int, default=1)
         p.add_argument("--soak", type=int, default=1000)
         p.add_argument("--label", default="device")
+        p.add_argument("--outdir", default=None,
+                       help="folder for the log; default <repo>/local/bench-results")
         p.add_argument("--seed", type=int, default=None)
     a = ap.parse_args()
     seed = a.seed if a.seed is not None else int(time.time())
@@ -640,7 +642,11 @@ def main():
             log(f"  FAILED: {name}  {detail}")
         code = 1 if failed else 0
     link.close()
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+    # Logs carry frames from the owner's bench: they go to local/bench-results/
+    # (outside git) unless --outdir says otherwise.
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = a.outdir or os.path.join(here, "..", "..", "local", "bench-results")
+    out = os.path.normpath(out)
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, f"{stamp}-{a.label}.log")
     with open(path, "w") as f:

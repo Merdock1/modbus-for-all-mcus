@@ -8,9 +8,9 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **143** (113 core/services + 30 transport), ASan/UBSan |
+| Host tests | **145** (113 core/services + 32 transport), ASan/UBSan |
 | Example builds | **26/26** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR budget | RTU server 669 B; RTU client 984 B; ASCII server 680 B; ASCII client 995 B |
+| AVR budget | RTU server 665 B; RTU client 980 B; ASCII server 676 B; ASCII client 991 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
 | **Hardware, 2026-12-05** | four boards: Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/TEST_MATRIX.md`, `docs/BENCH.md`) |
@@ -51,8 +51,8 @@ exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
   validation, no callback on send failure, `setNextTimeout()`, capacity-aware
   `serverId()`.
 - **O1/O2/O3**: RTU receives into the frame, Server no longer owns a request
-  frame, Client keeps only a request frame.  Measured Nano: 676 B RTU server
-  (was 1155), 979 B RTU client (was 1470).
+  frame, Client keeps only a request frame.  Measured Nano: 665 B RTU server
+  (was 1155), 980 B RTU client (was 1470).
 
 ## Contrast audit 2026-12-02 (audit-5)
 

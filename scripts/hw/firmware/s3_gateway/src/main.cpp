@@ -65,7 +65,7 @@ void loop() {
             Serial.print(" crc="); Serial.print(ds.crcErrors);
             Serial.print(" over="); Serial.print(ds.overrunErrors);
             Serial.print(" to="); Serial.print(ds.timeouts);
-            Serial.print(" disc="); Serial.println(ds.disconnects);   // A9-2: closes nobody asked for
+            Serial.print(" disc="); Serial.println(downstream.disconnects());   // A9-2: closes nobody asked for
             Serial.print("RTU  rxB="); Serial.print(us.rxBytes);
             Serial.print(" rxF="); Serial.print(us.rxFrames);
             Serial.print(" proto="); Serial.print(us.protocolErrors);

@@ -47,8 +47,6 @@ class AsciiPort : public Port {
     HardwareSerial* hardware_ = nullptr;
 #endif
     int16_t dePin_;
-    int16_t rxPin_ = -1;
-    int16_t txPin_ = -1;
     bool deDirect_;
     uint32_t timeoutMs_;
     uint32_t lastCharMs_;

@@ -30,20 +30,11 @@ void setup() {
     Serial.begin(115200);
     Serial.print(BOARD_TAG); Serial.print("boot, board id 0x");
     Serial.println(boardId(MODBUS_BOARD_S3), HEX);
-    // The library applies the RX pull-up in port.begin(); doing it here, before
-    // the UART exists, fights with the pin matrix.
+    // The library never configures these pins, and neither does this sketch: a
+    // pinMode() on a pin the UART is using detaches the peripheral (audit A9/A10).
     Serial1.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
     client.begin();
     Serial.println("RTU master ready, no TCP");
-}
-
-// Raw dump: show exactly what the port reads, byte count included.
-static void dumpRaw() {
-    static uint32_t seenBytes = 0;
-    const uint32_t now = port.stats().rxBytes;
-    if (now != seenBytes) {
-        seenBytes = now;
-    }
 }
 
 void loop() {
@@ -70,7 +61,6 @@ void loop() {
         last = millis();
         if (client.readHolding(SLAVE, 0, 2, values, &onDone)) ++sent;
     }
-    // EXPERIMENT: no periodic console output, to remove the print's blocked time.
     static uint32_t beat = 0;
     if (millis() - beat >= 10000) {
         beat = millis();

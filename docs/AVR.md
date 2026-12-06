@@ -9,7 +9,7 @@ variants in CI and fails above 1600 B static / 400 B worst frame.
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuServer` equivalent) | 664 / 2048 |
+| Static RAM (`RtuServer` equivalent) | 665 / 2048 |
 | Free RAM for stack | 1384 |
 | `Pdu::process` frame | 90 |
 | `Server::task` frame | 6 |
@@ -20,7 +20,7 @@ The server keeps no request frame of its own: `RtuPort` receives directly into
 its single `Frame` and `Server` processes it in place.  File records are
 compiled out by default on the 328P.  `RegisterBank` stores only user block
 descriptors; this example uses a 32-value holding array.  The `RtuServer`
-example with 2 holding + 1 coil measures 676 B.
+example with 2 holding + 1 coil measures 665 B.
 
 ## ASCII (one UART)
 
@@ -35,7 +35,7 @@ ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuClient` equivalent) | 979 / 2048 |
+| Static RAM (`RtuClient` equivalent) | 980 / 2048 |
 | Free RAM for stack | 1069 |
 | `Client::task` frame | 36 |
 | `Client::submit` frame | 27 |

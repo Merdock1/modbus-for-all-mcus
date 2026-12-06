@@ -52,7 +52,7 @@ skip() { say "SKIPPED  $1 ($2)"; }
 
 # --- STM32F411 behind the ESP32-S3 gateway (TCP -> RS-485)
 if reach "$GATEWAY" "$GATEWAY_PORT"; then
-  step 10-auditor-gateway-f411 $PY audits/hw/auditor_battery.py tcp "$GATEWAY" --port "$GATEWAY_PORT" --soak "$SOAK" --label "$STAMP-s3-gateway-f411"
+  step 10-auditor-gateway-f411 $PY audits/hw/auditor_battery.py tcp "$GATEWAY" --port "$GATEWAY_PORT" --soak "$SOAK" --label "$STAMP-s3-gateway-f411" --outdir "$OUT"
   if [ "$GATEWAY_PORT" = 502 ]; then
     step 11-editor-gateway           $PY scripts/hw/battery_gateway.py "$GATEWAY"
     step 12-editor-slave-via-gateway $PY scripts/hw/battery_slave_via_gateway.py "$GATEWAY"
@@ -63,7 +63,7 @@ fi
 
 # --- Arduino Nano, RTU slave on SoftwareSerial (8N1)
 if [ -e "$NANO_PORT" ]; then
-  step 20-auditor-nano $PY audits/hw/auditor_battery.py rtu "$NANO_PORT" --parity N --soak "$SOAK" --label "$STAMP-nano"
+  step 20-auditor-nano $PY audits/hw/auditor_battery.py rtu "$NANO_PORT" --parity N --soak "$SOAK" --label "$STAMP-nano" --outdir "$OUT"
   step 21-editor-nano  $PY scripts/hw/battery_rtu_slave.py "$NANO_PORT" --board nano --parity none
 else
   skip 20-auditor-nano "$NANO_PORT not present"
@@ -71,7 +71,7 @@ fi
 
 # --- ESP32-WROOM as RTU slave (only when that firmware is loaded)
 if [ -n "$WROOM_PORT" ] && [ -e "$WROOM_PORT" ]; then
-  step 30-auditor-wroom $PY audits/hw/auditor_battery.py rtu "$WROOM_PORT" --soak "$SOAK" --label "$STAMP-wroom"
+  step 30-auditor-wroom $PY audits/hw/auditor_battery.py rtu "$WROOM_PORT" --soak "$SOAK" --label "$STAMP-wroom" --outdir "$OUT"
   step 31-editor-wroom  $PY scripts/hw/battery_rtu_slave.py "$WROOM_PORT" --board wroom
 else
   skip 30-auditor-wroom "WROOM_PORT not set; the board runs another firmware"
@@ -79,10 +79,9 @@ fi
 
 # --- the gateway again after everything else: it must still be healthy
 if reach "$GATEWAY" "$GATEWAY_PORT"; then
-  step 40-auditor-gateway-second-pass $PY audits/hw/auditor_battery.py tcp "$GATEWAY" --port "$GATEWAY_PORT" --soak "$SOAK" --label "$STAMP-s3-gateway-f411-2"
+  step 40-auditor-gateway-second-pass $PY audits/hw/auditor_battery.py tcp "$GATEWAY" --port "$GATEWAY_PORT" --soak "$SOAK" --label "$STAMP-s3-gateway-f411-2" --outdir "$OUT"
 fi
 
-mv "${OUT_ROOT:-local/bench-results}"/*-"$STAMP"-*.log "$OUT"/ 2>/dev/null
 echo
 echo "================ summary ================"
 cat "$SUMMARY"

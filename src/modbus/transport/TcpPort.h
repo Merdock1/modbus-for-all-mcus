@@ -54,6 +54,14 @@ class TcpServerPort : public Port {
      * refused instead.  Default 30 s.
      */
     void setEvictIdleMs(uint32_t ms) { evictIdleMs_ = ms; }
+    /**
+     * Connections this server saw closed without the library asking for it.  A
+     * close arriving while bytes are still pending was the A9-2 defect; this
+     * counter is how the next case is diagnosed instead of guessed.  It lives
+     * here and not in PortStats because only a TCP server has connections, and
+     * on an ATmega328P every byte of the serial servers counts (audit A10-1).
+     */
+    uint32_t disconnects() const { return disconnects_; }
     SERVER& server() { return server_; }
     typedef void (*AcceptCallback)(void* context, uint8_t slot, CLIENT& client);
     /** Called after a connection occupies a slot, before any frame is served. */
@@ -101,7 +109,7 @@ class TcpServerPort : public Port {
             // error that belongs to another connection.  Audit A9-2.
             const int wanted = (state_[i] == 0) ? 7 : static_cast<int>(need_[i]);
             if (clients_[i].available() < wanted && !clients_[i].connected()) {
-                ++stats_.disconnects;   // a close nobody in the library asked for
+                ++disconnects_;   // a close nobody in the library asked for
                 drop(i, false);
                 continue;
             }
@@ -270,6 +278,7 @@ class TcpServerPort : public Port {
     uint32_t frameTimeoutMs_;
     uint32_t idleTimeoutMs_;
     uint32_t evictIdleMs_;
+    uint32_t disconnects_ = 0;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;

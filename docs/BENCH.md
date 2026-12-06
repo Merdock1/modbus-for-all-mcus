@@ -9,8 +9,8 @@ repository can be repeated or questioned.  Measurements themselves live in
 | Board | MCU | Modbus interface | Console |
 |---|---|---|---|
 | Arduino Nano | ATmega328P, 2 KB RAM | hardware UART D0/D1 **or** SoftwareSerial D2/D3 | the USB bridge (CH340) |
-| ESP32-WROOM-32 | Xtensa LX6 | UART1, GPIO16 (RX) / GPIO17 (TX) | CP2102 on USB, `Serial` |
-| ESP32-S3 DevKitC-1 | Xtensa LX7 | UART1, GPIO16/17, behind an RS-485 transceiver | the CH340 "COM" port |
+| ESP32-WROOM-32 | Xtensa LX6 | UART1, GPIO18 (RX) / GPIO17 (TX) | CP2102 on USB, `Serial` |
+| ESP32-S3 DevKitC-1 | Xtensa LX7 | UART1, GPIO18/17, behind an RS-485 transceiver | the CH340 "COM" port |
 | STM32F411 Black Pill | Cortex-M4, 128 KB RAM | Serial2, A2 (TX) / A3 (RX) | USB CDC |
 
 The bench uses **XY-K485** transceivers: they switch direction on their own, so
@@ -19,17 +19,26 @@ this setup and is still untested.
 
 ## Wiring
 
+The S3 and the F411 are wired **TTL to TTL, with no RS-485 transceiver between
+them** (measured 2026-12-06: 1000 of 1000 requests).  An RS-485 pair also works;
+the point is that the three wires below are what the bench currently uses.
+
 ```
-ESP32-S3 (gateway)            RS-485 pair            STM32F411 (slave)
-  GPIO17 (TX) ──▶ DI ─┐                                ┌─ RO ◀── GPIO... A3 (RX)
-  GPIO16 (RX) ◀── RO ─┴──── A/B, 9600 8E1, unit 1 ─────┴─ DI ◀── A2 (TX)
+ESP32-S3 (gateway or master)        STM32F411 (slave)
+  GPIO17 (TX)  ───────────────────▶  A3 (RX)
+  GPIO18 (RX)  ◀───────────────────  A2 (TX)
+  GND          ────────────────────  GND          <- required, not optional
   WiFi :502 ◀── the PC
+```
+
+A cross of TX/RX and a **common ground**; without the ground nothing arrives and
+the receiver sees noise instead.  Both boards are 3.3 V, so no level shifting.
 
 Arduino Nano (slave, own USB as the bus when running nano_slave_hw)
   D1 (TX) ──▶ adapter RX      D0 (RX) ◀── adapter TX       GND ── GND
 
 ESP32-WROOM (slave)
-  GPIO17 (TX) ──▶ adapter RX   GPIO16 (RX) ◀── adapter TX  GND ── GND
+  GPIO17 (TX) ──▶ adapter RX   GPIO18 (RX) ◀── adapter TX  GND ── GND
 ```
 
 Everything is 9600 8E1 on the RS-485 side and 8N1 on SoftwareSerial, which cannot
