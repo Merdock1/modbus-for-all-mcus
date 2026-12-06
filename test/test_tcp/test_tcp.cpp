@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <cstdio>
 #include <stdint.h>
 #include <memory>
 #include <deque>
@@ -388,6 +389,48 @@ static void test_tcp_partial_pdu_times_out() {
 void setup() {}
 void loop() {}
 #else
+
+// A socket with a complete frame already buffered must be served even when
+// connected() says otherwise.  On Arduino-ESP32 connected() reads errno after a
+// zero-length recv(), and a recv() that returned data does not clear errno, so a
+// connection carrying a frame could be reported closed because of an error that
+// belongs to another connection.  Asking connected() only when the next piece has
+// not arrived is the A9-2 fix; the first half of this test fails against the
+// earlier order.
+static void test_tcp_serves_buffered_frame_when_connected_reports_closed() {
+    TestTcpServer serverPort(502);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0xCAFE);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+
+    // Accept one client while it really is connected.
+    std::shared_ptr<Link> link = std::make_shared<Link>();
+    link->ip = IPAddress(127, 0, 0, 1);
+    pendingLinks().push_back(link);
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.disconnects());
+
+    // A whole FC03 request arrives while the socket claims to be closed: what
+    // ESP32 does when errno carries an error from another connection.  The bytes
+    // are already here, so the frame must be consumed before the close is acted on.
+    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    link->in(true).insert(link->in(true).end(), request, request + sizeof(request));
+    link->connected = false;
+
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(12, link->pos(true));            // header AND PDU consumed
+    TEST_ASSERT_GREATER_THAN_UINT32(0, serverPort.stats().rxBytes);
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.disconnects());    // and nothing was dropped
+
+    // Once the buffer is empty the close is honest: it is dropped and counted, so
+    // the counter still means something.
+    link->in(true).clear();
+    link->pos(true) = 0;
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.disconnects());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_tcp_to_tcp_read_holding);
@@ -402,6 +445,7 @@ int main(int, char**) {
     RUN_TEST(test_tcp_send_with_zero_peer_is_rejected);
     RUN_TEST(test_tcp_client_partial_write_disconnects);
     RUN_TEST(test_tcp_round_robin_does_not_starve_clients);
+    RUN_TEST(test_tcp_serves_buffered_frame_when_connected_reports_closed);
     return UNITY_END();
 }
 #endif

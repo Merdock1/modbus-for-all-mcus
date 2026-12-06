@@ -8,13 +8,13 @@ Leyenda: **hecho** = cubierto por pruebas de host *y* medido en placa;
 
 | # | Combinación | Qué se prueba | Estado |
 |---|---|---|---|
-| 1 | **RTU -> RTU** | bytes de `RtuPort`, CRC y t3.5, Client + Server | **hecho, en hardware** |
-| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, cabecera partida | **hecho, en hardware** |
-| 3 | **RTU -> TCP** | la pasarela mapea la unidad RTU a la TCP, reenvía la PDU y devuelve la respuesta | **hecho, en hardware** |
+| 1 | **RTU -> RTU** | bytes de `RtuPort`, CRC y t3.5, Client + Server | **parcial**: servidor en placa con `loop()` lento (36/36 y 200/200); maestro en placa sólo FC03 |
+| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, cabecera partida | servidor en placa; **`TcpClientPort` sólo host** |
+| 3 | **RTU -> TCP** | la pasarela mapea la unidad RTU a la TCP, reenvía la PDU y devuelve la respuesta | **sólo host**: ese firmware no existe (la pasarela del banco es TCP -> RTU) |
 | 4 | **TCP -> RTU** | pasarela inversa: petición TCP al cliente RTU, respuesta con el identificador original | **hecho, en hardware** |
 | 5 | **Bytes RTU** | CRC bueno y malo, t3.5, límite de 256/257 bytes, ruido, difusión | **hecho, en hardware** |
 | 6a | **ASCII** | bytes de cliente y servidor, LRC, LRC malo ignorado, cambio de delimitador | host |
-| 6 | **Bytes TCP** | MBAP, cabecera partida, tiempo límite de PDU parcial, cabeceras mal formadas, varias conexiones | **hecho, en hardware** |
+| 6 | **Bytes TCP** | MBAP, cabecera partida, tiempo límite de PDU parcial, cabeceras mal formadas, varias conexiones | **parcial**: es lo que fallaba como B-2; la trama partida pasa 30/30 tras A9-2 |
 | 7 | **TLS -> TLS** | handshake real, autenticación mutua, MBAP sobre TLS | **hecho, en hardware** (cliente ESP32 contra un servidor en el PC; el ESP32 no tiene servidor TLS) |
 | 8 | **RTU -> TLS** | servidor RTU de la pasarela al cliente TLS | pendiente |
 | 9 | **TLS -> RTU** | servidor TLS de la pasarela al cliente RTU | sólo ESP8266; pendiente |

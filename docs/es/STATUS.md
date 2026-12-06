@@ -8,9 +8,9 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **143** (113 core/servicios + 30 transporte), ASan/UBSan |
+| Tests host | **145** (113 core/servicios + 32 transporte), ASan/UBSan |
 | Ejemplos | **26/26** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR | RTU servidor 669 B; cliente 984 B; ASCII servidor 680 B; cliente 995 B |
+| AVR | RTU servidor 665 B; cliente 980 B; ASCII servidor 676 B; cliente 991 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
 | CI | host + presupuesto AVR + transporte + compilación estricta + ejemplos |
 | **Hardware, 2026-12-05** | cuatro placas: Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/es/TEST_MATRIX.md`, `docs/es/BENCH.md`) |
@@ -52,8 +52,8 @@ del núcleo listo para producción.
   archivo/registro en FC14/15, sin callback en fallo de envío,
   `setNextTimeout()` y `serverId()` con capacidad.
 - **O1/O2/O3**: RTU recibe en la trama, el Server no guarda otra trama y el
-  Client sólo guarda la petición. Medido en Nano: 669 B servidor RTU (antes
-  1155), 984 B cliente RTU (antes 1470).
+  Client sólo guarda la petición. Medido en Nano: 665 B servidor RTU (antes
+  1155), 980 B cliente RTU (antes 1470).
 
 ## Contraste de auditorías 2026-12-02 (auditoría 5)
 
@@ -147,6 +147,17 @@ Cada afirmación del informe externo se reprodujo con sondas
 - **G7-10** contextos del gateway dimensionados con `MODBUS_GATEWAY_PENDING`.
 - **E7-1/E7-2** `begin(baud, config, rxPin, txPin)` en ESP32; línea de sondeo
   22 → 17 B en AVR (`EasyRtuMaster` en Uno 1099 → 1079 B, con `static_assert`).
+
+## R8-1 en hardware (2026-12-05)
+
+El receptor medía los límites de trama desde el momento en que leía cada byte, así
+que un `loop()` de más de 1,5 caracteres parecía un hueco en la línea.  La sonda de
+host daba 0 de 50 en cuanto el bucle tardaba 1 ms.
+
+Confirmado en placa, no sólo en la sonda: `f411_slave_slow` es el mismo esclavo con
+`delay(2)` en `loop()`, detrás de la pasarela S3.  La batería del auditor pasa
+**36 de 36**, 200 peticiones directas pasan **200 de 200**, y la pasarela informa
+`RTU rxF=1333 frame=0 crc=0`.  La evidencia está en `local/bench-results/`.
 
 ## Límites conocidos / no listo para producción
 

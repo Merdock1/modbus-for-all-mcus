@@ -3,8 +3,8 @@
 ## [Sin publicar] — sesión de banco y auditoría 9 (2026-12-05)
 
 Dos defectos de la librería encontrados al correrla en cuatro placas, y el banco
-que los encontró.  Informes: `audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
-(R8-1), `audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) y la respuesta en
+que los encontró.  Informes: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
+(R8-1), `local/audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) y la respuesta en
 `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
 
 ### Corregido
