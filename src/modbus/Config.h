@@ -16,18 +16,6 @@
 // code, tables and callbacks cost nothing in RAM or flash.
 
 
-// Wired TTL lines: hold the receive pin HIGH with a pull-up and drive the
-// transmit pin to its idle HIGH level, instead of leaving them to the UART.
-// An RS-485 transceiver does this on its own; two boards wired TTL do not, and a
-// floating pin turns noise into a start bit that eats the frame header.
-//
-// Active by default.  It only takes effect when the sketch tells the port which
-// pins it uses (RtuPort::setRxPin / setTxPin, which the board helper sketches
-// do); with a transceiver leave setRxPin(-1) and setTxPin(-1) and nothing runs.
-// Set to 0 to compile the handling out.
-#ifndef MODBUS_HOLD_SERIAL_PINS_IDLE
-  #define MODBUS_HOLD_SERIAL_PINS_IDLE 1
-#endif
 
 #ifndef MODBUS_MAX_PENDING
   #if defined(__AVR__)

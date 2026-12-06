@@ -34,13 +34,6 @@ jobs:
             g++ -std=gnu++11 -Wall -Wextra -Wconversion -Wsign-conversion \
                 -Wshadow -Werror -Isrc -Itest/stubs -c "$f" -o "/tmp/$(basename "$f").o"
           done
-      - name: Strict compile with the serial-pin option off
-        run: |
-          for f in src/modbus/transport/RtuPort.cpp src/modbus/transport/AsciiPort.cpp; do
-            g++ -std=gnu++11 -Wall -Wextra -Wconversion -Wsign-conversion \
-                -Wshadow -Werror -DMODBUS_HOLD_SERIAL_PINS_IDLE=0 \
-                -Isrc -Itest/stubs -c "$f" -o "/tmp/$(basename "$f").off.o"
-          done
       - name: AVR RAM/stack budget
         run: ./scripts/avr_budget.sh
       - name: Host interoperability

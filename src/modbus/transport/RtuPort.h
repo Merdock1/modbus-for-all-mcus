@@ -28,37 +28,11 @@ class RtuPort : public Port {
     void discardInput() override;
     void setBaudrate(uint32_t baud);
     void setInterFrameTime(uint32_t microseconds) { interFrameUs_ = microseconds; }
-    /**
-     * Pin of the receive line, so begin() can hold it at the idle level with a
-     * pull-up.  Pass the number the sketch gives the UART (Serial1.begin(9600,
-     * SERIAL_8E1, 16, 17) -> 16).  -1 disables it, which is right for an
-     * auto-direction transceiver because its RO pin always drives.
-     *
-     * A UART line rests HIGH.  Wired TTL board to board has no transceiver
-     * holding that level, so a floating RX picks up noise, the receiver sees a
-     * stray start bit and loses the frame header.  Measured on an ESP32-S3
-     * talking TTL to an STM32F411: the slave answered 1458 of 1458 requests
-     * while the master reported 19 % of the frames corrupt, and a pull-up took
-     * the link from 81 % to 97 %.
-     */
-    void setRxPin(int16_t pin) { rxPin_ = pin; }
-    int16_t rxPin() const { return rxPin_; }
-    /**
-     * Pin of the transmit line.  With a wired TTL line the TX must be left at the
-     * idle level HIGH after begin(), never floating: an open TX pulls the other
-     * board's RX to noise exactly like a floating RX does.  Pass the number the
-     * sketch gives the UART (Serial1.begin(9600, SERIAL_8E1, 16, 17) -> 17).
-     * -1 leaves the pin to the UART driver, which is what a transceiver needs.
-     */
-    void setTxPin(int16_t pin) { txPin_ = pin; }
-    int16_t txPin() const { return txPin_; }
   private:
     void parse();
     uint16_t crc16(uint8_t address, const uint8_t* data, uint16_t length) const;
     Stream& stream_;
     int16_t dePin_;
-    int16_t rxPin_ = -1;   // -1: the sketch owns the pin (transceiver drives it)
-    int16_t txPin_ = -1;
     bool deDirect_;
     uint32_t baud_;
     uint32_t interFrameUs_;

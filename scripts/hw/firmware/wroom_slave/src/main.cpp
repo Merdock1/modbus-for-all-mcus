@@ -37,8 +37,6 @@ void onWrite(void*, modbus::Area, uint16_t address, uint16_t count) {
 #endif
 
 void setup() {
-    port.setRxPin(MB_RX);
-    port.setTxPin(MB_TX);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     Serial.begin(115200);
     Serial.print(BOARD_TAG);
     Serial.println("boot");

@@ -137,53 +137,25 @@ Un sketch que necesite más margen tiene tres opciones: bajar la velocidad,
 subir `SERIAL_RX_BUFFER_SIZE` o `Serial.setRxBufferSize()` antes de `begin()`, o
 mantener el bucle por debajo del tiempo de llenado de la tabla.
 
-### TTL directo: dejar RX y TX en su nivel de reposo
+### TTL directo: la librería nunca toca los pines del UART
 
-Un transceptor RS-485 mantiene el pin RX del controlador siempre en un nivel
-definido, así que nada queda flotante.  **El TTL directo entre placas no tiene
-esa pieza**: el pin receptor solo se maneja mientras la otra placa transmite, y
-entre medias queda abierto.  Una línea UART descansa en ALTO, así que un pin
-abierto es ruido, y el ruido es un bit de arranque espurio que se come la
-cabecera de la trama.
+`RtuPort` y `AsciiPort` no configuran **ningún pin de la línea serie**.  Es
+deliberado.  `pinMode()` sobre un pin que un UART está usando lo desconecta del
+periférico: en ESP32 el pin sale de la matriz GPIO y la línea queda muda; en STM32
+sale de la función alternativa y el receptor deja de ver nada.
 
-Medido con un ESP32-S3 (maestro) por TTL directo a un STM32F411 (esclavo), 9600
-8E1, una petición cada 50 ms:
+Medido con un ESP32-S3 por TTL directo a un STM32F411 a 9600 8E1:
 
-| Configuración | Peticiones respondidas |
+| Configuración | Resultado |
 |---|---|
-| ningún pin definido | **81 %** |
-| pull-up en el RX del maestro | 97 % |
+| `pinMode(rx, INPUT_PULLUP)` dentro de `begin()` | **0 de 198** peticiones respondidas |
+| sin tocar ningún pin | **1000 de 1000** |
 
-El esclavo nunca tuvo la culpa: respondió 1458 de 1458 peticiones mientras el
-maestro daba por corruptas el 19 % de las tramas, y los bytes que faltaban eran
-siempre los primeros (`01 03 04`).
+Un transceptor RS-485 maneja los pines del controlador siempre, así que con él no
+hay nada que hacer; una línea TTL directa necesita que los pines queden
+exactamente como los dejó el UART.  Si una placa necesita un pull-up en una línea
+que no comparte con un periférico, lo pone el sketch, no la librería.
 
-Es una **opción de configuración, activa por defecto**:
-
-```cpp
-// Config.h.  Ponlo a 0 para compilar el manejo fuera.
-#define MODBUS_HOLD_SERIAL_PINS_IDLE 1
-```
-
-La opción necesita saber los dos pines, así que `RtuPort` y `AsciiPort` los
-aceptan:
-
-```cpp
-modbus::RtuPort port(Serial1, -1, modbus::DePolarity::ActiveHigh, 9600);
-// ... en setup(), antes o después de Serial1.begin(): begin() los aplica
-port.setRxPin(16);   // INPUT_PULLUP: la línea descansa en ALTO
-port.setTxPin(17);   // OUTPUT, reposo en ALTO: nunca flotando
-port.begin();
-```
-
-| Ajuste | Efecto |
-|---|---|
-| opción `1`, pines dados | RX con pull-up y TX en reposo ALTO (por defecto) |
-| opción `1`, pines `-1` | nada: los pines son del driver de la UART, lo correcto con transceptor |
-| opción `0` | el código se compila fuera, digan lo que digan los pines |
-
-Los dos pines valen `-1` por defecto, así que un sketch que no los llame se
-comporta igual que antes.
 
 ## Hooks
 

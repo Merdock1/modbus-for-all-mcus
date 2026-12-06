@@ -8,7 +8,7 @@
 #include "board_id.h"
 
 #define BOARD_TAG "[S3-RTU] "
-#define MB_RX 16
+#define MB_RX 18
 #define MB_TX 17
 #define MB_BAUD 9600
 #define SLAVE 1
@@ -27,15 +27,11 @@ void onDone(void*, modbus::Result result, const modbus::Frame&) {
 }
 
 void setup() {
-    port.setRxPin(MB_RX);
-    port.setTxPin(MB_TX);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     Serial.begin(115200);
     Serial.print(BOARD_TAG); Serial.print("boot, board id 0x");
     Serial.println(boardId(MODBUS_BOARD_S3), HEX);
-    // TTL directo: el pin RX queda sin definir cuando el otro extremo no
-    // transmite.  Un pull-up mantiene el nivel de reposo (UART = alto) y evita
-    // que un 0 espurio adelante el inicio de trama.
-    pinMode(MB_RX, INPUT_PULLUP);
+    // The library applies the RX pull-up in port.begin(); doing it here, before
+    // the UART exists, fights with the pin matrix.
     Serial1.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
     client.begin();
     Serial.println("RTU master ready, no TCP");

@@ -1,4 +1,4 @@
-// Battery E on the S3: Gateway TCP:502 <-> RTU on UART1 (GPIO16/17).
+// Battery E on the S3: Gateway TCP:502 <-> RTU on UART1 (GPIO17 TX / GPIO18 RX).
 // The F411 slave is on A2/A3 at 9600 8E1, unit 1.
 #include <Arduino.h>
 #include <WiFi.h>
@@ -10,7 +10,7 @@
 // Every console line carries this tag, so a log says which board spoke.
 #define BOARD_TAG "[S3-GW] "
 
-#define MB_RX 16
+#define MB_RX 18
 #define MB_TX 17
 #define MB_BAUD 9600
 
@@ -21,8 +21,6 @@ modbus::TcpServer downstream(502);
 modbus::Gateway gateway(downstream, upstream, millis, 500);
 
 void setup() {
-    upstream.setRxPin(MB_RX);
-    upstream.setTxPin(MB_TX);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     Serial.begin(115200);
     // Policy: this firmware says which board it is, so a capture is readable
     // on its own.  A gateway has no register map of its own to stamp, so the

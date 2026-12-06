@@ -8,7 +8,7 @@
 // Every console line carries this tag, so a log says which board spoke.
 #define BOARD_TAG "[MAXREGS] "
 
-#define MB_RX 16
+#define MB_RX 18
 #define MB_TX 17
 #define MB_BAUD 9600
 #define COUNT 125
@@ -23,8 +23,6 @@ modbus::RtuPort port(Serial1, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Server server(port, bank, 1);
 
 void setup() {
-    port.setRxPin(MB_RX);
-    port.setTxPin(MB_TX);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     Serial.begin(115200);
     Serial.print(BOARD_TAG);
     Serial.println("boot");

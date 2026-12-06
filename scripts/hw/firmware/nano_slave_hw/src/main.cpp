@@ -22,8 +22,6 @@ modbus::RtuPort port(Serial, -1, modbus::DePolarity::ActiveHigh, 9600);
 modbus::Server server(port, bank, 1);
 
 void setup() {
-    port.setRxPin(0);
-    port.setTxPin(1);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     for (uint8_t i = 0; i < 8; i++) hr[i] = static_cast<uint16_t>(0x3000 + i);
     hr[0] = boardId(MODBUS_BOARD_NANO);
     for (uint8_t i = 0; i < 4; i++) ir[i] = static_cast<uint16_t>(0x4000 + i);
