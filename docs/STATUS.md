@@ -143,6 +143,17 @@ Every claim of the external report was reproduced with probes
 - **E7-1/E7-2** ESP32 `begin(baud, config, rxPin, txPin)`; poll line 22 → 17 B
   on AVR (`EasyRtuMaster` on Uno 1099 → 1079 B, guarded by `static_assert`).
 
+## R8-1 on hardware (2026-12-05)
+
+The receiver used to time frame boundaries from the moment it read each byte, so
+a `loop()` longer than 1.5 characters looked like a gap on the wire.  The host
+probe showed 0 of 50 answers once the loop took 1 ms.
+
+Confirmed on a board, not just in the probe: `f411_slave_slow` is the same slave
+with `delay(2)` in `loop()`, behind the S3 gateway.  The auditor battery passes
+**36 of 36**, 200 direct requests pass **200 of 200**, and the gateway reports
+`RTU rxF=1333 frame=0 crc=0`.  Evidence in `local/bench-results/`.
+
 ## Known limits / not production-ready
 
 1. **TLS handshake** against OpenSSL is not executed in CI; ESP32 TLS server is

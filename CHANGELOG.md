@@ -22,6 +22,9 @@ in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
   the CRC decides.  **Behaviour change:** a sketch with a slow `loop()` starts
   answering; the limit is now the UART receive buffer (64 B on AVR, 256 B on
   ESP32), documented in `docs/PROTOCOL.md`.  Cost: one `bool` of RAM.
+  Confirmed on hardware: a slave with `delay(2)` in `loop()` passes 36 of 36 of
+  the audit battery and 200 of 200 requests, where the old receiver answered 0
+  of 50 once the loop took 1 ms.
 - **A9-2** `TcpServerPort` asks `connected()` only when the next piece of the
   frame has not arrived yet.  On Arduino-ESP32 `connected()` reads `errno` after a
   zero-length `recv()`, and a `recv()` that returns data does not clear it, so a

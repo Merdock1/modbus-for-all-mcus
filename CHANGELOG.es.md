@@ -18,6 +18,9 @@ que los encontró.  Informes: `audits/ModbusForAllMCUs-recepcion-rtu-y-banco-202
   en el caso ambiguo decide el CRC.  **Cambio de comportamiento:** un sketch con
   `loop()` lento empieza a responder; el límite pasa a ser el búfer de recepción
   de la UART (64 B en AVR, 256 B en ESP32), documentado en `docs/es/PROTOCOL.md`.
+  Confirmado en hardware: un esclavo con `delay(2)` en `loop()` pasa 36 de 36 de
+  la batería de auditoría y 200 de 200 peticiones, donde el receptor anterior
+  respondía 0 de 50 en cuanto el bucle tardaba 1 ms.
   Coste: un `bool` de RAM.
 - **A9-2** `TcpServerPort` consulta `connected()` sólo cuando todavía no llegó el
   trozo de trama que se espera.  En Arduino-ESP32 `connected()` lee `errno` tras un
