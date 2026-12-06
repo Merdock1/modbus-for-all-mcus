@@ -64,6 +64,13 @@ void AsciiPort::resetFrame() {
     frame_.size = 0;
 }
 bool AsciiPort::begin() {
+#if MODBUS_HOLD_SERIAL_PINS_IDLE
+    if (rxPin_ >= 0) pinMode(static_cast<uint8_t>(rxPin_), INPUT_PULLUP);
+    if (txPin_ >= 0) {
+        pinMode(static_cast<uint8_t>(txPin_), OUTPUT);
+        digitalWrite(static_cast<uint8_t>(txPin_), HIGH);
+    }
+#endif
     if (dePin_ >= 0) {
         pinMode(static_cast<uint8_t>(dePin_), OUTPUT);
         digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);

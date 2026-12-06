@@ -34,6 +34,17 @@ que los encontró.  Informes: `audits/ModbusForAllMCUs-recepcion-rtu-y-banco-202
 
 ### Añadido
 
+- **Pines RX y TX para una línea TTL directa.** `RtuPort::setRxPin()` pone un
+  `INPUT_PULLUP` en la línea de recepción y `setTxPin()` deja la de transmisión en
+  su reposo ALTO, así que ninguna queda flotante.  Un transceptor RS-485 lo hace
+  solo; el TTL directo entre placas no, y un pin flotante convierte el ruido en un
+  bit de arranque que se come la cabecera de la trama.  Medido con un ESP32-S3 por
+  TTL directo a un STM32F411: 81 % de peticiones respondidas antes, 97 % con el
+  pull-up en el RX, y el esclavo respondía 1458 de 1458 desde el principio.  Es
+  una opción de configuración, `MODBUS_HOLD_SERIAL_PINS_IDLE` en `Config.h`,
+  activa por defecto; los pines valen -1 por defecto, así que un sketch que no los
+  nombre se comporta igual que antes.  `AsciiPort` tiene el mismo par.
+
 - `PortStats::disconnects`: cierres de conexión que el servidor TCP no pidió.
 - Dos pruebas de regresión para R8-1 (`test_rtu_slow_loop_still_receives_*`) que
   fallan contra el receptor anterior.
