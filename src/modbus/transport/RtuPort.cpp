@@ -42,6 +42,22 @@ bool RtuPort::begin() {
         pinMode(static_cast<uint8_t>(dePin_), OUTPUT);
         digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);
     }
+    // Hold the receive line at its idle level (HIGH).  Wired TTL board to board
+    // has no transceiver doing it, and a floating RX turns noise into a stray
+    // start bit that eats the frame header (measured: 81 % -> 97 %).  The pin
+    // stays an input; the pull-up only defines the level when nothing drives it.
+#if MODBUS_HOLD_SERIAL_PINS_IDLE
+    if (rxPin_ >= 0) pinMode(static_cast<uint8_t>(rxPin_), INPUT_PULLUP);
+#endif
+    // Leave TX at the idle level instead of letting it float: an open TX holds
+    // the other board's RX at noise, which corrupts frames exactly like a
+    // floating RX does.  The UART re-drives the pin on the first write.
+#if MODBUS_HOLD_SERIAL_PINS_IDLE
+    if (txPin_ >= 0) {
+        pinMode(static_cast<uint8_t>(txPin_), OUTPUT);
+        digitalWrite(static_cast<uint8_t>(txPin_), HIGH);
+    }
+#endif
     rxLen_ = 0;
     pduLen_ = 0;
     tailLen_ = 0;

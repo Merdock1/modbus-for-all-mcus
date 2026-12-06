@@ -19,9 +19,12 @@ uint16_t coils[2000];
 modbus::RegisterBank::Block blocks[3];
 modbus::RegisterBank bank(blocks, 3);
 modbus::RtuPort port(Serial1, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
+
 modbus::Server server(port, bank, 1);
 
 void setup() {
+    port.setRxPin(MB_RX);
+    port.setTxPin(MB_TX);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     Serial.begin(115200);
     Serial.print(BOARD_TAG);
     Serial.println("boot");

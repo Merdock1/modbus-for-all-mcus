@@ -16,10 +16,13 @@
 
 // UART1 is opened in setup(), after the pins are known.
 modbus::RtuPort upstream(Serial1, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
+
 modbus::TcpServer downstream(502);
 modbus::Gateway gateway(downstream, upstream, millis, 500);
 
 void setup() {
+    upstream.setRxPin(MB_RX);
+    upstream.setTxPin(MB_TX);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     Serial.begin(115200);
     // Policy: this firmware says which board it is, so a capture is readable
     // on its own.  A gateway has no register map of its own to stamp, so the

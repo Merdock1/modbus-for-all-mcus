@@ -134,6 +134,53 @@ A sketch that needs more headroom has three options: lower the baud rate, raise
 `SERIAL_RX_BUFFER_SIZE` or `Serial.setRxBufferSize()` before `begin()`, or keep
 the loop shorter than the buffer fill time above.
 
+
+### Wired TTL: hold RX and TX at their idle levels
+
+An RS-485 transceiver drives the controller's RX pin all the time and holds the
+line in a defined state, so nothing floats.  **Wired TTL board to board has no
+such part**: the receiving pin is only driven while the other board transmits,
+and in between it is open.  A UART line rests HIGH, so an open pin means noise,
+and noise means a stray start bit that eats the frame header.
+
+Measured on an ESP32-S3 (master) wired TTL to an STM32F411 (slave), 9600 8E1,
+one request every 50 ms:
+
+| Configuration | Requests answered |
+|---|---|
+| neither pin defined | **81 %** |
+| RX pull-up on the master | 97 % |
+
+The slave was never at fault: it answered 1458 of 1458 requests while the master
+reported 19 % of the frames corrupt, and the bytes that went missing were always
+the first ones (`01 03 04`).
+
+This is a **configuration option, on by default**:
+
+```cpp
+// Config.h.  Set to 0 to compile the handling out.
+#define MODBUS_HOLD_SERIAL_PINS_IDLE 1
+```
+
+The option needs to know the two pins, so `RtuPort` and `AsciiPort` take them:
+
+```cpp
+modbus::RtuPort port(Serial1, -1, modbus::DePolarity::ActiveHigh, 9600);
+// ... in setup(), before or after Serial1.begin(): begin() applies them
+port.setRxPin(16);   // INPUT_PULLUP: the line rests HIGH
+port.setTxPin(17);   // OUTPUT, idle HIGH: never floating
+port.begin();
+```
+
+| Setting | Effect |
+|---|---|
+| option `1`, pins given | RX pulled up, TX driven idle HIGH (default) |
+| option `1`, pins `-1` | nothing happens: the UART driver owns them, right for a transceiver |
+| option `0` | the code is compiled out, whatever the pins say |
+
+Both pins default to `-1`, so a sketch that never calls them behaves exactly as
+before."
+
 ## Hooks
 
 ```cpp

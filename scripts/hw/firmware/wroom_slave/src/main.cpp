@@ -20,6 +20,7 @@ uint16_t di[8];
 modbus::RegisterBank::Block blocks[4];
 modbus::RegisterBank bank(blocks, 4);
 modbus::RtuPort port(Serial1, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
+
 modbus::Server server(port, bank, UNIT);
 
 // onWrite counters, to check the notification reaches the application once.
@@ -36,6 +37,8 @@ void onWrite(void*, modbus::Area, uint16_t address, uint16_t count) {
 #endif
 
 void setup() {
+    port.setRxPin(MB_RX);
+    port.setTxPin(MB_TX);   // TX idle HIGH, never floating;   // idle level for a wired TTL line
     Serial.begin(115200);
     Serial.print(BOARD_TAG);
     Serial.println("boot");
