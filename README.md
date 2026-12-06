@@ -181,3 +181,8 @@ different.
 BSD 3-Clause, see [LICENSE.txt](LICENSE.txt).  The 5.0 line is a new code base;
 the projects it grew from and the ideas it borrows are credited in
 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
+
+## Working rules
+
+What stays out of git, the board-identity policy and how to check before
+pushing are in [CONTRIBUTING.md](CONTRIBUTING.md).
