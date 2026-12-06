@@ -135,51 +135,25 @@ A sketch that needs more headroom has three options: lower the baud rate, raise
 the loop shorter than the buffer fill time above.
 
 
-### Wired TTL: hold RX and TX at their idle levels
+### Wired TTL: the library never touches the UART pins
 
-An RS-485 transceiver drives the controller's RX pin all the time and holds the
-line in a defined state, so nothing floats.  **Wired TTL board to board has no
-such part**: the receiving pin is only driven while the other board transmits,
-and in between it is open.  A UART line rests HIGH, so an open pin means noise,
-and noise means a stray start bit that eats the frame header.
+`RtuPort` and `AsciiPort` configure **no pin on the serial line**.  That is
+deliberate.  `pinMode()` on a pin a UART is using detaches the peripheral from it:
+on ESP32 the pin leaves the GPIO matrix and the line goes silent, on STM32 it
+leaves the alternate function and the receiver stops seeing anything.
 
-Measured on an ESP32-S3 (master) wired TTL to an STM32F411 (slave), 9600 8E1,
-one request every 50 ms:
+Measured on an ESP32-S3 wired TTL to an STM32F411 at 9600 8E1:
 
-| Configuration | Requests answered |
+| Configuration | Result |
 |---|---|
-| neither pin defined | **81 %** |
-| RX pull-up on the master | 97 % |
+| `pinMode(rx, INPUT_PULLUP)` inside `begin()` | **0 of 198** requests answered |
+| no pin touched | **1000 of 1000** |
 
-The slave was never at fault: it answered 1458 of 1458 requests while the master
-reported 19 % of the frames corrupt, and the bytes that went missing were always
-the first ones (`01 03 04`).
+An RS-485 transceiver drives the controller's pins all the time, so there is
+nothing to do either way; a wired TTL line needs the pins left exactly as the
+UART set them.  If a board needs a pull-up on a line it does not share with a
+peripheral, the sketch sets it, not the library.
 
-This is a **configuration option, on by default**:
-
-```cpp
-// Config.h.  Set to 0 to compile the handling out.
-#define MODBUS_HOLD_SERIAL_PINS_IDLE 1
-```
-
-The option needs to know the two pins, so `RtuPort` and `AsciiPort` take them:
-
-```cpp
-modbus::RtuPort port(Serial1, -1, modbus::DePolarity::ActiveHigh, 9600);
-// ... in setup(), before or after Serial1.begin(): begin() applies them
-port.setRxPin(16);   // INPUT_PULLUP: the line rests HIGH
-port.setTxPin(17);   // OUTPUT, idle HIGH: never floating
-port.begin();
-```
-
-| Setting | Effect |
-|---|---|
-| option `1`, pins given | RX pulled up, TX driven idle HIGH (default) |
-| option `1`, pins `-1` | nothing happens: the UART driver owns them, right for a transceiver |
-| option `0` | the code is compiled out, whatever the pins say |
-
-Both pins default to `-1`, so a sketch that never calls them behaves exactly as
-before."
 
 ## Hooks
 

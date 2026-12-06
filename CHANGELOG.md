@@ -35,18 +35,16 @@ in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
   parameter is `uint32_t` throughout.  **Compatibility:** any sketch passing a
   format wider than 8 bits now works; narrower values behave as before.
 
-### Added
+### Fixed
 
-- **RX and TX pins for a wired TTL line.** `RtuPort::setRxPin()` puts an
-  `INPUT_PULLUP` on the receive line and `setTxPin()` drives the transmit line to
-  its idle HIGH, so neither is left floating.  An RS-485 transceiver does this on
-  its own; wired TTL board to board does not, and a floating pin turns noise into
-  a start bit that eats the frame header.  Measured on an ESP32-S3 talking TTL to
-  an STM32F411: 81 % of requests answered before, 97 % with the RX pull-up, and
-  the slave was answering 1458 of 1458 all along.  It is a configuration option,
-  `MODBUS_HOLD_SERIAL_PINS_IDLE` in `Config.h`, on by default; the pins default
-  to -1, so a sketch that never names them behaves exactly as before.
-  `AsciiPort` has the same pair.
+- **The RTU and ASCII ports configure no pin of the serial line.**  `pinMode()`
+  on a pin a UART is using detaches the peripheral from it: on ESP32 the pin
+  leaves the GPIO matrix and the line goes silent, on STM32 it leaves the
+  alternate function and the receiver sees nothing.  Measured on an ESP32-S3
+  wired TTL to an STM32F411: with the call, 0 of 198 requests answered; without
+  it, 1000 of 1000.  `test_rtu_does_not_touch_uart_pins` locks it in.
+
+### Added
 
 - `PortStats::disconnects`: connection closes the TCP server did not request.
 - Two regression tests for R8-1 (`test_rtu_slow_loop_still_receives_*`) that fail
