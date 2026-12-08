@@ -83,3 +83,25 @@ RTOS rules for the current library:
 4. Record the measured numbers in this file and `docs/AVR.md`.
 5. Do not claim a feature for a board unless it compiles and fits with the
    application's reserve.
+
+### ESP32 over WiFi: turn off modem sleep
+
+`WiFi.setSleep(false)` in `setup()`, before the server starts.  Modem sleep parks the
+radio between beacons, so a request can wait for the next wake-up.  Measured on an
+ESP32-CAM serving Modbus TCP, one connection:
+
+| | median | p95 | p99 | max | stalls over 100 ms |
+|---|---|---|---|---|---|
+| sleep on (default) | 7.12 ms | 13.76 | 20.56 | 127.3 ms | 1 |
+| sleep off | 7.08 ms | 13.38 | 19.22 | 84.8 ms | 0 |
+
+Over 10 000 requests the difference is in the tail, which is where it hurts:
+
+| | throughput | last 500 max | errors |
+|---|---|---|---|
+| sleep on | 117.6 req/s | **1055.2 ms** | 0 |
+| sleep off | 121.5 req/s | **27.2 ms** | 0 |
+
+The median barely moves; the second-long stall goes away.  Any ESP32 that answers Modbus
+over WiFi should disable modem sleep -- a server or a gateway.  It costs nothing and it
+is a line in the sketch, not in the library.

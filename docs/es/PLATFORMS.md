@@ -82,3 +82,25 @@ Reglas para RTOS con la librería actual:
 4. Registrar las cifras en este archivo y en [`AVR.md`](AVR.md).
 5. No anunciar una función para una placa hasta que compile y quepa dejando
    reserva para la aplicación.
+
+### ESP32 por WiFi: desactivar el ahorro de energía del módem
+
+`WiFi.setSleep(false)` en `setup()`, antes de arrancar el servidor.  El ahorro de energía
+aparca la radio entre balizas, así que una petición puede esperar al siguiente despertar.
+Medido en una ESP32-CAM sirviendo Modbus TCP, una conexión:
+
+| | mediana | p95 | p99 | max | atascos >100 ms |
+|---|---|---|---|---|---|
+| ahorro activo (por defecto) | 7,12 ms | 13,76 | 20,56 | 127,3 ms | 1 |
+| ahorro desactivado | 7,08 ms | 13,38 | 19,22 | 84,8 ms | 0 |
+
+Sobre 10 000 peticiones la diferencia está en la cola, que es donde duele:
+
+| | caudal | max de las últimas 500 | errores |
+|---|---|---|---|
+| ahorro activo | 117,6 pet/s | **1055,2 ms** | 0 |
+| ahorro desactivado | 121,5 pet/s | **27,2 ms** | 0 |
+
+La mediana apenas se mueve; el atasco de un segundo desaparece.  Cualquier ESP32 que
+responda Modbus por WiFi debería desactivar el ahorro del módem — servidor o pasarela.
+No cuesta nada y es una línea en el sketch, no en la librería.
