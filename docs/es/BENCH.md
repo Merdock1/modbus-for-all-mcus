@@ -120,3 +120,38 @@ que una captura nunca deje dudas de quién respondió.
 
 Después se confirmó que las units 1 y 2 comparten un par de cables con paridades
 distintas, contestando cada una sólo a su unidad.
+
+### Modbus TCP en el ESP8266, y actualizaciones por aire
+
+`scripts/hw/firmware/esp8266_tcp_ota`: Modbus TCP en 502, endpoint de actualización en
+`:80/update`, identidad `HR0 = 0xB006`, y los mismos contadores en HR16..HR23 que las
+placas RTU.  Medido el 2026-12-08, ip 192.168.1.31:
+
+| Comprobación | Resultado |
+|---|---|
+| 100 peticiones en una conexión | **100/100** |
+| Latencia, Nagle activo | mediana 50,1 ms, p95 60,5 ms |
+| Latencia, tras `setNoDelay` | **mediana 5,4 ms**, p95 9,7 ms |
+
+Los 50 ms eran Nagle reteniendo la respuesta pequeña hasta que se confirmara el
+segmento anterior, con el par retrasando ese ACK.  La librería ahora desactiva Nagle
+en la conexión aceptada cuando el tipo de cliente tiene `setNoDelay()`, detectado en
+tiempo de compilación para no afectar a las pruebas de host ni a clientes sin él.
+
+#### Actualizar por aire
+
+`espota` no funciona detrás de un firewall que descarta por defecto: pide a la placa
+que llame de vuelta a un puerto del PC, y esa llamada se bloquea, así que la
+herramienta dice "No response from device" con la placa perfectamente sana.  Un
+endpoint HTTP invierte la dirección:
+
+```bash
+curl -F "firmware=@.pio/build/esp8266tcp/firmware.bin" http://<ip>/update
+```
+
+`-F` (multipart) es obligatorio; `--data-binary` hace que el servidor bufferice todo
+el cuerpo como formulario y falla.  Verificado moviendo un registro marcador: HR1 pasó
+de 0x9001 a 0x9101 tras la subida.
+
+Esto importa sobre todo en placas cuyo módulo RS-485 está en RX0/TX0: grabar por USB
+obliga a desconectar el módulo cada vez, y por aire se queda donde está.

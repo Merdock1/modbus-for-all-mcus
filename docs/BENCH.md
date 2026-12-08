@@ -206,3 +206,37 @@ capture never leaves a doubt about who answered.
 
 Units 1 and 2 were later confirmed sharing one pair of wires with different
 parities, each answering only its own unit.
+
+### Modbus TCP on the ESP8266, and updates over the air
+
+`scripts/hw/firmware/esp8266_tcp_ota`: Modbus TCP on 502, HTTP update endpoint on
+`:80/update`, identity `HR0 = 0xB006`, and the same counters at HR16..HR23 as the RTU
+boards.  Measured 2026-12-08, ip 192.168.1.31:
+
+| Check | Result |
+|---|---|
+| 100 requests on one connection | **100/100** |
+| Latency, Nagle on | median 50.1 ms, p95 60.5 ms |
+| Latency, after `setNoDelay` | **median 5.4 ms**, p95 9.7 ms |
+
+The 50 ms was Nagle holding the small response until the previous segment was
+acknowledged, with the peer delaying that ACK.  The library now turns Nagle off on an
+accepted connection when the client type has `setNoDelay()`, detected at compile time
+so the host tests and clients without it are unaffected.
+
+#### Updating over the air
+
+`espota` does not work behind a default-drop firewall: it asks the board to call back
+to a port on the PC, and that call is blocked, so the tool reports "No response from
+device" while the board is fine.  An HTTP endpoint inverts the direction:
+
+```bash
+curl -F "firmware=@.pio/build/esp8266tcp/firmware.bin" http://<ip>/update
+```
+
+`-F` (multipart) is required; `--data-binary` makes the server buffer the whole body
+as a form and fails.  Verified by moving a marker register: HR1 went 0x9001 to 0x9101
+after the upload.
+
+This matters most for boards whose RS-485 module sits on RX0/TX0: flashing over USB
+means unplugging the module every time, and over the air it stays where it is.
