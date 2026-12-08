@@ -31,6 +31,7 @@ compile() {
 }
 echo "Building examples"
 compile RtuServer uno 1600
+compile RtuServerDeRe uno 1700
 compile RtuServerOnWrite uno 1800
 compile EasyRtuSlave uno 1800
 compile EasyRtuMaster uno 1900

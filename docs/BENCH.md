@@ -133,7 +133,7 @@ WROOM_PORT=/dev/ttyUSB1 bash audits/hw/run_bench.sh
 An ESP8266, an Ethernet shield, a classic MAX485 with DE, a long RS-485 run, and a
 TLS server on a board.  Rows 8-12 of `docs/TEST_MATRIX.md` need them.
 
-### Two slaves on one bus, each with its own parity
+### Two slaves on one bus: mixed parity is a bench observation, not a supported setup
 
 Measured 2026-12-08 with two Nanos on one A/B pair:
 
@@ -142,14 +142,26 @@ Measured 2026-12-08 with two Nanos on one A/B pair:
 | Nano 1, MAX485 with manual DE/RE | 1 | 8N1 | 0xB001 | **51/51**, soak 200/200 |
 | Nano 2, auto-direction on the hardware UART | 2 | 8E1 | 0xB005 | **51/51**, soak 200/200 |
 
-They **can** share one pair of wires with different parities, and an earlier note
-here said the opposite.  What matters is only that each slave answers its own unit:
-the master speaks the parity of the unit it is addressing, and the other slave drops
-the frame.  A frame for unit 2 at 8N1 gets no answer, and one for unit 1 at 8E1 gets
-no answer either.
+Both answered while sharing one pair of wires, **but that is not a configuration to
+copy**.  A serial bus expects every device on it to use the same line settings, and this
+bench run only worked because of a property of the AVR software UART:
 
-The real limits are elsewhere: the board on the hardware UART loses its console, and
-both lose the programming path while the module sits on D0/D1.
+> SoftwareSerial does not check parity and does not check the stop bit.  It reads the
+> eight data bits, which are identical in 8N1 and 8E1, and hands them up.  So the 8N1
+> slave processes the whole 8E1 stream as if it were its own, CRC included.
+
+The proof is in the same measurement: a request sent at 8E1 to unit 1, which is 8N1,
+**came back** — as a frame the master could not read.  It should have been silence.  What
+kept the two boards apart was the unit number, not the parity.
+
+The honest summary is therefore the opposite of an earlier note here: mixed parity is
+not supported.  What the bench shows is that an 8N1 SoftwareSerial slave will quietly
+take part in 8E1 traffic, which is a reason to be careful, not a feature.  A gateway
+makes the point by itself: it speaks one parity on the bus, and
+`local/bench-results/20261208-s3-cliente-gateway/` records the 8N1 slave answering
+`0x0B` through it.
+
+Use one parity for the whole bus.
 
 ### Reading the counters without a console
 

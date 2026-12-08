@@ -131,6 +131,37 @@ GPIO numbers below are for the ESP32 family; `PA2` is STM32 port A pin 2.
 | ESP32 <-> AVR board | **no** | 5 V on the AVR side, use a shifter or RS-485 |
 | STM32 <-> AVR board | **no** | same reason |
 
+## RS-485 transceiver wiring (MAX485 and friends)
+
+A MAX485 has four logic pins on the MCU side: `RO` (receiver out, to the MCU RX), `DI`
+(driver in, from the MCU TX), `DE` (driver enable, active high) and `RE` (receiver
+enable, active low).  Modules differ in how much of that they expose.
+
+| Module | What to wire | What the sketch does |
+|---|---|---|
+| Auto-direction (most cheap modules) | `RO` -> RX, `DI` -> TX, VCC, GND. No direction pin. | `RtuPort(serial, -1, ...)` |
+| Manual, `DE` and `RE` bridged on the board | `RO`, `DI`, plus the one direction pin | `RtuPort(serial, dePin, ...)` |
+| Manual, `DE` and `RE` separate | `RO`, `DI`, `DE` and `RE` | `RtuPort(serial, dePin, ...)` then `setReceiverEnablePin(rePin, false)` |
+
+The last case is the one that catches people: with `RE` left floating the receiver may
+stay off, and the port hears nothing at all while transmitting fine.  `setReceiverEnablePin`
+drives both lines together, so transmit asserts `DE` and releases `RE`, and receive does
+the opposite.
+
+```cpp
+SoftwareSerial bus(A2, A3);                       // RO on A2, DI on A3
+modbus::RtuPort port(bus, 9, modbus::DePolarity::ActiveHigh, 9600);  // DE = D9
+port.setReceiverEnablePin(10, false);             // RE = D10, active low
+```
+
+`setReceiverEnablePin` exists on `RtuPort`.  `AsciiPort` does not have it yet, so an
+ASCII link with a separate `RE` still needs the two pins bridged in hardware, and the
+easy layer (`ModbusRtuSlave`, `ModbusRtuMaster`) does not expose the port, so it cannot
+set it either -- use `RtuPort` directly if you need it.
+
+**Measured on the bench** (Nano, MAX485 with `DE` on D9 and `RE` on D10, 9600 8N1): the
+auditor battery passes 51 of 51 and a soak of 500 of 500.
+
 ## What was not verified on hardware
 
 - RS-485 transceivers and the `DePolarity` switching: the library was tested

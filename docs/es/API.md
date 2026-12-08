@@ -432,6 +432,12 @@ AsciiPort(HardwareSerial&, ...); // sólo Arduino
 void setBaudrate(uint32_t);
 void setInterFrameTime(uint32_t microseconds);
 void setInterCharacterTimeout(uint32_t milliseconds); // ASCII
+
+// Los módulos tipo MAX485 sacan DE y RE por separado.  Con sólo DE no alcanza:
+// con RE en alto el receptor queda apagado y el puerto no oye nada.  Esto mueve
+// las dos líneas juntas: transmitir => DE activo y RE liberado, recibir => lo
+// contrario.  reDirect sigue el mismo sentido que deDirect.
+void setReceiverEnablePin(int16_t rePin, bool reDirect = false);
 ```
 
 RTU usa CRC-16, ADU de 4..256 bytes, framing t3.5 y guarda t1.5 intra-trama.
@@ -460,6 +466,16 @@ void onAccept(AcceptCallback, void* context = nullptr);
 void setPeerRole(uint8_t slot, uint8_t role);
 CLIENT* clientAt(uint8_t slot);
 ```
+
+`disconnects()` cuenta las conexiones que el servidor tuvo que descartar, para que una
+corrida de banco distinga un par callado de uno roto.
+
+**Nagle está desactivado.**  Tanto `TcpServerPort` (al aceptar) como `TcpClientPort` (al
+conectar) llaman a `setNoDelay(true)` cuando el tipo de cliente lo tiene, detectado en
+tiempo de compilación para que cualquier otro cliente compile igual.  Sin eso una
+petición o respuesta pequeña puede esperar decenas de milisegundos: medido en un
+servidor ESP8266, una conexión, la mediana pasó de 50,1 ms a 5,4 ms, y en un cliente
+ESP32-S3 de unos 312 ms a 46 ms.
 
 MBAP longitud 2..254, protocol id 0; las tramas parciales se almacenan y los
 timeouts de inactividad/trama parcial cierran la conexión. `task()` acepta como
@@ -522,6 +538,11 @@ agrega holding registers.
 | `MODBUS_EASY_BLOCKS` | 4 | 4 |
 | `MODBUS_EASY_SLOW_AFTER` | 3 | 3 |
 | `MODBUS_EASY_SLOW_MS` | 5000 | 5000 |
+
+`MODBUS_SMALL_RAM` es el interruptor que decide los valores por defecto de AVR de la
+tabla: lee `RAMEND - RAMSTART <= 2048`, así que sigue la RAM real de la pieza y no su
+nombre.  Eso es lo que hace que un clon de 2 KB con otro nombre de chip se comporte como
+una pieza de 2 KB.  Defínelo tú sólo para anular esa medición.
 
 En ATmega328P/168, reactivar un grupo opcional emite `#warning` porque compite
 con el sketch por 2 KB de RAM. Define la macro antes de incluir la librería o en

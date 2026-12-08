@@ -45,7 +45,7 @@ Arduino Nano + MAX485 (esclavo, driver enable manual, medido el 2026-12-08)
 ESP32-WROOM (esclavo)
   GPIO17 (TX) ──▶ RX del adaptador   GPIO18 (RX) ◀── TX del adaptador  GND ── GND
 
-### Dos esclavos en un bus, cada uno con su paridad
+### Dos esclavos en un bus: paridad mixta es una observación de banco, no una configuración soportada
 
 Medido el 2026-12-08 con dos Nanos en el mismo par A/B:
 
@@ -54,14 +54,27 @@ Medido el 2026-12-08 con dos Nanos en el mismo par A/B:
 | Nano 1, MAX485 con DE/RE manual | 1 | 8N1 | 0xB001 | **51/51**, soak 200/200 |
 | Nano 2, auto-dirección en el UART de hardware | 2 | 8E1 | 0xB005 | **51/51**, soak 200/200 |
 
-**Sí pueden** compartir un par de cables con paridades distintas, y una nota anterior
-aquí decía lo contrario.  Lo único que importa es que cada esclavo conteste a su
-propia unidad: el maestro habla la paridad de la unidad a la que se dirige, y el otro
-esclavo descarta la trama.  Una trama para la unit 2 en 8N1 no recibe respuesta, y una
-para la unit 1 en 8E1 tampoco.
+Los dos contestaron compartiendo un par de cables, **pero eso no es una configuración
+que convenga copiar**.  Un bus serie espera que todos sus dispositivos usen los mismos
+ajustes de línea, y esta corrida solo funcionó por una propiedad del UART por software
+del AVR:
 
-Los límites reales están en otro sitio: la placa con el UART de hardware pierde la
-consola, y las dos pierden la vía de programación mientras el módulo esté en D0/D1.
+> SoftwareSerial no verifica la paridad ni el bit de parada.  Lee los ocho bits de datos,
+> que son idénticos en 8N1 y en 8E1, y los entrega.  Así, el esclavo en 8N1 procesa todo
+> el tráfico 8E1 como si fuera suyo, CRC incluido.
+
+La prueba está en la misma medición: una petición enviada en 8E1 a la unit 1, que está en
+8N1, **recibió respuesta** — una trama que el maestro no podía leer.  Debería haber sido
+silencio.  Lo que separó a las dos placas fue el número de unidad, no la paridad.
+
+El resumen honesto es por tanto lo contrario de una nota anterior de este documento: la
+paridad mixta **no está soportada**.  Lo que el banco muestra es que un esclavo 8N1 con
+SoftwareSerial participa en silencio del tráfico 8E1, y eso es una razón para tener
+cuidado, no una función.  Una pasarela lo deja claro por sí sola: habla una sola paridad
+en el bus, y `local/bench-results/20261208-s3-cliente-gateway/` registra al esclavo 8N1
+contestando `0x0B` a través de ella.
+
+Usa una sola paridad en todo el bus.
 
 ### Leer los contadores sin consola
 

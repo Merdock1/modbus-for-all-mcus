@@ -139,3 +139,34 @@ STM32.
 - TLS: la librería no tiene servidor TLS para ESP32, así que haría falta un PC o
   un ESP8266 como contraparte.
 - Todo lo demás listado arriba se midió en las placas que nombra cada sección.
+
+## Cableado del transceptor RS-485 (MAX485 y similares)
+
+Un MAX485 tiene cuatro pines lógicos del lado del MCU: `RO` (salida del receptor, al RX
+del MCU), `DI` (entrada del driver, desde el TX del MCU), `DE` (habilitación del driver,
+activo alto) y `RE` (habilitación del receptor, activo bajo).  Los módulos se diferencian
+en cuánto de eso sacan.
+
+| Módulo | Qué cablear | Qué hace el sketch |
+|---|---|---|
+| Auto-dirección (la mayoría de los baratos) | `RO` -> RX, `DI` -> TX, VCC, GND. Sin pin de dirección. | `RtuPort(serial, -1, ...)` |
+| Manual, `DE` y `RE` puenteados en la placa | `RO`, `DI`, y el único pin de dirección | `RtuPort(serial, dePin, ...)` |
+| Manual, `DE` y `RE` separados | `RO`, `DI`, `DE` y `RE` | `RtuPort(serial, dePin, ...)` y luego `setReceiverEnablePin(rePin, false)` |
+
+El último caso es el que atrapa: con `RE` flotando el receptor puede quedar apagado, y el
+puerto no oye absolutamente nada aunque transmita bien.  `setReceiverEnablePin` mueve las
+dos líneas juntas: transmitir activa `DE` y libera `RE`, y recibir hace lo contrario.
+
+```cpp
+SoftwareSerial bus(A2, A3);                       // RO en A2, DI en A3
+modbus::RtuPort port(bus, 9, modbus::DePolarity::ActiveHigh, 9600);  // DE = D9
+port.setReceiverEnablePin(10, false);             // RE = D10, activo bajo
+```
+
+`setReceiverEnablePin` existe en `RtuPort`.  `AsciiPort` todavía no lo tiene, así que un
+enlace ASCII con `RE` separado sigue necesitando puentear los dos pines en hardware, y la
+capa fácil (`ModbusRtuSlave`, `ModbusRtuMaster`) no expone el puerto, así que tampoco
+puede configurarlo: usa `RtuPort` directamente si lo necesitas.
+
+**Medido en el banco** (Nano, MAX485 con `DE` en D9 y `RE` en D10, 9600 8N1): la batería
+del auditor pasa 51 de 51 y un soak de 500 de 500.

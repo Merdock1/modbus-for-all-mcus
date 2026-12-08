@@ -464,6 +464,12 @@ AsciiPort(HardwareSerial&, ...); // Arduino only
 void setBaudrate(uint32_t);
 void setInterFrameTime(uint32_t microseconds);
 void setInterCharacterTimeout(uint32_t milliseconds); // ASCII
+
+// MAX485-style modules bring DE and RE out separately.  DE alone is not enough:
+// RE held high keeps the receiver off, and the port hears nothing.  This drives
+// both lines together: transmit => DE asserted and RE released, receive => the
+// opposite.  reDirect follows the same sense as deDirect.
+void setReceiverEnablePin(int16_t rePin, bool reDirect = false);
 ```
 
 RTU uses CRC-16, 4..256 byte ADUs, t3.5 framing and a t1.5 intra-frame guard.
@@ -491,6 +497,15 @@ void onAccept(AcceptCallback, void* context = nullptr);
 void setPeerRole(uint8_t slot, uint8_t role);
 CLIENT* clientAt(uint8_t slot);
 ```
+
+`disconnects()` counts connections the server had to drop, so a bench run can tell a
+quiet peer from a broken one.
+
+**Nagle is off.**  Both `TcpServerPort` (on accept) and `TcpClientPort` (on connect)
+call `setNoDelay(true)` when the client type has it, found by compile-time detection so
+any other client compiles unchanged.  Without it a small request or response can wait
+for tens of milliseconds: measured on an ESP8266 server, one connection, the median went
+from 50.1 ms to 5.4 ms, and on an ESP32-S3 client from about 312 ms to 46 ms.
 
 MBAP length 2..254, protocol id 0; partial frames are buffered and idle/partial
 timeouts close the connection.  `task()` accepts at most `kMaxTcpClients` new
@@ -554,6 +569,11 @@ holding registers are aggregated today.
 | `MODBUS_EASY_BLOCKS` | 4 | 4 |
 | `MODBUS_EASY_SLOW_AFTER` | 3 | 3 |
 | `MODBUS_EASY_SLOW_MS` | 5000 | 5000 |
+
+`MODBUS_SMALL_RAM` is the switch that decides the AVR defaults above: it reads
+`RAMEND - RAMSTART <= 2048`, so it follows the part's real RAM instead of its name. That
+is what makes a 2 KB clone with a different chip name behave like a 2 KB part. Set it
+yourself only to override that measurement.
 
 On ATmega328P/168, re-enabling an optional group emits a `#warning` because it
 competes with the sketch for 2 KB of RAM.  Define the macro before including the
