@@ -9,12 +9,12 @@ Status legend: **done** = covered by host tests *and* measured on a board;
 | # | Combination | What is tested | Status |
 |---|---|---|---|
 | 1 | **RTU -> RTU** | `RtuPort` bytes + CRC + t3.5, Client + Server | **done, on hardware**: ESP32-S3 client to STM32F411 server, 1000 of 1000 requests in 60 s |
-| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, split header | server on hardware; **`TcpClientPort` host only** (only the TLS client ran on a board) |
+| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, split header | **done, on hardware**: ESP32-S3 client to the ESP8266 gateway; server side measured with **4 concurrent sockets**, 45/45 |
 | 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response | **host only**: no such gateway firmware exists in `scripts/hw/firmware/` |
 | 4 | **TCP -> RTU** | Reverse gateway: TCP request to RTU client, response with original TCP transaction id | **done, on hardware** |
 | 5 | **RTU bytes** | good/bad CRC, t3.5, 256/257-byte limit, noise, broadcast | **done, on hardware** |
 | 6a | **ASCII** | client/server bytes, LRC, bad LRC ignored, delimiter change | host |
-| 6 | **TCP bytes** | MBAP, split header, partial-PDU timeout, malformed headers, several clients | **partial**: this is exactly what failed as B-2; the split-frame check passes 30/30 after A9-2 |
+| 6 | **TCP bytes** | MBAP, split header, partial-PDU timeout, malformed headers, several clients | **done, on hardware**: split header after A9-2, and 1/2/3/4 simultaneous sockets on an ESP32-CAM, 45/45. One edge remains: opening four sockets in a burst right after the first one can drop that first connection |
 | 7 | **TLS -> TLS** | real handshake, mutual authentication, MBAP over TLS | **done, on hardware** (ESP32 client to a PC server; no TLS server on ESP32) |
 | 8 | **RTU -> TLS** | Gateway RTU server to TLS client | pending |
 | 9 | **TLS -> RTU** | Gateway TLS server to RTU client | ESP8266 only; pending |
@@ -67,3 +67,23 @@ validation, callback suppression on send failure and per-request timeout.
 
 Rows 1-4 are host tests in `test/test_core/test_core.cpp`; rows 1-2 also have
 byte-level tests in `test/test_rtu` and `test/test_tcp`.
+
+## Measured on 2026-12-08
+
+One RS-485 pair of wires shared by four slaves, plus WiFi nodes above them.
+
+| Unit | Board | Transport | Identity | Battery |
+|---|---|---|---|---|
+| 1 | Arduino Nano (LGT8F328P) | SoftwareSerial, 9600 **8N1** | `0xB001` | **51/51**, 18/18 alternated |
+| 2 | Arduino Nano | hardware UART, 9600 **8E1** | `0xB005` | **51/51**, 18/18 alternated |
+| 3 | ESP8266 | (now the gateway, no longer a slave) | `0xB006` | 51/51 as a slave before the change |
+| 4 | STM32F411 | USART2 A2/A3, 9600 8E1 | `0xB004` | **51/51**, 18/18 alternated |
+| - | ESP8266 gateway | TCP :502 <-> RTU 9600 8E1 | - | 36 ms per read from the PC; unit 1 answers `0x0B` because the gateway speaks one parity and that slave is 8N1 |
+| - | ESP32-S3 client | `TcpClientPort` over WiFi | `0xB003` | median 46 ms per transaction |
+| - | ESP32-CAM | `TcpServerPort`, WiFi only | `0xB002` | 35/36, soak 200/200, up to 4 concurrent sockets |
+
+Nagle, measured rather than assumed: `setNoDelay` took the server from a 50.1 ms median
+to 5.4 ms (web GUI client) and the S3 client from about 312 ms to 46 ms.
+
+Over the air: both ESP8266 and ESP32 serve HTTP updates on `:80/update`. `espota` is not
+used — it needs a call back to a port on the PC and a default-drop firewall blocks it.

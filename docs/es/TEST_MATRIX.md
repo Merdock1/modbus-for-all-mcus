@@ -9,12 +9,12 @@ Leyenda: **hecho** = cubierto por pruebas de host *y* medido en placa;
 | # | Combinación | Qué se prueba | Estado |
 |---|---|---|---|
 | 1 | **RTU -> RTU** | bytes de `RtuPort`, CRC y t3.5, Client + Server | **parcial**: servidor en placa con `loop()` lento (36/36 y 200/200); maestro en placa sólo FC03 |
-| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, cabecera partida | servidor en placa; **`TcpClientPort` sólo host** |
+| 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, cabecera partida | **hecho, en hardware**: cliente ESP32-S3 contra la pasarela ESP8266; el servidor medido con **4 conexiones simultáneas**, 45/45 |
 | 3 | **RTU -> TCP** | la pasarela mapea la unidad RTU a la TCP, reenvía la PDU y devuelve la respuesta | **sólo host**: ese firmware no existe (la pasarela del banco es TCP -> RTU) |
 | 4 | **TCP -> RTU** | pasarela inversa: petición TCP al cliente RTU, respuesta con el identificador original | **hecho, en hardware** |
 | 5 | **Bytes RTU** | CRC bueno y malo, t3.5, límite de 256/257 bytes, ruido, difusión | **hecho, en hardware** |
 | 6a | **ASCII** | bytes de cliente y servidor, LRC, LRC malo ignorado, cambio de delimitador | host |
-| 6 | **Bytes TCP** | MBAP, cabecera partida, tiempo límite de PDU parcial, cabeceras mal formadas, varias conexiones | **parcial**: es lo que fallaba como B-2; la trama partida pasa 30/30 tras A9-2 |
+| 6 | **Bytes TCP** | MBAP, cabecera partida, tiempo límite de PDU parcial, cabeceras mal formadas, varias conexiones | **hecho, en hardware**: cabecera partida tras A9-2 y 1/2/3/4 sockets simultáneos en una ESP32-CAM, 45/45. Queda un borde: abrir cuatro sockets en ráfaga justo después del primero puede cerrar esa primera conexión |
 | 7 | **TLS -> TLS** | handshake real, autenticación mutua, MBAP sobre TLS | **hecho, en hardware** (cliente ESP32 contra un servidor en el PC; el ESP32 no tiene servidor TLS) |
 | 8 | **RTU -> TLS** | servidor RTU de la pasarela al cliente TLS | pendiente |
 | 9 | **TLS -> RTU** | servidor TLS de la pasarela al cliente RTU | sólo ESP8266; pendiente |
@@ -60,3 +60,24 @@ Las comprobaciones de CONF §9 (unidad 255, primera y última dirección, bloque
 máximo, desbordamiento), los límites de FC03/FC10/FC17 y una prueba de fuzz de
 PDU de 5000 tramas están en `test/test_core`.  La recepción RTU tiene una prueba
 de fuzz de flujo aleatorio de 5000 tramas en `test/test_rtu`.
+
+## Medido el 2026-12-08
+
+Un solo par de cables RS-485 compartido por cuatro esclavos, y nodos WiFi por encima.
+
+| Unit | Placa | Transporte | Identidad | Batería |
+|---|---|---|---|---|
+| 1 | Arduino Nano (LGT8F328P) | SoftwareSerial, 9600 **8N1** | `0xB001` | **51/51**, 18/18 alternado |
+| 2 | Arduino Nano | UART de hardware, 9600 **8E1** | `0xB005` | **51/51**, 18/18 alternado |
+| 3 | ESP8266 | (ahora es la pasarela, ya no es esclavo) | `0xB006` | 51/51 como esclavo antes del cambio |
+| 4 | STM32F411 | USART2 A2/A3, 9600 8E1 | `0xB004` | **51/51**, 18/18 alternado |
+| - | Pasarela ESP8266 | TCP :502 <-> RTU 9600 8E1 | - | 36 ms por lectura desde el PC; la unit 1 contesta `0x0B` porque la pasarela habla una sola paridad y ese esclavo es 8N1 |
+| - | Cliente ESP32-S3 | `TcpClientPort` por WiFi | `0xB003` | mediana 46 ms por transacción |
+| - | ESP32-CAM | `TcpServerPort`, sólo WiFi | `0xB002` | 35/36, soak 200/200, hasta 4 sockets simultáneos |
+
+Nagle, medido y no supuesto: `setNoDelay` llevó al servidor de una mediana de 50,1 ms a
+5,4 ms y al cliente del S3 de unos 312 ms a 46 ms.
+
+Por aire: tanto el ESP8266 como el ESP32 sirven actualizaciones HTTP en `:80/update`. No
+se usa `espota`: necesita una llamada de vuelta a un puerto del PC y un cortafuegos que
+descarta por defecto lo bloquea.
