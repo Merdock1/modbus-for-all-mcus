@@ -60,3 +60,22 @@ El UART de hardware cuesta la consola *y* la vía de programación mientras el m
 RS-485 está en D0/D1: el CH340 va cableado a esos pines, así que su TX y el RO del
 módulo manejan D0 a la vez, y el bootloader responde `not in sync`.  Quita el módulo
 de D0/D1 para grabar.
+
+### Leer los contadores sin consola
+
+En estas placas la consola USB muere en cuanto el lado RS-485 trabaja, así que los
+dos esclavos del banco copian sus contadores a registros de retención.  Una lectura
+de HR16..HR23 es todo el monitor, por el mismo bus, desde cualquier maestro:
+
+| Registro | Valor |
+|---|---|
+| HR16 + HR17 | `rxBytes`, mitad baja y alta (32 bits) |
+| HR18 | `rxFrames` |
+| HR19 | `crcErrors` |
+| HR20 | `framingErrors` |
+| HR21 | `requests` atendidas |
+| HR22 | `responses` enviadas |
+| HR23 | `overrunErrors` |
+
+HR0 sigue siendo la identidad de la placa y de HR1 en adelante sigue el mapa que
+esperan las baterías.

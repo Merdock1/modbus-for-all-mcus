@@ -148,3 +148,21 @@ The hardware UART costs the console *and* the programming path while the RS-485
 module is on D0/D1: the CH340 is wired to those pins, so its TX and the module's RO
 both drive D0, and the bootloader answers `not in sync`.  Unplug the module from
 D0/D1 to flash.
+
+### Reading the counters without a console
+
+On these boards the USB console dies as soon as the RS-485 side is busy, so both
+bench slaves mirror their counters into holding registers.  One poll of HR16..HR23
+is the whole monitor, over the same bus, from any master:
+
+| Register | Value |
+|---|---|
+| HR16 + HR17 | `rxBytes`, low then high half (32 bit) |
+| HR18 | `rxFrames` |
+| HR19 | `crcErrors` |
+| HR20 | `framingErrors` |
+| HR21 | `requests` served |
+| HR22 | `responses` sent |
+| HR23 | `overrunErrors` |
+
+HR0 stays the board identity and HR1 onwards stays the map the batteries expect.
