@@ -7,6 +7,8 @@
 # compiled different feature switches than the rest of the program -- on a Mega that is
 # two views of the same struct with different sizes.
 #
+# It must run after anything that installs the avr toolchain (the AVR RAM budget step
+# builds with it, so order matters in CI).
 # This compiles a file that includes ONLY Config.h, for both a small and a large AVR,
 # and asserts the answer.
 set -euo pipefail

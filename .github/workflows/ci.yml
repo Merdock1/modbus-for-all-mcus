@@ -34,10 +34,11 @@ jobs:
             g++ -std=gnu++11 -Wall -Wextra -Wconversion -Wsign-conversion \
                 -Wshadow -Werror -Isrc -Itest/stubs -c "$f" -o "/tmp/$(basename "$f").o"
           done
-      - name: AVR configuration (MODBUS_SMALL_RAM by RAM, not by include order)
-        run: ./scripts/check_avr_config.sh
       - name: AVR RAM/stack budget
         run: ./scripts/avr_budget.sh
+      - name: AVR configuration (MODBUS_SMALL_RAM by RAM, not by include order)
+        # After the budget step: building it is what installs the avr toolchain.
+        run: ./scripts/check_avr_config.sh
       - name: Documented figures match the measurements
         run: ./scripts/check_figures.sh
       - name: Host interoperability
