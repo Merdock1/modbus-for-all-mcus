@@ -38,6 +38,8 @@ jobs:
         run: ./scripts/check_avr_config.sh
       - name: AVR RAM/stack budget
         run: ./scripts/avr_budget.sh
+      - name: Documented figures match the measurements
+        run: ./scripts/check_figures.sh
       - name: Host interoperability
         run: ./scripts/interop_test.sh
 

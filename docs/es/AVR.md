@@ -9,8 +9,8 @@ variantes en CI y falla por encima de 1600 B estáticos o 400 B de peor marco.
 
 | Elemento | Bytes |
 |---|---:|
-| RAM estática (`RtuServer` equivalente) | 664 / 2048 |
-| RAM libre para pila | 1384 |
+| RAM estática (`RtuServer` equivalente) | 668 / 2048 |
+| RAM libre para pila | 1380 |
 | Marco `Pdu::process` | 90 |
 | Marco `Server::task` | 6 |
 | Marco `RtuPort::parse` | 7 |
@@ -21,7 +21,7 @@ directamente en su único `Frame` y `Server` lo procesa **in situ**. Un
 `RtuPort::task()` no vuelve a leer mientras `receive()` no haya entregado la
 trama pendiente. FC14/15 se compilan fuera por defecto. `RegisterBank` sólo
 guarda descriptores de bloque; el ejemplo `RtuServer` con 2 holding + 1 bobina
-mide 676 B.
+mide 668 B.
 
 ## ASCII, una UART
 
@@ -48,7 +48,7 @@ trama del puerto. Cabe con más margen que antes, pero no agregues búferes
 grandes en el camino del cliente.
 
 Los ejemplos educativos `RtuClient`/`AsciiClient` añaden temporizador de sondeo
-y LED de resultado: 984 B y 996 B. La tabla anterior es el programa mínimo del
+y LED de resultado: 983 B y 991 B. La tabla anterior es el programa mínimo del
 presupuesto.
 
 ## Configuración
