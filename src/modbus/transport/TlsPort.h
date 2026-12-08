@@ -28,6 +28,7 @@ class TlsClientPort : public Port {
     void setRole(uint8_t role) { role_ = role; }
     bool connect(const char* host, uint16_t port = 802) {
         if (!client_.connect(host, port)) return false;
+        setNoDelayIfSupported(client_, 0);   // same reason as TcpClientPort: small frames
         peer_ = 1;
         peerPort_ = port;
         resetConnection();
@@ -35,6 +36,7 @@ class TlsClientPort : public Port {
     }
     bool connect(IPAddress ip, uint16_t port = 802) {
         if (!client_.connect(ip, port)) return false;
+        setNoDelayIfSupported(client_, 0);   // same reason as TcpClientPort: small frames
         peer_ = 1;
         peerPort_ = port;
         resetConnection();
