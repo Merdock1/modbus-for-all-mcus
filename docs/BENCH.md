@@ -166,3 +166,23 @@ is the whole monitor, over the same bus, from any master:
 | HR23 | `overrunErrors` |
 
 HR0 stays the board identity and HR1 onwards stays the map the batteries expect.
+
+### A Nano on the hardware UART cannot receive while the USB is plugged in
+
+The Nano's USB bridge is wired to D0/D1, the same pins the hardware UART uses.  Put
+an RS-485 module on those pins and two drivers end up on D0: the module's `RO` and
+the CH340's `TX`.  The CH340 wins, so the MCU never sees what arrives on the bus.
+
+Measured on an auto-direction module at 9600 8E1, 2026-12-08:
+
+| Direction | Result |
+|---|---|
+| TX, MCU to bus: 2238 bytes in 20 s | **perfect**: 373 clean `UNA2\r\n` runs, 0 stray bytes |
+| RX, bus to MCU | **nothing**: the slave never hears a request |
+
+So a Nano on the hardware UART works as a *transmitter* with USB attached, and as
+a *slave* only when it is powered without USB (external 5 V on VIN/5V).  Keeping
+the USB attached means dropping to `SoftwareSerial`, which is 8N1 and cannot share
+a bus with 8E1 devices.
+
+Flashing also needs the module off D0/D1 for the same reason.

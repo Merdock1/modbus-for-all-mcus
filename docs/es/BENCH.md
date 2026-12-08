@@ -79,3 +79,24 @@ de HR16..HR23 es todo el monitor, por el mismo bus, desde cualquier maestro:
 
 HR0 sigue siendo la identidad de la placa y de HR1 en adelante sigue el mapa que
 esperan las baterías.
+
+### Un Nano con el UART de hardware no puede recibir con el USB puesto
+
+El puente USB del Nano va cableado a D0/D1, los mismos pines que usa el UART de
+hardware.  Si se pone un módulo RS-485 en esos pines, en D0 acaban dos drivers: el
+`RO` del módulo y el `TX` del CH340.  Gana el CH340, así que el microcontrolador
+nunca ve lo que llega por el bus.
+
+Medido con un módulo de auto-dirección a 9600 8E1, el 2026-12-08:
+
+| Dirección | Resultado |
+|---|---|
+| TX, del MCU al bus: 2238 bytes en 20 s | **perfecto**: 373 secuencias `UNA2\r\n` limpias, 0 bytes sueltos |
+| RX, del bus al MCU | **nada**: el esclavo nunca oye una petición |
+
+Así que un Nano con el UART de hardware sirve como *transmisor* con el USB puesto, y
+como *esclavo* solo si se alimenta sin USB (5 V externos en VIN/5V).  Mantener el USB
+obliga a bajar a `SoftwareSerial`, que es 8N1 y no puede compartir bus con
+dispositivos 8E1.
+
+Grabar también exige quitar el módulo de D0/D1 por el mismo motivo.
