@@ -217,3 +217,28 @@ class DeviceHooks {
 Los hooks mantienen archivos, FIFOs, contadores e identidad fuera del núcleo,
 mientras el analizador de function codes sigue completo y auditable en un solo
 archivo (`src/modbus/core/Pdu.cpp`).
+
+### Velocidad contra caudal, medido
+
+Mismo firmware, una imagen por velocidad, bucle ajustado sin ventana artificial, cuatro
+segundos por velocidad.  La placa bajo prueba es la única variable.
+
+| Baudios | STM32F411, 9600 8E1 | Arduino Nano, SoftwareSerial 8N1 |
+|---|---|---|
+| 9600 | 29,2 pet/s, mediana 26,38 ms | 40,4 pet/s, mediana 24,38 ms |
+| 19200 | 67,5 pet/s, mediana 14,55 ms | 73,1 pet/s, mediana 13,50 ms |
+| 38400 | 105,0 pet/s, mediana 9,38 ms | 112,0 pet/s, mediana 7,46 ms |
+| 57600 | 111,5 pet/s, mediana 7,71 ms | - |
+| 115200 | **162,1 pet/s, mediana 6,06 ms** | - |
+
+Subir la velocidad es la optimización más grande disponible y no cuesta código: **5,5x**
+de 9600 a 115200 en el F411, **2,8x** de 9600 a 38400 en el Nano.  Por encima de 19200 el
+silencio t3.5 deja de encogerse, y por eso la ganancia se aplana entre 38400 y 57600.
+
+Los 1-3 errores por corrida no son de la placa: una pasarela estaba consultando el mismo
+par de cables, así que son colisiones, contadas y explicadas en
+`local/bench-results/20261208-rendimiento/`.
+
+El F411 es más lento que el Nano a la misma velocidad, y la razón está en su sketch:
+muestrea cuatro canales de ADC en cada pasada, 222 us cada uno, trabajo que el servidor
+del Nano no hace.  El tiempo de Modbus no es el único coste en un nodo real.

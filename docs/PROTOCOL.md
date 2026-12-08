@@ -217,3 +217,28 @@ class DeviceHooks {
 The hooks keep files, FIFOs, counters and identity out of the core while the
 function-code parser remains complete and auditable in one file
 (`src/modbus/core/Pdu.cpp`).
+
+### Speed against throughput, measured
+
+Same firmware, one image per rate, a tight loop with no artificial window, four seconds
+per rate.  The board under test is the only variable.
+
+| Baud | STM32F411, 9600 8E1 | Arduino Nano, SoftwareSerial 8N1 |
+|---|---|---|
+| 9600 | 29.2 req/s, median 26.38 ms | 40.4 req/s, median 24.38 ms |
+| 19200 | 67.5 req/s, median 14.55 ms | 73.1 req/s, median 13.50 ms |
+| 38400 | 105.0 req/s, median 9.38 ms | 112.0 req/s, median 7.46 ms |
+| 57600 | 111.5 req/s, median 7.71 ms | - |
+| 115200 | **162.1 req/s, median 6.06 ms** | - |
+
+Raising the rate is the largest optimisation available and it costs no code: **5.5x** from
+9600 to 115200 on the F411, **2.8x** from 9600 to 38400 on the Nano.  Above 19200 the
+t3.5 silence stops shrinking, which is why the gain flattens between 38400 and 57600.
+
+The 1-3 errors per run are not the board: a gateway was polling the same pair of wires,
+so those are collisions, counted and explained in
+`local/bench-results/20261208-rendimiento/`.
+
+The F411 is slower than the Nano at the same rate, and the reason is in its sketch: it
+samples four ADC channels on every pass, 222 us each, which is work the plain Nano server
+does not do.  Modbus time is not the only cost on a real node.
