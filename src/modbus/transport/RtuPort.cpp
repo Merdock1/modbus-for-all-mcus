@@ -37,11 +37,21 @@ bool RtuPort::configureSerial(uint32_t baud, uint32_t config) {
     return false;
 #endif
 }
-bool RtuPort::begin() {
+void RtuPort::driveDriverLines(bool transmit) {
     if (dePin_ >= 0) {
-        pinMode(static_cast<uint8_t>(dePin_), OUTPUT);
-        digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);
+        // Active high (MAX485) drives DE high to transmit; ActiveLow inverts.
+        digitalWrite(static_cast<uint8_t>(dePin_), (transmit == deDirect_) ? HIGH : LOW);
     }
+    if (rePin_ >= 0) {
+        // MAX485 RE is active low: low enables reception, high disables it, so it
+        // ends up on the same level as DE and a bridged pair behaves identically.
+        digitalWrite(static_cast<uint8_t>(rePin_), (transmit == reDirect_) ? LOW : HIGH);
+    }
+}
+bool RtuPort::begin() {
+    if (dePin_ >= 0) pinMode(static_cast<uint8_t>(dePin_), OUTPUT);
+    if (rePin_ >= 0) pinMode(static_cast<uint8_t>(rePin_), OUTPUT);
+    driveDriverLines(false);   // receive
     // Neither UART pin is reconfigured here, on purpose.  pinMode() on a pin the
     // UART is using detaches the peripheral: on ESP32 it leaves the pin matrix
     // (the line went silent, 0 of 198 requests answered) and on STM32 it leaves
@@ -201,8 +211,8 @@ bool RtuPort::send(const Frame& frame) {
     }
     const uint8_t address = frame.unit;
     const uint16_t crc = crc16(address, frame.pdu, frame.size);
-    if (dePin_ >= 0) digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? HIGH : LOW);
-    if (dePin_ >= 0) delayMicroseconds(50);
+    driveDriverLines(true);
+    if (dePin_ >= 0 || rePin_ >= 0) delayMicroseconds(50);
     bool ok = stream_.write(address) == 1;
     if (ok) ok = stream_.write(frame.pdu, frame.size) == frame.size;
     if (ok) ok = stream_.write(static_cast<uint8_t>(crc & 0xFF)) == 1;
@@ -210,9 +220,9 @@ bool RtuPort::send(const Frame& frame) {
     stream_.flush();
     // TX also occupies the line: the next send must wait t3.5 from here.
     lastByteUs_ = static_cast<uint32_t>(micros());
-    if (dePin_ >= 0) {
+    if (dePin_ >= 0 || rePin_ >= 0) {
         delayMicroseconds(50);
-        digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);
+        driveDriverLines(false);
     }
     if (ok) {
         ++stats_.txFrames;

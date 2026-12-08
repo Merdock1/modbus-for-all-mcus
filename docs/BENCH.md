@@ -34,8 +34,13 @@ ESP32-S3 (gateway or master)        STM32F411 (slave)
 A cross of TX/RX and a **common ground**; without the ground nothing arrives and
 the receiver sees noise instead.  Both boards are 3.3 V, so no level shifting.
 
-Arduino Nano (slave, own USB as the bus when running nano_slave_hw)
-  D1 (TX) ──▶ adapter RX      D0 (RX) ◀── adapter TX       GND ── GND
+Arduino Nano + MAX485 (slave, manual driver enable, measured 2026-12-08)
+  MAX485 DI ──▶ D8    DE ──▶ D9    RE ──▶ D10    RO ──▶ D11
+  A/B ──▶ USB-RS485 adapter A/B      GND ── GND
+  9600 8N1: SoftwareSerial cannot do parity on AVR.
+  `RtuPort::setReceiverEnablePin(10)` drives RE together with DE, so the two pins
+  do not have to be bridged.  The board on the bench is an LGT8F328P clone with
+  Optiboot at 115200 (atmelavr/nanoatmega328new), not the LGT8F bootloader.
 
 ESP32-WROOM (slave)
   GPIO17 (TX) ──▶ adapter RX   GPIO18 (RX) ◀── adapter TX  GND ── GND

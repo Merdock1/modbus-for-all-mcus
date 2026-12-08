@@ -62,6 +62,15 @@ in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
 
 ### Added
 
+- **`RtuPort::setReceiverEnablePin()` for MAX485 modules with separate DE and RE.**
+  The library only drove a driver-enable pin, so a module that brings RE out on its
+  own pin had to be bridged by hand, and a floating RE leaves the receiver in an
+  undefined state: the transceiver never delivered RO to the MCU.  `RE` is now
+  driven together with `DE` (MAX485: DE active high, RE active low, so one level
+  governs both), with an option for modules that invert it.  Measured on a Nano
+  with a MAX485 over RS-485: `auditor_battery.py` 51 of 51 and a soak of 500
+  requests without a single error (median 23.3 ms, p95 29.2 ms).
+
 - `PortStats::disconnects`: connection closes the TCP server did not request.
 - Two regression tests for R8-1 (`test_rtu_slow_loop_still_receives_*`) that fail
   against the previous receiver.

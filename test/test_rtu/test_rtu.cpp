@@ -283,6 +283,52 @@ static void test_rtu_does_not_touch_uart_pins() {
     TEST_ASSERT_EQUAL_UINT32(0, g_rtuPinModes);   // no pin is configured at all
 }
 
+
+// A MAX485 module that brings DE and RE out separately: RE must follow DE, because
+// RE is active low and DE is active high, so one level means "transmit" for both.
+// Without this the caller has to bridge the pins, and a floating RE leaves the
+// receiver undefined -- measured on a Nano with a MAX485, RO never reached the MCU.
+static void test_rtu_receiver_enable_follows_de() {
+    extern unsigned long g_rtuPinWrites;
+    extern int g_rtuLastPinValue;
+    extern int g_rtuLastPinNumber;
+    Frame frame;
+    frame.unit = 1;
+    frame.size = 1;
+    frame.pdu[0] = 0x03;
+
+    FakeStream stream;
+    stream.peer = &stream;
+    RtuPort port(stream, 9, DePolarity::ActiveHigh, 9600);
+    port.setReceiverEnablePin(10);          // MAX485: RE active low
+    TEST_ASSERT_EQUAL_INT(10, port.receiverEnablePin());
+    g_rtuPinWrites = 0;
+    TEST_ASSERT_TRUE(port.begin());
+
+    // Idle: receiving, so DE low and RE low.
+    TEST_ASSERT_EQUAL_INT(10, g_rtuLastPinNumber);
+    TEST_ASSERT_EQUAL_INT(0, g_rtuLastPinValue);
+
+    // Before send: DE and RE were driven once each by begin().
+    TEST_ASSERT_EQUAL_UINT32(2, g_rtuPinWrites);
+    TEST_ASSERT_TRUE(port.send(frame));
+    // send() must drive both pins on the way out and both again on the way back,
+    // so four writes and never only the DE pin.
+    TEST_ASSERT_EQUAL_UINT32(6, g_rtuPinWrites);
+    TEST_ASSERT_EQUAL_INT(10, g_rtuLastPinNumber);
+    TEST_ASSERT_EQUAL_INT(0, g_rtuLastPinValue);
+}
+
+static void test_rtu_receiver_enable_can_be_active_high() {
+    extern int g_rtuLastPinValue;
+    FakeStream stream;
+    RtuPort port(stream, 9, DePolarity::ActiveHigh, 9600);
+    port.setReceiverEnablePin(10, true);    // inverted module
+    TEST_ASSERT_TRUE(port.begin());
+    // Receiving with an active-high RE means driving it high.
+    TEST_ASSERT_EQUAL_INT(1, g_rtuLastPinValue);
+}
+
 static void test_rtu_de_polarity() {
     extern unsigned long g_rtuPinWrites;
     extern int g_rtuLastPinValue;
@@ -332,6 +378,8 @@ int main(int, char**) {
     RUN_TEST(test_rtu_slow_loop_still_receives_115200);
     RUN_TEST(test_rtu_send_waits_t3_5_after_tx);
     RUN_TEST(test_rtu_does_not_touch_uart_pins);
+    RUN_TEST(test_rtu_receiver_enable_follows_de);
+    RUN_TEST(test_rtu_receiver_enable_can_be_active_high);
     RUN_TEST(test_rtu_de_polarity);
     return UNITY_END();
 }

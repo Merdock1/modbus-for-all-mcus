@@ -59,6 +59,15 @@ que los encontró.  Informes: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-ban
 
 ### Añadido
 
+- **`RtuPort::setReceiverEnablePin()` para módulos MAX485 con DE y RE separados.**
+  La librería sólo manejaba un pin de driver-enable, así que un módulo que saca RE
+  por su propia patilla había que puentearlo a mano, y un RE flotante deja el
+  receptor en estado indefinido: el transceptor nunca entregaba RO al
+  microcontrolador.  Ahora `RE` se mueve junto con `DE` (MAX485: DE activo alto, RE
+  activo bajo, así que un mismo nivel gobierna los dos), con opción para módulos que
+  lo invierten.  Medido en un Nano con MAX485 por RS-485: `auditor_battery.py` 51 de
+  51 y un soak de 500 peticiones sin un solo error (mediana 23,3 ms, p95 29,2 ms).
+
 - `PortStats::disconnects`: cierres de conexión que el servidor TCP no pidió.
 - Dos pruebas de regresión para R8-1 (`test_rtu_slow_loop_still_receives_*`) que
   fallan contra el receptor anterior.

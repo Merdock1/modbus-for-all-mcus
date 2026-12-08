@@ -26,13 +26,33 @@ class RtuPort : public Port {
     const PortStats& stats() const override { return stats_; }
     void resetStats() override { stats_ = PortStats(); }
     void discardInput() override;
+    /**
+     * Receiver-enable pin, for a MAX485-style module that brings DE and RE out on
+     * separate pins instead of tying them.  Without it the caller has to bridge
+     * the two pins with a wire, and a floating RE leaves the receiver in an
+     * undefined state: the transceiver never delivers RO to the MCU (measured on a
+     * Nano + MAX485, 2026-12-08).
+     *
+     * Active low is the MAX485 case: RE low enables the receiver.  With this set,
+     * begin() and send() drive RE together with DE, so one GPIO pair behaves as
+     * the single level a tied pair would see.
+     */
+    void setReceiverEnablePin(int16_t pin, bool activeHigh = false) {
+        rePin_ = pin;
+        reDirect_ = activeHigh;
+    }
+    int16_t receiverEnablePin() const { return rePin_; }
     void setBaudrate(uint32_t baud);
     void setInterFrameTime(uint32_t microseconds) { interFrameUs_ = microseconds; }
   private:
     void parse();
+    /** Drive DE and RE for transmit (true) or receive (false). */
+    void driveDriverLines(bool transmit);
     uint16_t crc16(uint8_t address, const uint8_t* data, uint16_t length) const;
     Stream& stream_;
     int16_t dePin_;
+    int16_t rePin_ = -1;
+    bool reDirect_ = false;   // MAX485: RE active low
     bool deDirect_;
     uint32_t baud_;
     uint32_t interFrameUs_;
