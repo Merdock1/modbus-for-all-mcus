@@ -1,6 +1,16 @@
 #pragma once
 #include <stdint.h>
 
+// RAMEND and RAMSTART come from here, and the size decision below reads them.  Without
+// this include the answer depended on whether <avr/io.h> had already been pulled in by
+// something else: a translation unit that included Config.h first fell into the
+// "AVR without RAMEND, assume small" branch and compiled different feature switches
+// than the rest of the program.  On Mega-class parts that means two views of the same
+// struct with different sizes.
+#if defined(__AVR__)
+  #include <avr/io.h>
+#endif
+
 // Memory and feature configuration.  Defaults keep an ATmega328P (Nano/Uno,
 // 2 KB RAM) usable for the RTU server/client base; 32-bit targets get the full
 // feature set.  Override any macro from the build or before including Modbus.h.
