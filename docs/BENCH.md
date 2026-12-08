@@ -188,3 +188,21 @@ the USB attached means dropping to `SoftwareSerial`, which is 8N1 and cannot sha
 a bus with 8E1 devices.
 
 Flashing also needs the module off D0/D1 for the same reason.
+
+### The three bench slaves, and what each one proves
+
+Measured 2026-12-08, every battery a soak of 200 requests through the same USB-RS485
+adapter (`auditor_battery.py`):
+
+| Unit | Board | Parity | HR0 | Adapter | Battery |
+|---|---|---|---|---|---|
+| 1 | Arduino Nano (LGT8F328P clone) | 8N1 | `0xB001` | MAX485 with manual DE/RE | **51/51** |
+| 2 | Arduino Nano (LGT8F328P clone) | 8E1 | `0xB005` | auto-direction | **51/51** |
+| 3 | ESP8266EX | 8E1 | `0xB006` | auto-direction | **51/51** |
+
+Three architectures (AVR, AVR again with a different UART path, Xtensa) and two
+adapter styles, all passing the same battery, each identifying itself in HR0 so a
+capture never leaves a doubt about who answered.
+
+Units 1 and 2 were later confirmed sharing one pair of wires with different
+parities, each answering only its own unit.

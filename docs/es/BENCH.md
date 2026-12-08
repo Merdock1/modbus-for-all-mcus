@@ -102,3 +102,21 @@ obliga a bajar a `SoftwareSerial`, que es 8N1 y no puede compartir bus con
 dispositivos 8E1.
 
 Grabar también exige quitar el módulo de D0/D1 por el mismo motivo.
+
+### Los tres esclavos del banco, y qué prueba cada uno
+
+Medido el 2026-12-08, cada batería con un soak de 200 peticiones por el mismo
+adaptador USB-RS485 (`auditor_battery.py`):
+
+| Unit | Placa | Paridad | HR0 | Adaptador | Batería |
+|---|---|---|---|---|---|
+| 1 | Arduino Nano (clon LGT8F328P) | 8N1 | `0xB001` | MAX485 con DE/RE manual | **51/51** |
+| 2 | Arduino Nano (clon LGT8F328P) | 8E1 | `0xB005` | auto-dirección | **51/51** |
+| 3 | ESP8266EX | 8E1 | `0xB006` | auto-dirección | **51/51** |
+
+Tres arquitecturas (AVR, AVR otra vez con otro camino de UART, Xtensa) y dos estilos
+de adaptador, todas pasando la misma batería, cada una identificándose en HR0 para
+que una captura nunca deje dudas de quién respondió.
+
+Después se confirmó que las units 1 y 2 comparten un par de cables con paridades
+distintas, contestando cada una sólo a su unidad.
