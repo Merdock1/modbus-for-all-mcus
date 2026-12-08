@@ -132,3 +132,19 @@ WROOM_PORT=/dev/ttyUSB1 bash audits/hw/run_bench.sh
 
 An ESP8266, an Ethernet shield, a classic MAX485 with DE, a long RS-485 run, and a
 TLS server on a board.  Rows 8-12 of `docs/TEST_MATRIX.md` need them.
+
+### Two slaves on one bus: parities must match
+
+A Nano on `SoftwareSerial` is 8N1 and a Nano on the hardware UART is 8E1, and the
+two cannot sit on the same pair of wires: asking an 8N1 slave in 8E1 returns
+garbage.  Measured 2026-12-08 with one Nano of each kind.
+
+| Both boards | Parity | Keeps the USB console | Talks to S3/F411 |
+|---|---|---|---|
+| `SoftwareSerial` | 8N1 | yes | **no** |
+| hardware UART | 8E1 | **no** | yes |
+
+The hardware UART costs the console *and* the programming path while the RS-485
+module is on D0/D1: the CH340 is wired to those pins, so its TX and the module's RO
+both drive D0, and the bootloader answers `not in sync`.  Unplug the module from
+D0/D1 to flash.
