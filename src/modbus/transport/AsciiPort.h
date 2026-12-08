@@ -12,6 +12,18 @@ namespace modbus {
  */
 class AsciiPort : public Port {
   public:
+    /**
+     * Receiver-enable pin, for a MAX485-style module that brings DE and RE out on
+     * separate pins.  Active low is the MAX485 case.  With this set, begin() and
+     * send() drive RE together with DE, exactly as RtuPort does -- without it a
+     * floating /RE leaves the receiver off and the port hears nothing.
+     */
+    void setReceiverEnablePin(int16_t pin, bool activeHigh = false) {
+        rePin_ = pin;
+        reDirect_ = activeHigh;
+    }
+    int16_t receiverEnablePin() const { return rePin_; }
+
     /** dePin = -1 means no driver-enable pin (auto-direction module). */
     AsciiPort(Stream& stream, int16_t dePin = -1, bool deDirect = true, uint32_t baud = 9600);
     /** Same, with a named polarity instead of a bool. */
@@ -42,12 +54,18 @@ class AsciiPort : public Port {
     static uint8_t lrc(const uint8_t* data, uint16_t length);
     static int8_t hexValue(char c);
     static void writeHex(Stream& stream, uint8_t value);
+    /** Drive DE and RE for transmit (true) or receive (false). */
+    void driveDriverLines(bool transmit);
     Stream& stream_;
 #if defined(ARDUINO)
     HardwareSerial* hardware_ = nullptr;
 #endif
     int16_t dePin_;
     bool deDirect_;
+    // The other half of a MAX485 pair, when the module brings DE and /RE out on two
+    // pins instead of tying them.  Same meaning and same levels as in RtuPort.
+    int16_t rePin_ = -1;
+    bool reDirect_ = false;
     uint32_t timeoutMs_;
     uint32_t lastCharMs_;
     uint8_t endDelimiter_ = '\n';

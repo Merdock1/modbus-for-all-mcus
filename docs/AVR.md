@@ -26,8 +26,8 @@ example with 2 holding + 1 coil measures 668 B.
 
 | Variant | Static RAM |
 |---|---:|
-| ASCII server | 676 B |
-| ASCII client | 991 B |
+| ASCII server | 679 B |
+| ASCII client | 994 B |
 
 ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 

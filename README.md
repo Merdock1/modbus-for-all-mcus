@@ -5,7 +5,7 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 **aggregator** built from small modules.
 
 > Status: **5.0.0-beta.2**. Core, services, RTU and TCP transports are
-> implemented; **153 host tests** (150 distinct) cover RTU/ASCII/TCP byte-level transports,
+> implemented; **155 host tests** (152 distinct) cover RTU/ASCII/TCP byte-level transports,
 > server, client, gateway, aggregator, application write policy, authorization
 > and the function-code set.  The base RTU server/client now fits an Arduino
 > Nano: 668 B server, 983 B client (see [docs/AVR.md](docs/AVR.md)).

@@ -27,8 +27,8 @@ mide 668 B.
 
 | Variante | RAM estática |
 |---|---:|
-| Servidor ASCII | 676 B |
-| Cliente ASCII | 991 B |
+| Servidor ASCII | 679 B |
+| Cliente ASCII | 994 B |
 
 ASCII se decodifica en streaming sobre un único `Frame`, sin búferes de 512/256
 bytes. El CR sólo se acepta inmediatamente antes del delimitador final.

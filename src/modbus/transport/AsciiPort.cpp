@@ -63,12 +63,21 @@ void AsciiPort::resetFrame() {
     crPending_ = false;
     frame_.size = 0;
 }
+void AsciiPort::driveDriverLines(bool transmit) {
+    if (dePin_ >= 0) {
+        digitalWrite(static_cast<uint8_t>(dePin_), (transmit == deDirect_) ? HIGH : LOW);
+    }
+    if (rePin_ >= 0) {
+        // MAX485 /RE is active low, so it sits on the same level as DE.
+        digitalWrite(static_cast<uint8_t>(rePin_), (transmit == reDirect_) ? LOW : HIGH);
+    }
+}
+
 bool AsciiPort::begin() {
     // UART pins are left to the peripheral; see the note in RtuPort::begin().
-    if (dePin_ >= 0) {
-        pinMode(static_cast<uint8_t>(dePin_), OUTPUT);
-        digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);
-    }
+    if (dePin_ >= 0) pinMode(static_cast<uint8_t>(dePin_), OUTPUT);
+    if (rePin_ >= 0) pinMode(static_cast<uint8_t>(rePin_), OUTPUT);
+    driveDriverLines(false);
     hasFrame_ = false;
     inFrame_ = false;
     crPending_ = false;
@@ -217,8 +226,8 @@ bool AsciiPort::send(const Frame& frame) {
     uint8_t sum = frame.unit;
     for (uint16_t i = 0; i < frame.size; ++i) sum = static_cast<uint8_t>(sum + frame.pdu[i]);
     const uint8_t check = static_cast<uint8_t>(-sum);
-    if (dePin_ >= 0) digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? HIGH : LOW);
-    if (dePin_ >= 0) delayMicroseconds(50);
+    driveDriverLines(true);
+    if (dePin_ >= 0 || rePin_ >= 0) delayMicroseconds(50);
     bool ok = stream_.write(static_cast<uint8_t>(':')) == 1;
     if (ok) writeHex(stream_, frame.unit);
     if (ok) {
@@ -228,9 +237,9 @@ bool AsciiPort::send(const Frame& frame) {
     if (ok) ok = stream_.write(static_cast<uint8_t>('\r')) == 1;
     if (ok) ok = stream_.write(endDelimiter_) == 1;
     stream_.flush();
-    if (dePin_ >= 0) {
+    if (dePin_ >= 0 || rePin_ >= 0) {
         delayMicroseconds(50);
-        digitalWrite(static_cast<uint8_t>(dePin_), deDirect_ ? LOW : HIGH);
+        driveDriverLines(false);
     }
     if (ok) {
         ++stats_.txFrames;

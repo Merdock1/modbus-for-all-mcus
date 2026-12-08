@@ -90,7 +90,7 @@ Ver [examples/README.md](examples/README.md) y la [documentación en español](d
 - La API 5.0 es incompatible con 4.x; es una reescritura en beta.
 - En ATmega328P: 32 registros por defecto, 2 transacciones pendientes y
   FC14/15/08/2B desactivadas por RAM. Medido: servidor RTU 668 B, cliente RTU
-  983 B, servidor ASCII 676 B, cliente ASCII 991 B.
+  983 B, servidor ASCII 679 B, cliente ASCII 994 B.
 - TCP requiere una pila de red; TLS requiere una placa de 32 bits y una pila TLS
   con autenticación mutua.
 - FC08, FC0B/0C, FC2B paginado y el cliente de diagnóstico están implementados

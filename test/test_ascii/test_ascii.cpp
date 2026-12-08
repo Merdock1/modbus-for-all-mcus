@@ -208,6 +208,46 @@ static void test_ascii_de_polarity() {
     TEST_ASSERT_EQUAL_INT(1, g_rtuLastPinValue);
 }
 
+// A11-4: AsciiPort needed the same RE handling as RtuPort.  With /RE left floating the
+// receiver can stay off and the port hears nothing while transmitting perfectly.
+static void test_ascii_receiver_enable_follows_de() {
+    extern unsigned long g_rtuPinWrites;
+    extern int g_rtuLastPinValue;
+    extern int g_rtuLastPinNumber;
+    Frame frame;
+    frame.unit = 1;
+    frame.size = 1;
+    frame.pdu[0] = 0x03;
+
+    FakeStream stream;
+    stream.peer = &stream;
+    AsciiPort port(stream, 9, DePolarity::ActiveHigh, 9600);
+    port.setReceiverEnablePin(10);          // MAX485: /RE active low
+    TEST_ASSERT_EQUAL_INT(10, port.receiverEnablePin());
+
+    g_rtuPinWrites = 0;
+    TEST_ASSERT_TRUE(port.begin());
+    // begin() drives both lines to receive: DE low, /RE low.
+    TEST_ASSERT_EQUAL_UINT32(2, g_rtuPinWrites);
+    TEST_ASSERT_EQUAL_INT(10, g_rtuLastPinNumber);
+    TEST_ASSERT_EQUAL_INT(0, g_rtuLastPinValue);
+
+    TEST_ASSERT_TRUE(port.send(frame));
+    // send() drives both on the way out and both again on the way back.
+    TEST_ASSERT_EQUAL_UINT32(6, g_rtuPinWrites);
+    TEST_ASSERT_EQUAL_INT(0, g_rtuLastPinValue);
+}
+
+static void test_ascii_receiver_enable_can_be_active_high() {
+    extern int g_rtuLastPinValue;
+    FakeStream stream;
+    stream.peer = &stream;
+    AsciiPort port(stream, 9, DePolarity::ActiveHigh, 9600);
+    port.setReceiverEnablePin(10, true);    // inverted module
+    TEST_ASSERT_TRUE(port.begin());
+    TEST_ASSERT_EQUAL_INT(1, g_rtuLastPinValue);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -221,6 +261,8 @@ int main(int, char**) {
     RUN_TEST(test_ascii_bad_lrc_is_ignored);
     RUN_TEST(test_ascii_cr_only_before_delimiter);
     RUN_TEST(test_ascii_de_polarity);
+    RUN_TEST(test_ascii_receiver_enable_follows_de);
+    RUN_TEST(test_ascii_receiver_enable_can_be_active_high);
     return UNITY_END();
 }
 #endif
