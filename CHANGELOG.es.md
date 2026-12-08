@@ -44,6 +44,19 @@ que los encontró.  Informes: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-ban
   un STM32F411: con la llamada, 0 de 198 peticiones respondidas; sin ella, 1000 de
   1000.  `test_rtu_does_not_touch_uart_pins` lo fija.
 
+### Corregido
+
+- **El interruptor de RAM pequeña ya no depende del nombre del chip.**  `Config.h`
+  decidía si compilar ficheros, identificación de dispositivo y diagnósticos con
+  `#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)`.  Un clon no
+  define eso: un LGT8F328P tiene los mismos 2 KB de RAM que un ATmega328P pero otro
+  core, así que las protecciones no se aplicaban y los ficheros seguían activos en
+  una placa que no puede pagarlo.  Ahora se le pregunta al compilador:
+  `((RAMEND - RAMSTART) <= 2048)`, que cubre el ATmega328P, el ATmega168 y
+  cualquier clon con el mismo presupuesto.  Verificado compilando el mismo sketch
+  para `atmelavr` y para `lgt8fx`: en las dos da RAM pequeña 1 y ficheros apagados.
+  Un Nano genuino no cambia (665 / 980 / 676 / 991 B).
+
 ### Añadido
 
 - `PortStats::disconnects`: cierres de conexión que el servidor TCP no pidió.

@@ -157,6 +157,46 @@ exactamente como los dejó el UART.  Si una placa necesita un pull-up en una lí
 que no comparte con un periférico, lo pone el sketch, no la librería.
 
 
+
+## Clones y el interruptor de RAM pequeña
+
+`Config.h` decide si los grupos de funciones opcionales (ficheros, identificación
+de dispositivo, diagnósticos) se compilan dentro.  Antes decidía por **nombre de
+chip**:
+
+```c
+#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+```
+
+Eso está mal para los clones.  Un **LGT8F328P** tiene los mismos 2 KB de RAM que un
+ATmega328P, pero su core no define `__AVR_ATmega328P__`, así que las protecciones de
+RAM pequeña no se aplicaban y `MODBUS_ENABLE_FILE_RECORDS` seguía activo en una
+placa que no puede pagarlo.  Encontrado en una placa WAVGAT/MiniEVB el 2026-12-08.
+
+Ahora se le pregunta al compilador cuánta RAM hay:
+
+```c
+#if defined(__AVR__) && defined(RAMEND) && defined(RAMSTART)
+  #define MODBUS_SMALL_RAM ((RAMEND - RAMSTART) <= 2048)
+#elif defined(__AVR__)
+  #define MODBUS_SMALL_RAM 1
+#else
+  #define MODBUS_SMALL_RAM 0   // no es AVR: juego completo de funciones
+#endif
+```
+
+| Placa | RAM | `MODBUS_SMALL_RAM` | Ficheros |
+|---|---|---|---|
+| ATmega328P (Nano, Uno) | 2 KB | 1 | apagado |
+| ATmega168 | 1 KB | 1 | apagado |
+| **LGT8F328P** (clon) | 2 KB | **1** | **apagado** |
+| ESP32, ESP8266, STM32 | >= 32 KB | 0 | activo |
+
+Las dos configuraciones están verificadas compilando el mismo sketch para
+`atmelavr` y para `lgt8fx`: en las dos `MODBUS_SMALL_RAM` vale 1 y
+`MODBUS_ENABLE_FILE_RECORDS` vale 0.  En un Nano genuino no cambia nada: el
+presupuesto AVR sigue en 665 / 980 / 676 / 991 B.
+
 ## Hooks
 
 ```cpp

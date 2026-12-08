@@ -47,6 +47,19 @@ in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
   wired TTL to an STM32F411: with the call, 0 of 198 requests answered; without
   it, 1000 of 1000.  `test_rtu_does_not_touch_uart_pins` locks it in.
 
+### Fixed
+
+- **The small-RAM switch no longer depends on the chip name.**  `Config.h` decided
+  whether to compile in file records, device identification and diagnostics with
+  `#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)`.  A clone does
+  not define those: an LGT8F328P has the same 2 KB of RAM as an ATmega328P but a
+  different core, so the protections never applied and file records stayed on in a
+  board that cannot afford them.  It now asks the toolchain:
+  `((RAMEND - RAMSTART) <= 2048)`, which covers the ATmega328P, the ATmega168 and
+  every clone with the same budget.  Verified by compiling the same sketch for
+  `atmelavr` and for `lgt8fx`: both give small-RAM 1 and file records off.  A
+  genuine Nano is unaffected (665 / 980 / 676 / 991 B).
+
 ### Added
 
 - `PortStats::disconnects`: connection closes the TCP server did not request.

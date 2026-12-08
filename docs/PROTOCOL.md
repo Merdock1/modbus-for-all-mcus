@@ -155,6 +155,48 @@ UART set them.  If a board needs a pull-up on a line it does not share with a
 peripheral, the sketch sets it, not the library.
 
 
+
+## Clones and the small-RAM switch
+
+`Config.h` decides whether the optional function groups (file records, device
+identification, diagnostics) are compiled in.  It used to decide by **chip name**:
+
+```c
+#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+```
+
+That is wrong for clones.  An **LGT8F328P** has the same 2 KB of RAM as an
+ATmega328P, but its core does not define `__AVR_ATmega328P__`, so the small-RAM
+protections never applied and `MODBUS_ENABLE_FILE_RECORDS` stayed on in a board
+that cannot afford it.  Found on a WAVGAT/MiniEVB board on 2026-12-08.
+
+The switch now asks the toolchain for the RAM it has:
+
+```c
+#if defined(__AVR__) && defined(RAMEND) && defined(RAMSTART)
+  #define MODBUS_SMALL_RAM ((RAMEND - RAMSTART) <= 2048)
+#elif defined(__AVR__)
+  #define MODBUS_SMALL_RAM 1
+#else
+  #define MODBUS_SMALL_RAM 0   // not an AVR: full feature set
+#endif
+```
+
+| Board | RAM | `MODBUS_SMALL_RAM` | File records |
+|---|---|---|---|
+| ATmega328P (Nano, Uno) | 2 KB | 1 | off |
+| ATmega168 | 1 KB | 1 | off |
+| **LGT8F328P** (clone) | 2 KB | **1** | **off** |
+| ESP32, ESP8266, STM32 | >= 32 KB | 0 | on |
+
+Both configurations were verified by compiling the same sketch for `atmelavr` and
+for `lgt8fx`: `MODBUS_SMALL_RAM` is 1 and `MODBUS_ENABLE_FILE_RECORDS` is 0 in both.
+Nothing changes on a genuine Nano: the AVR budget stays at 665 / 980 / 676 / 991 B.
+
+A board that is not detected still gets a warning from `Config.h` if it turns the
+groups on with a small RAM budget, so the next clone is a compile-time message
+instead of a runtime crash.
+
 ## Hooks
 
 ```cpp

@@ -41,10 +41,23 @@
   #define MODBUS_MAX_TCP_CLIENTS 4
 #endif
 
+// Small-RAM boards: ask the toolchain how much RAM there is instead of naming
+// chips.  An ATmega328P, an ATmega168 and a clone such as the LGT8F328P all have
+// 2 KB or less, and only the first of those three defines __AVR_ATmega328P__, so a
+// name test silently skipped the clones: MODBUS_ENABLE_FILE_RECORDS stayed on in a
+// board that cannot afford it.  Non-AVR targets keep the full feature set.
+#if defined(__AVR__) && defined(RAMEND) && defined(RAMSTART)
+  #define MODBUS_SMALL_RAM ((RAMEND - RAMSTART) <= 2048)
+#elif defined(__AVR__)
+  #define MODBUS_SMALL_RAM 1   /* AVR without RAMEND: assume the small budget */
+#else
+  #define MODBUS_SMALL_RAM 0
+#endif
+
 // Optional function-code groups.  Disable them on small AVRs to keep the
 // stack/ROM budget; the server answers IllegalFunction when compiled out.
 #ifndef MODBUS_ENABLE_FILE_RECORDS
-  #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+  #if MODBUS_SMALL_RAM
     #define MODBUS_ENABLE_FILE_RECORDS 0
   #else
     #define MODBUS_ENABLE_FILE_RECORDS 1
@@ -52,7 +65,7 @@
 #endif
 
 #ifndef MODBUS_ENABLE_DEVICE_ID
-  #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+  #if MODBUS_SMALL_RAM
     #define MODBUS_ENABLE_DEVICE_ID 0
   #else
     #define MODBUS_ENABLE_DEVICE_ID 1
@@ -60,7 +73,7 @@
 #endif
 
 #ifndef MODBUS_ENABLE_DIAGNOSTICS
-  #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+  #if MODBUS_SMALL_RAM
     #define MODBUS_ENABLE_DIAGNOSTICS 0
   #else
     #define MODBUS_ENABLE_DIAGNOSTICS 1
@@ -90,7 +103,7 @@
   #define MODBUS_ENABLE_ON_WRITE 1
 #endif
 
-#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
+#if MODBUS_SMALL_RAM
   #if MODBUS_ENABLE_FILE_RECORDS
     #warning "MODBUS_ENABLE_FILE_RECORDS consumes AVR stack/RAM; keep it disabled on 2 KB boards"
   #endif
