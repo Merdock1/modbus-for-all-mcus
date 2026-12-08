@@ -45,21 +45,23 @@ Arduino Nano + MAX485 (esclavo, driver enable manual, medido el 2026-12-08)
 ESP32-WROOM (esclavo)
   GPIO17 (TX) ──▶ RX del adaptador   GPIO18 (RX) ◀── TX del adaptador  GND ── GND
 
-### Dos esclavos en un bus: las paridades tienen que coincidir
+### Dos esclavos en un bus, cada uno con su paridad
 
-Un Nano con `SoftwareSerial` va a 8N1 y uno con el UART de hardware va a 8E1, y no
-pueden compartir el mismo par de cables: preguntar a un esclavo 8N1 en 8E1 devuelve
-basura.  Medido el 2026-12-08 con un Nano de cada tipo.
+Medido el 2026-12-08 con dos Nanos en el mismo par A/B:
 
-| Las dos placas | Paridad | Conserva la consola USB | Habla con S3/F411 |
-|---|---|---|---|
-| `SoftwareSerial` | 8N1 | sí | **no** |
-| UART de hardware | 8E1 | **no** | sí |
+| Placa | Unit | Paridad | HR0 | Batería |
+|---|---|---|---|---|
+| Nano 1, MAX485 con DE/RE manual | 1 | 8N1 | 0xB001 | **51/51**, soak 200/200 |
+| Nano 2, auto-dirección en el UART de hardware | 2 | 8E1 | 0xB005 | **51/51**, soak 200/200 |
 
-El UART de hardware cuesta la consola *y* la vía de programación mientras el módulo
-RS-485 está en D0/D1: el CH340 va cableado a esos pines, así que su TX y el RO del
-módulo manejan D0 a la vez, y el bootloader responde `not in sync`.  Quita el módulo
-de D0/D1 para grabar.
+**Sí pueden** compartir un par de cables con paridades distintas, y una nota anterior
+aquí decía lo contrario.  Lo único que importa es que cada esclavo conteste a su
+propia unidad: el maestro habla la paridad de la unidad a la que se dirige, y el otro
+esclavo descarta la trama.  Una trama para la unit 2 en 8N1 no recibe respuesta, y una
+para la unit 1 en 8E1 tampoco.
+
+Los límites reales están en otro sitio: la placa con el UART de hardware pierde la
+consola, y las dos pierden la vía de programación mientras el módulo esté en D0/D1.
 
 ### Leer los contadores sin consola
 

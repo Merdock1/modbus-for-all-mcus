@@ -133,21 +133,23 @@ WROOM_PORT=/dev/ttyUSB1 bash audits/hw/run_bench.sh
 An ESP8266, an Ethernet shield, a classic MAX485 with DE, a long RS-485 run, and a
 TLS server on a board.  Rows 8-12 of `docs/TEST_MATRIX.md` need them.
 
-### Two slaves on one bus: parities must match
+### Two slaves on one bus, each with its own parity
 
-A Nano on `SoftwareSerial` is 8N1 and a Nano on the hardware UART is 8E1, and the
-two cannot sit on the same pair of wires: asking an 8N1 slave in 8E1 returns
-garbage.  Measured 2026-12-08 with one Nano of each kind.
+Measured 2026-12-08 with two Nanos on one A/B pair:
 
-| Both boards | Parity | Keeps the USB console | Talks to S3/F411 |
-|---|---|---|---|
-| `SoftwareSerial` | 8N1 | yes | **no** |
-| hardware UART | 8E1 | **no** | yes |
+| Board | Unit | Parity | HR0 | Battery |
+|---|---|---|---|---|
+| Nano 1, MAX485 with manual DE/RE | 1 | 8N1 | 0xB001 | **51/51**, soak 200/200 |
+| Nano 2, auto-direction on the hardware UART | 2 | 8E1 | 0xB005 | **51/51**, soak 200/200 |
 
-The hardware UART costs the console *and* the programming path while the RS-485
-module is on D0/D1: the CH340 is wired to those pins, so its TX and the module's RO
-both drive D0, and the bootloader answers `not in sync`.  Unplug the module from
-D0/D1 to flash.
+They **can** share one pair of wires with different parities, and an earlier note
+here said the opposite.  What matters is only that each slave answers its own unit:
+the master speaks the parity of the unit it is addressing, and the other slave drops
+the frame.  A frame for unit 2 at 8N1 gets no answer, and one for unit 1 at 8E1 gets
+no answer either.
+
+The real limits are elsewhere: the board on the hardware UART loses its console, and
+both lose the programming path while the module sits on D0/D1.
 
 ### Reading the counters without a console
 
