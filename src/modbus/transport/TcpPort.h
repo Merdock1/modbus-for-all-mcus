@@ -307,6 +307,11 @@ class TcpClientPort : public Port {
     bool begin() override { return true; }
     bool connect(IPAddress ip, uint16_t port) {
         if (!client_.connect(ip, port)) return false;
+        // The client sends small requests too: with Nagle on, a request can sit until
+        // the previous segment is acknowledged.  The server side had this already;
+        // leaving it out here measured about 300 ms per transaction on an ESP32-S3
+        // talking to a gateway, against 36 ms from a PC on the same link.
+        setNoDelayIfSupported(client_, 0);
         peer_ = static_cast<uint32_t>(ip);
         peerIp_ = ip;
         peerPort_ = port;
