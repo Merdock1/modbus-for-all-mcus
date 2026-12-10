@@ -77,8 +77,7 @@ con la opción puesta así, FC 08 subfunción 00 contesta con eco; sin ella, con
 | arduino-cli | `--build-property "compiler.cpp.extra_flags=-DMODBUS_ENABLE_DIAGNOSTICS=1"` |
 | IDE de Arduino | un archivo `build_opt.h` al lado del sketch con `-DMODBUS_ENABLE_DIAGNOSTICS=1` (IDE 1.8.13 o posterior) |
 
-Las opciones y lo que cuesta cada una están en las tablas de arriba y en
-[FUNCTION_CODES.md](FUNCTION_CODES.md).
+Las opciones y lo que cuesta cada una están en las tablas de arriba y en [API.md](API.md).
 
 Sube los límites en Mega 2560 o en placas de 32 bits. Los ejemplos TCP necesitan
 pila de red y no son objetivo del Nano; TLS es físicamente inviable en AVR de

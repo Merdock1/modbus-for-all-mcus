@@ -19,7 +19,7 @@ There is no call to read one and no call to write one.
 | read from a slave | `mb.readHreg(id, dir, buf, n, cb)` and wait for the callback | `maestro.readHolding(id, dir, n, buf, cadaMs)` once in `setup()` |
 | write to a slave | `mb.writeHreg(id, dir, v, cb)` and wait | `valor = v; maestro.request(linea);` |
 | know whether it failed | the code in the callback | `maestro.ok(linea)`, `maestro.fails(linea)` |
-| know the master wrote | compare with the previous value | `onWrite()` |
+| know the master wrote | `onSetHreg(offset, cb)` and friends | `onWrite()` |
 
 Examples: [SlaveReadWrite](../examples/SlaveReadWrite/), [MasterReadWrite](../examples/MasterReadWrite/).
 
@@ -30,12 +30,14 @@ Examples: [SlaveReadWrite](../examples/SlaveReadWrite/), [MasterReadWrite](../ex
 | declare registers | `unsigned int holdingRegs[TOTAL_REGS_SIZE];` | `uint16_t registros[N]; esclavo.holding(0, registros, N);` |
 | read one of my registers | `holdingRegs[3]` | `registros[3]` |
 | write one of my registers | `holdingRegs[3] = v;` | `registros[3] = v;` |
-| serve the bus | `modbus_update();` inside `loop()` | `esclavo.task();` inside `loop()` |
-| declare coils and discrete inputs | they live inside the same `regs[]` array at fixed offsets | `uint16_t bobinas[N]; esclavo.coils(0, bobinas, N);` and `esclavo.discretes(...)` |
-| know the master wrote | compare with the previous value | `onWrite()` |
+| serve the bus | `modbus_update(holdingRegs);` inside `loop()` | `esclavo.task();` inside `loop()` |
+| coils or discrete inputs | **it does not have them**: it serves functions 3, 6 and 16 only | `uint16_t bobinas[N]; esclavo.coils(0, bobinas, N);` and `esclavo.discretes(...)` |
+| know the master wrote | there is no callback; the library only copies into `holdingRegs[]` | `onWrite()` |
 
-The big difference: `SimpleModbusSlave` puts everything in one `regs[]` array and you index
-it with offsets; here each area is its own array and the address is the index in that array.
+The big difference: `SimpleModbusSlave` works on one `holdingRegs[]` array that you pass to
+`modbus_update()` on every pass, and it only answers read-holding, write-single and
+write-multiple.  Here each area has its own array and you do not pass it to `task()`; the
+servers hold the address since `addBlock()`.
 
 Example: [SlaveReadWrite](../examples/SlaveReadWrite/).
 
@@ -43,12 +45,12 @@ Example: [SlaveReadWrite](../examples/SlaveReadWrite/).
 
 | I want to | In `SimpleModbusMaster` | Here |
 |---|---|---|
-| declare the packets | a `Packet` struct per slave, filled by hand, then `modbus_configure(..., packets, ...)` | one call per line in `setup()`: `maestro.readHolding(id, dir, n, buf, cadaMs)` |
-| run the traffic | `modbus_update();` | `maestro.task();` |
-| read the answer | the values land in your registers array through the packet | the values land in the array you passed to `readHolding()` |
-| know whether it worked | `packet.successful_requests` / `packet.failed_requests` | `maestro.ok(linea)` and `maestro.fails(linea)` |
-| write to a slave | a packet with function 6 or 16 | `maestro.writeHolding(id, dir, n, valores, cadaMs)` |
-| ask now instead of on the period | change the packet type to `PACKET_TYPE_SLAVE` and call `modbus_update()` | `maestro.request(linea)` |
+| declare the packets | an `SMM_Packet` per slave, filled by hand: `SMM_packet1->SMM_id = 2; SMM_packet1->SMM_function = SMM_READ_HOLDING_REGISTERS; ...` (`SimpleModbusMasterUap`, the fork the Spray Dryer project uses) | one call per line in `setup()`: `maestro.readHolding(id, dir, n, buf, cadaMs)` |
+| run the traffic | `SMM_modbus_update(SMM_packets);` | `maestro.task();` |
+| read the answer | the values land in `SMM_register_array` through the packet | the values land in the array you passed to `readHolding()` |
+| know whether it worked | `SMM_packet->SMM_successful_requests` and `SMM_total_errors` | `maestro.ok(linea)` and `maestro.fails(linea)` |
+| write to a slave | a packet with `SMM_function` 6 or 16 | `maestro.writeHolding(id, dir, n, valores, cadaMs)` |
+| ask now instead of on the period | there is no separate trigger: the scan goes through every packet, so you change the packet and wait for the next pass | `maestro.request(linea)` |
 
 Example: [MasterReadWrite](../examples/MasterReadWrite/).
 

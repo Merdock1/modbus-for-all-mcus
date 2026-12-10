@@ -110,8 +110,7 @@ answers exception 01.
 | arduino-cli | `--build-property "compiler.cpp.extra_flags=-DMODBUS_ENABLE_DIAGNOSTICS=1"` |
 | Arduino IDE | a file named `build_opt.h` next to the sketch, containing `-DMODBUS_ENABLE_DIAGNOSTICS=1` (IDE 1.8.13 and later) |
 
-The options and what each one costs are in the tables above and in
-[FUNCTION_CODES.md](FUNCTION_CODES.md).
+The options and what each one costs are in the tables above and in [API.md](API.md).
 
 Raise the limits on Mega 2560 or 32-bit boards.  TCP examples require a network
 stack and are not targeted at the Nano; TLS is physically out of scope for
