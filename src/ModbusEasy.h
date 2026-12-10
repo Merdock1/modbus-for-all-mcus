@@ -163,7 +163,13 @@ inline bool ModbusRtuSlave::begin(uint32_t baud, uint32_t config) {
         (void)config;  // 8E1 is whatever the sketch configured
         return server_.begin();
     }
+#if defined(ESP8266)
+    // SerialConfig is an 8-bit enum class on this core; RtuPort::configureSerial()
+    // already does this conversion for the same reason.
+    uart_->begin(baud, static_cast<SerialConfig>(static_cast<uint8_t>(config)));
+#else
     uart_->begin(baud, config);
+#endif
     port_.setBaudrate(baud);
     return server_.begin();
 }
@@ -177,7 +183,13 @@ inline bool ModbusRtuMaster::begin(uint32_t baud, uint32_t config) {
         (void)config;
         return client_.begin();
     }
+#if defined(ESP8266)
+    // SerialConfig is an 8-bit enum class on this core; RtuPort::configureSerial()
+    // already does this conversion for the same reason.
+    uart_->begin(baud, static_cast<SerialConfig>(static_cast<uint8_t>(config)));
+#else
     uart_->begin(baud, config);
+#endif
     port_.setBaudrate(baud);
     return client_.begin();
 }
