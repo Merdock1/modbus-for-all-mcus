@@ -68,7 +68,7 @@ for ex in SlaveReadWrite es/EsclavoLeerEscribir SlaveReadWriteCore es/EsclavoLee
     done
 done
 # TCP examples: only the two boards that have a network interface.
-for ex in TcpSlaveReadWrite es/EsclavoLeerEscribirTcp; do
+for ex in TcpSlaveReadWrite es/EsclavoLeerEscribirTcp RtuToTcpBridge es/PuenteRtuATcp; do
     for board in nodemcuv2 esp32doit-devkit-v1; do
         compile "$ex" "$board"
     done
