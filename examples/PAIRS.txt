@@ -13,3 +13,4 @@ SlaveReadWriteCore EsclavoLeerEscribirNucleo
 MasterReadWrite MaestroLeerEscribir
 MasterReadWriteCore MaestroLeerEscribirNucleo
 TcpSlaveReadWrite EsclavoLeerEscribirTcp
+RtuToTcpBridge PuenteRtuATcp

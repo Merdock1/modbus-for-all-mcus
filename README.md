@@ -28,7 +28,8 @@ forwards raw PDUs between two ports. An `Aggregator` polls slaves into a local
 server map. No CRTP, no inheritance hierarchy, no `onRaw` spaghetti.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-The complete public API is in [docs/API.md](docs/API.md).
+The complete public API is in [docs/API.md](docs/API.md).  Coming from
+`modbus-esp8266`, `SimpleModbusSlave` or `SimpleModbusMaster`?  [docs/MIGRATION.md](docs/MIGRATION.md) has the translation table.
 
 ## Implemented API
 

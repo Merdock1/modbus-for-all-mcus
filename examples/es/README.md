@@ -1,0 +1,48 @@
+# Ejemplos
+
+Cada ejemplo tiene arriba un bloque `USER SETTINGS`: pines serie, velocidad, número de
+unidad, credenciales de WiFi y la IP del equipo de arriba. Cambiá sólo esos valores.
+
+¿Venís de otra librería?  La tabla de equivalencias está en
+[../../docs/es/MIGRATION.md](../../docs/es/MIGRATION.md), y cada fila nombra el ejemplo del
+que sale.
+
+## Matriz de placas
+
+| Ejemplo | AVR | ESP32 | STM32 | Notas |
+|---|---|---|---|---|
+| `RtuServer` | sí | sí | sí | un UART; la RAM del Nano está en `docs/AVR.md` |
+| `RtuServerOnWrite` | sí | sí | sí | aviso después de una escritura del maestro |
+| `EasyRtuSlave` | sí | sí | sí | capa fácil: el esclavo en un objeto |
+| `EasyRtuMaster` | sí | sí | sí | capa fácil: tabla de sondeo, sin esperar respuesta |
+| `SlaveReadWrite` | sí | sí | no | los cinco casos de un esclavo, capa fácil |
+| `SlaveReadWriteCore` | sí | sí | no | lo mismo con la librería principal |
+| `MasterReadWrite` | sí | sí | no | sondea y escribe dos esclavos |
+| `MasterReadWriteCore` | sí | sí | no | lo mismo con `PollTable` |
+| `TcpSlaveReadWrite` | no | sí | no | el esclavo por WiFi |
+| `RtuToTcpBridge` | no | sí | no | lecturas RTU publicadas a un SCADA |
+| `AsciiServer` | sí | sí | sí | un UART, 7E1 (Modbus ASCII) |
+| `AsciiClient` | sí | sí | sí | un UART |
+| `TcpServer` | no | sí | no | WiFi de ESP8266/ESP32 |
+| `TcpClient` | no | sí | no | WiFi de ESP8266/ESP32 |
+| `GatewayRtuToTcp` | no | sí | no | servidor RTU + cliente TCP |
+| `Aggregator` | no | sí | no | servidor TCP alimentado por esclavos RTU |
+
+Los ejemplos TCP necesitan una pila de red. En AVR/STM32 usá
+`TcpServerPort<EthernetServer, EthernetClient>` con una librería Ethernet, o quedate con los
+ejemplos RTU.
+
+## Cableado RTU
+
+- AVR: `Serial` en los pines 0 (RX) / 1 (TX), o un `SoftwareSerial`/`AltSoftSerial`.
+- ESP32: `Serial1` en 16 (RX) / 17 (TX); cambiá `MB_RX`/`MB_TX`.
+- STM32: `Serial2` en A2/A3 en una Black Pill; `Serial` es la consola USB.
+- **Módulo de auto-dirección** (sólo TX/RX/VCC/GND): dejá `MB_DE_PIN = -1`.
+- **MAX485**: uní DE y /RE a un GPIO y poné ese pin en `MB_DE_PIN`.
+
+## Las dos trampas del banco
+
+- En un Nano con el módulo en D0/D1, el cable USB tiene que estar afuera mientras se usa el
+  bus: D0 está compartido entre el módulo y el puente USB.
+- Una placa de 5 V no alimenta directamente una de 3,3 V; entre ellas van los transceptores
+  RS-485, no cables.

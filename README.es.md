@@ -75,6 +75,9 @@ flash en Uno; se apaga con `-DMODBUS_ENABLE_ON_WRITE=0`.
 La API completa está en [docs/API.md](docs/API.md) y su versión en español en
 [docs/es/API.md](docs/es/API.md).
 
+¿Venís de `modbus-esp8266`, `SimpleModbusSlave` o `SimpleModbusMaster`?
+La tabla de equivalencias está en [docs/es/MIGRATION.md](docs/es/MIGRATION.md).
+
 ## Ejemplos
 
 - `EasyRtuSlave` / `EasyRtuMaster`: capa fácil, para empezar.
