@@ -10,3 +10,5 @@
 # and that the two sides have the same number of code lines.
 SlaveReadWrite EsclavoLeerEscribir
 SlaveReadWriteCore EsclavoLeerEscribirNucleo
+MasterReadWrite MaestroLeerEscribir
+MasterReadWriteCore MaestroLeerEscribirNucleo

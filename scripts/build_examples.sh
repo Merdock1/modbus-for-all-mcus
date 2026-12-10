@@ -59,7 +59,9 @@ compile EasyRtuSlave nodemcuv2
 compile EasyRtuMaster nodemcuv2
 compile TcpServer nodemcuv2
 # New bilingual examples: every one of them builds on the four reference boards.
-for ex in SlaveReadWrite es/EsclavoLeerEscribir SlaveReadWriteCore es/EsclavoLeerEscribirNucleo; do
+for ex in SlaveReadWrite es/EsclavoLeerEscribir SlaveReadWriteCore es/EsclavoLeerEscribirNucleo \
+          MasterReadWrite es/MaestroLeerEscribir \
+          MasterReadWriteCore es/MaestroLeerEscribirNucleo; do
     for board in uno nanoatmega328new nodemcuv2 esp32doit-devkit-v1; do
         compile "$ex" "$board"
     done
