@@ -73,7 +73,7 @@
 #define MB_PERIODO 500     // milisegundos entre lecturas, y entre latidos
 #define PIN_BOTON 7        // a masa; cada pulsación cambia la consigna
 #ifndef MB_ESCLAVO_A
-  #define MB_ESCLAVO_A 2   // overridable from the build, for a bench with other units
+  #define MB_ESCLAVO_A 2   // se puede sobrescribir al compilar, para un banco con otras unidades
 #endif
 #ifndef MB_ESCLAVO_B
   #define MB_ESCLAVO_B 4

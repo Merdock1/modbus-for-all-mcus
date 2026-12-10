@@ -65,9 +65,8 @@
 
 
 #ifndef MB_UNIT
-  #define MB_UNIT 1        // overridable from the build, so one bus can hold several
+  #define MB_UNIT 1        // dirección de este esclavo en el bus; se puede sobrescribir al compilar
 #endif
-// dirección de este esclavo en el bus
 #define MB_BAUD 9600
 #define PIN_RELE 12        // la bobina 0 mueve esta salida
 #define PIN_ENTRADA 4      // la entrada digital 0 pasa a la entrada discreta 0
