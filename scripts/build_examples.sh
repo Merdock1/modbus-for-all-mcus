@@ -9,8 +9,9 @@ trap 'rm -f "$LOG"' EXIT
 ok=0; bad=0; failed=()
 compile() {
     local ex="$1" board="$2" max_ram="${3:-0}"
+    local name="${ex##*/}"          # "es/EsclavoLeerEscribir" -> "EsclavoLeerEscribir"
     printf '  %-26s %-22s ' "$ex" "$board"
-    if "$PIO" ci --board="$board" --lib=. "examples/$ex/$ex.ino" >"$LOG" 2>&1; then
+    if "$PIO" ci --board="$board" --lib=. "examples/$ex/$name.ino" >"$LOG" 2>&1; then
         local ram
         ram=$(grep -o 'used [0-9]* bytes' "$LOG" | head -1 | awk '{print $2}')
         if [ -n "$ram" ]; then
@@ -57,5 +58,11 @@ compile TlsServer nodemcuv2
 compile EasyRtuSlave nodemcuv2
 compile EasyRtuMaster nodemcuv2
 compile TcpServer nodemcuv2
+# New bilingual examples: every one of them builds on the four reference boards.
+for ex in SlaveReadWrite es/EsclavoLeerEscribir; do
+    for board in uno nanoatmega328new nodemcuv2 esp32doit-devkit-v1; do
+        compile "$ex" "$board"
+    done
+done
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi

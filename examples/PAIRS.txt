@@ -8,3 +8,4 @@
 # Every pair must be the same program: same statements, same loop() body, only the
 # comments and the printed text translated.  The check enforces the loop() line limit
 # and that the two sides have the same number of code lines.
+SlaveReadWrite EsclavoLeerEscribir
