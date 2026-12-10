@@ -56,8 +56,12 @@
 #define MB_BAUD 9600
 #define MB_PERIODO 500     // milliseconds between reads, and between heartbeats
 #define PIN_BOTON 7        // to ground; each press changes the setpoint
-#define MB_ESCLAVO_A 2
-#define MB_ESCLAVO_B 4
+#ifndef MB_ESCLAVO_A
+  #define MB_ESCLAVO_A 2   // overridable from the build, for a bench with other units
+#endif
+#ifndef MB_ESCLAVO_B
+  #define MB_ESCLAVO_B 4
+#endif
 
 // The port the RS-485 module is wired to.  "Serial" is only the bus where the console
 // and the bus are not the same peripheral, which is not true on every board:
@@ -87,6 +91,7 @@ int8_t lineaLeerB = -1;
 int8_t lineaPedir = -1;                       // write, only when request() asks
 int8_t lineaLatido = -1;                      // write, every period
 uint16_t antesA = 0;
+uint16_t antesB = 0;
 bool antesPulsado = false;
 
 void setup() {
@@ -120,7 +125,13 @@ void loop() {
 
     if (maestro.ok(lineaLeer) && leidosA[0] != antesA) {    // READ: print it when it changes
         antesA = leidosA[0];
+        Serial.print("A ");
         Serial.println(antesA);
+    }
+    if (maestro.ok(lineaLeerB) && leidosB[1] != antesB) {   // READ: the register that moves
+        antesB = leidosB[1];
+        Serial.print("B ");
+        Serial.println(antesB);
     }
     if (maestro.fails(lineaLeerB) > 2) {                   // the array keeps the last value
         Serial.println("unit B not answering");

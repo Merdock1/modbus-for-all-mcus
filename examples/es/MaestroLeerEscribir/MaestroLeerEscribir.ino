@@ -59,8 +59,12 @@
 #define MB_BAUD 9600
 #define MB_PERIODO 500     // milisegundos entre lecturas, y entre latidos
 #define PIN_BOTON 7        // a masa; cada pulsación cambia la consigna
-#define MB_ESCLAVO_A 2
-#define MB_ESCLAVO_B 4
+#ifndef MB_ESCLAVO_A
+  #define MB_ESCLAVO_A 2   // overridable from the build, for a bench with other units
+#endif
+#ifndef MB_ESCLAVO_B
+  #define MB_ESCLAVO_B 4
+#endif
 
 // El puerto al que está cableado el módulo RS-485.  "Serial" sólo es el bus donde la
 // consola y el bus no son el mismo periférico, y eso no se cumple en todas las placas:
@@ -90,6 +94,7 @@ int8_t lineaLeerB = -1;
 int8_t lineaPedir = -1;                       // escritura, sólo cuando request() lo pide
 int8_t lineaLatido = -1;                      // escritura, cada período
 uint16_t antesA = 0;
+uint16_t antesB = 0;
 bool antesPulsado = false;
 
 void setup() {
@@ -123,7 +128,13 @@ void loop() {
 
     if (maestro.ok(lineaLeer) && leidosA[0] != antesA) {    // READ: imprimir cuando cambia
         antesA = leidosA[0];
+        Serial.print("A ");
         Serial.println(antesA);
+    }
+    if (maestro.ok(lineaLeerB) && leidosB[1] != antesB) {   // READ: el registro que cambia
+        antesB = leidosB[1];
+        Serial.print("B ");
+        Serial.println(antesB);
     }
     if (maestro.fails(lineaLeerB) > 2) {                   // el arreglo conserva el último valor
         Serial.println("la unidad B no contesta");

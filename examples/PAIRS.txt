@@ -12,3 +12,4 @@ SlaveReadWrite EsclavoLeerEscribir
 SlaveReadWriteCore EsclavoLeerEscribirNucleo
 MasterReadWrite MaestroLeerEscribir
 MasterReadWriteCore MaestroLeerEscribirNucleo
+TcpSlaveReadWrite EsclavoLeerEscribirTcp
