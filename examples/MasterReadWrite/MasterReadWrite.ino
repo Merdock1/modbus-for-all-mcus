@@ -78,6 +78,23 @@
 #else
   #define MB_SERIAL Serial
 #endif
+// The console is only usable where it is not the same port as the bus.  On Uno, Nano and
+// ESP8266 the bus IS Serial, so printing would put text on the RS-485 pair and break the
+// frames; on those boards the result is shown on LED_BUILTIN instead.  On ESP32 and STM32
+// the bus is Serial1 or Serial2 and the console keeps working.
+#if defined(ESP32) || defined(ARDUINO_ARCH_STM32)
+  #define MB_CONSOLE Serial
+#else
+  struct NoConsole {                     // no console: the bus already owns Serial
+      void begin(unsigned long) {}
+      void print(const char*) {}
+      void print(uint16_t) {}
+      void println(uint16_t) {}
+      void println(const char*) {}
+  };
+  static NoConsole MB_CONSOLE;
+#endif
+
 
 ModbusRtuMaster maestro(MB_SERIAL, -1);      // -1: the module sets its own direction
 
@@ -93,9 +110,11 @@ int8_t lineaLatido = -1;                      // write, every period
 uint16_t antesA = 0;
 uint16_t antesB = 0;
 bool antesPulsado = false;
+bool antesEnFallo = false;
 
 void setup() {
-    Serial.begin(115200);
+    MB_CONSOLE.begin(115200);
+    pinMode(LED_BUILTIN, OUTPUT);   // the result, on boards without a console
     pinMode(PIN_BOTON, INPUT_PULLUP);
 
 #if defined(ESP32)
@@ -121,19 +140,23 @@ void loop() {
     }
     antesPulsado = pulsado;
 
-    latido = static_cast<uint16_t>(latido + 1);            // WRITE: sent every MB_PERIODO
+    latido = static_cast<uint16_t>(millis() / 1000);       // WRITE: sent every MB_PERIODO
+
+    digitalWrite(LED_BUILTIN, maestro.ok(lineaLeer));      // the result, where there is no console
 
     if (maestro.ok(lineaLeer) && leidosA[0] != antesA) {    // READ: print it when it changes
         antesA = leidosA[0];
-        Serial.print("A ");
-        Serial.println(antesA);
+        MB_CONSOLE.print("A ");
+        MB_CONSOLE.println(antesA);
     }
     if (maestro.ok(lineaLeerB) && leidosB[1] != antesB) {   // READ: the register that moves
         antesB = leidosB[1];
-        Serial.print("B ");
-        Serial.println(antesB);
+        MB_CONSOLE.print("B ");
+        MB_CONSOLE.println(antesB);
     }
-    if (maestro.fails(lineaLeerB) > 2) {                   // the array keeps the last value
-        Serial.println("unit B not answering");
+    const bool enFallo = maestro.fails(lineaLeerB) > 2;     // print once when the state changes
+    if (enFallo != antesEnFallo) {
+        antesEnFallo = enFallo;
+        MB_CONSOLE.println(enFallo ? "unit B not answering" : "unit B back");
     }
 }

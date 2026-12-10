@@ -81,6 +81,23 @@
 #else
   #define MB_SERIAL Serial
 #endif
+// La consola sólo sirve donde no es el mismo puerto que el bus.  En Uno, Nano y ESP8266 el
+// bus ES Serial, así que imprimir mandaría texto al par RS-485 y rompería las tramas; en
+// esas placas el resultado se ve en LED_BUILTIN.  En ESP32 y STM32 el bus es Serial1 o
+// Serial2 y la consola sigue funcionando.
+#if defined(ESP32) || defined(ARDUINO_ARCH_STM32)
+  #define MB_CONSOLE Serial
+#else
+  struct NoConsole {                     // sin consola: Serial ya es el bus
+      void begin(unsigned long) {}
+      void print(const char*) {}
+      void print(uint16_t) {}
+      void println(uint16_t) {}
+      void println(const char*) {}
+  };
+  static NoConsole MB_CONSOLE;
+#endif
+
 
 ModbusRtuMaster maestro(MB_SERIAL, -1);      // -1: el módulo maneja su propia dirección
 
@@ -96,9 +113,11 @@ int8_t lineaLatido = -1;                      // escritura, cada período
 uint16_t antesA = 0;
 uint16_t antesB = 0;
 bool antesPulsado = false;
+bool antesEnFallo = false;
 
 void setup() {
-    Serial.begin(115200);
+    MB_CONSOLE.begin(115200);
+    pinMode(LED_BUILTIN, OUTPUT);   // el resultado, en placas sin consola
     pinMode(PIN_BOTON, INPUT_PULLUP);
 
 #if defined(ESP32)
@@ -124,19 +143,23 @@ void loop() {
     }
     antesPulsado = pulsado;
 
-    latido = static_cast<uint16_t>(latido + 1);            // WRITE: se manda cada MB_PERIODO
+    latido = static_cast<uint16_t>(millis() / 1000);       // WRITE: se manda cada MB_PERIODO
+
+    digitalWrite(LED_BUILTIN, maestro.ok(lineaLeer));      // el resultado, donde no hay consola
 
     if (maestro.ok(lineaLeer) && leidosA[0] != antesA) {    // READ: imprimir cuando cambia
         antesA = leidosA[0];
-        Serial.print("A ");
-        Serial.println(antesA);
+        MB_CONSOLE.print("A ");
+        MB_CONSOLE.println(antesA);
     }
-    if (maestro.ok(lineaLeerB) && leidosB[1] != antesB) {   // READ: el registro que cambia
+    if (maestro.ok(lineaLeerB) && leidosB[1] != antesB) {   // READ: el registro que se mueve
         antesB = leidosB[1];
-        Serial.print("B ");
-        Serial.println(antesB);
+        MB_CONSOLE.print("B ");
+        MB_CONSOLE.println(antesB);
     }
-    if (maestro.fails(lineaLeerB) > 2) {                   // el arreglo conserva el último valor
-        Serial.println("la unidad B no contesta");
+    const bool enFallo = maestro.fails(lineaLeerB) > 2;     // imprimir una vez al cambiar de estado
+    if (enFallo != antesEnFallo) {
+        antesEnFallo = enFallo;
+        MB_CONSOLE.println(enFallo ? "la unidad B no contesta" : "la unidad B volvió");
     }
 }
