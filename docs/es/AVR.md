@@ -53,12 +53,32 @@ presupuesto.
 
 ## Configuración
 
-Se puede sobrescribir en el build o antes de incluir la librería:
+Los grupos opcionales se eligen con macros, y esas macros tienen que llegar a **todas las
+unidades de compilación de la librería**, no sólo al sketch.  Un `#define` arriba del sketch
+**no funciona**: los `.cpp` de la librería se compilan aparte y nunca lo ven, así que el sketch y
+la librería quedan con definiciones distintas de la misma clase.  Medido en un Uno, definiendo
+`MODBUS_ENABLE_DIAGNOSTICS 1` sólo en el sketch:
 
-```cpp
-#define MODBUS_MAX_PENDING 2
-#define MODBUS_ENABLE_FILE_RECORDS 0
-```
+| Dónde se define la macro | `sizeof(modbus::Server)` en el sketch | en la librería |
+|---|---|---|
+| en ningún lado | 82 B | 82 B |
+| sólo en el sketch | **147 B** | 82 B |
+
+La función sigue apagada y el sketch reserva RAM de más.  En el otro sentido -- `#define
+MODBUS_ENABLE_DIAGNOSTICS 0` en un sketch de 32 bits -- el sketch reserva menos de lo que la
+librería escribe, y eso es corrupción de memoria.
+
+Poné las macros donde el build las vea.  Probado con el ejemplo `RtuServer` en un Arduino Nano:
+con la opción puesta así, FC 08 subfunción 00 contesta con eco; sin ella, contesta excepción 01.
+
+| Herramienta | Qué escribir |
+|---|---|
+| PlatformIO | `build_flags = -DMODBUS_ENABLE_DIAGNOSTICS=1` |
+| arduino-cli | `--build-property "compiler.cpp.extra_flags=-DMODBUS_ENABLE_DIAGNOSTICS=1"` |
+| IDE de Arduino | un archivo `build_opt.h` al lado del sketch con `-DMODBUS_ENABLE_DIAGNOSTICS=1` (IDE 1.8.13 o posterior) |
+
+Las opciones y lo que cuesta cada una están en las tablas de arriba y en
+[FUNCTION_CODES.md](FUNCTION_CODES.md).
 
 Sube los límites en Mega 2560 o en placas de 32 bits. Los ejemplos TCP necesitan
 pila de red y no son objetivo del Nano; TLS es físicamente inviable en AVR de
@@ -127,5 +147,5 @@ build_flags = -DMODBUS_ENABLE_ON_WRITE=0
 ```
 
 En Arduino IDE, editar `src/modbus/Config.h` y poner el valor por defecto a 0
-(o usar una propiedad de build que lo defina antes de incluir la librería).
+(o un `build_opt.h` al lado del sketch con `-DMODBUS_ENABLE_ON_WRITE=0`).
 `scripts/avr_budget.sh` compila además un servidor con el interruptor a 0.

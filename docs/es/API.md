@@ -545,8 +545,11 @@ nombre.  Eso es lo que hace que un clon de 2 KB con otro nombre de chip se compo
 una pieza de 2 KB.  Defínelo tú sólo para anular esa medición.
 
 En ATmega328P/168, reactivar un grupo opcional emite `#warning` porque compite
-con el sketch por 2 KB de RAM. Define la macro antes de incluir la librería o en
-`build_flags`.
+con el sketch por 2 KB de RAM.  Definí la macro en el build -- `build_flags`
+en PlatformIO, `--build-property` en arduino-cli, o un `build_opt.h` al lado del
+sketch en el IDE de Arduino.  Un `#define` en el sketch no llega a la librería y
+deja a las dos con definiciones distintas de la misma clase; ver
+[AVR.md](AVR.md#configuración).
 `MODBUS_ENABLE_ON_WRITE=0` elimina `Server::onWrite` y cuesta cero RAM/flash; es
 el único interruptor opcional que no emite `#warning` en AVR.
 

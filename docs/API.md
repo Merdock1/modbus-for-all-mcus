@@ -576,8 +576,11 @@ is what makes a 2 KB clone with a different chip name behave like a 2 KB part. S
 yourself only to override that measurement.
 
 On ATmega328P/168, re-enabling an optional group emits a `#warning` because it
-competes with the sketch for 2 KB of RAM.  Define the macro before including the
-library or in `build_flags`.
+competes with the sketch for 2 KB of RAM.  Define the macro in the build --
+`build_flags` in PlatformIO, `--build-property` in arduino-cli, or a `build_opt.h`
+next to the sketch in the Arduino IDE.  A `#define` in the sketch itself does not
+reach the library and leaves the two with different definitions of the same class;
+see [AVR.md](AVR.md#configuration).
 `MODBUS_ENABLE_ON_WRITE=0` removes `Server::onWrite` and costs zero RAM/flash;
 it is the only optional switch that does not emit an AVR `#warning`.
 

@@ -85,12 +85,33 @@ a `String` internally (about 177 B of RAM in the same sketch): print through a
 
 ## Configuration
 
-Override in the build or before including the library:
+The optional groups are chosen with macros, and those macros have to reach **every compilation
+unit of the library**, not only the sketch.  A `#define` at the top of the sketch does **not**
+work: the library's `.cpp` files are compiled separately and never see it, so the sketch and the
+library end up with different definitions of the same class.  Measured on an Uno, defining
+`MODBUS_ENABLE_DIAGNOSTICS 1` in the sketch only:
 
-```cpp
-#define MODBUS_MAX_PENDING 2
-#define MODBUS_ENABLE_FILE_RECORDS 0
-```
+| Where the macro is defined | `sizeof(modbus::Server)` in the sketch | in the library |
+|---|---|---|
+| nowhere | 82 B | 82 B |
+| sketch only | **147 B** | 82 B |
+
+The function stays off and the sketch reserves the wrong amount of RAM.  In the other direction
+-- `#define MODBUS_ENABLE_DIAGNOSTICS 0` in a sketch on a 32-bit board -- the sketch reserves
+less than the library writes, which is memory corruption.
+
+Set the macros where the build sees them.  Tested with the `RtuServer` example on an Arduino
+Nano: with the option set this way, FC 08 sub-function 00 answers with an echo; without it, it
+answers exception 01.
+
+| Tool | What to write |
+|---|---|
+| PlatformIO | `build_flags = -DMODBUS_ENABLE_DIAGNOSTICS=1` |
+| arduino-cli | `--build-property "compiler.cpp.extra_flags=-DMODBUS_ENABLE_DIAGNOSTICS=1"` |
+| Arduino IDE | a file named `build_opt.h` next to the sketch, containing `-DMODBUS_ENABLE_DIAGNOSTICS=1` (IDE 1.8.13 and later) |
+
+The options and what each one costs are in the tables above and in
+[FUNCTION_CODES.md](FUNCTION_CODES.md).
 
 Raise the limits on Mega 2560 or 32-bit boards.  TCP examples require a network
 stack and are not targeted at the Nano; TLS is physically out of scope for
@@ -118,5 +139,5 @@ build_flags = -DMODBUS_ENABLE_ON_WRITE=0
 ```
 
 In the Arduino IDE, edit `src/modbus/Config.h` and set the default to 0 (or use
-a build property that defines it before the library is included).  The
+a `build_opt.h` next to the sketch with `-DMODBUS_ENABLE_ON_WRITE=0`).  The
 `scripts/avr_budget.sh` also builds a server with the switch at 0.
