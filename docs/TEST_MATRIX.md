@@ -87,3 +87,22 @@ to 5.4 ms (web GUI client) and the S3 client from about 312 ms to 46 ms.
 
 Over the air: both ESP8266 and ESP32 serve HTTP updates on `:80/update`. `espota` is not
 used — it needs a call back to a port on the PC and a default-drop firewall blocks it.
+
+## Bilingual examples, measured on hardware (2026-12-10)
+
+These are the examples added with the migration guide, not new protocol combinations.  Each
+row says which board ran it and what was actually observed.
+
+| Example | Board, link | What was measured |
+|---|---|---|
+| `SlaveReadWrite` (Spanish version) | ESP8266, RS-485 9600 8E1, unit 3 | **5/5**: two reads 1.6 s apart with the counter moving (44 -> 45), write and read back 600, `onWrite()` exactly once, coil read over FC01, digital input over FC02 |
+| `SlaveReadWriteCore` (SoftwareSerial variant) | Nano (LGT8F328P), 9600 **8N1**, unit 1, DE=D9 /RE=D10 | **5/5**, same five checks |
+| `MasterReadWriteCore` (bench variant) | ESP32-S3 master on GPIO17/18, units 3 and 4 | **10 minutes**: 7198 frames, 1 with a bad CRC (caused by the PC probe), **0 status lines in failure**.  A held write line sent 16 frames in 8 s; a write line on request sent nothing until asked, then one frame per press |
+| `TcpSlaveReadWrite` | ESP32-CAM over Wi-Fi, port 502 | **6/6** over TCP: reads, write and read back, `onWrite()`, coil, discrete input, plus throughput |
+| `RtuToTcpBridge` | ESP32-S3, RS-485 on GPIO17/18 plus Wi-Fi | **RTU side only**: 64 frames in 8 s, 0 CRC errors, one read every 500 ms to each of two slaves.  The TCP side was not measured: the board stopped associating to the access point |
+
+**Character format on one bus.** The Nano over SoftwareSerial runs **8N1** and every other
+board runs **8E1**.  A master configured for one format cannot talk to both groups, which is
+the finding A11-2 and is not fixed by the library: the tests above never had a master talking
+to both formats on the same bus, and each evidence file says which format the master used with
+each unit.

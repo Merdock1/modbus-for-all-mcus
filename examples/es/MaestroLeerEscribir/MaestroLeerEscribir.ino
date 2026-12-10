@@ -83,7 +83,9 @@
 #endif
 // La consola sólo sirve donde no es el mismo puerto que el bus.  En Uno, Nano y ESP8266 el
 // bus ES Serial, así que imprimir mandaría texto al par RS-485 y rompería las tramas; en
-// esas placas el resultado se ve en LED_BUILTIN.  En ESP32 y STM32 el bus es Serial1 o
+// esas placas el resultado se ve en LED_BUILTIN (en algunas placas ese LED está activo
+// en bajo, así que ahí se enciende cuando la lectura FALLA; igual es señal de vida).
+// En ESP32 y STM32 el bus es Serial1 o
 // Serial2 y la consola sigue funcionando.
 #if defined(ESP32) || defined(ARDUINO_ARCH_STM32)
   #define MB_CONSOLE Serial

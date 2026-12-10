@@ -4,6 +4,42 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 `local/audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
 
+## [Unreleased] — bilingual examples and the ESP8266 build fix (2026-12-10)
+
+Six examples in English and Spanish, the migration guide, and the first defect the example
+matrix caught.
+
+### Fixed
+
+- **A12-1** `ModbusEasy.h` did not compile on ESP8266.  Both easy-layer `begin()` overloads
+  passed a 32-bit config to `uart_->begin()`, where the parameter is the 8-bit `SerialConfig`
+  enum class.  The fix is the conversion `RtuPort::configureSerial()` already had.
+- The core examples built the port on `Serial` while opening `MB_SERIAL`, which on an AVR left
+  the MAX485 DE pin floating and took the whole bus down.  `check_examples.sh` now fails if the
+  two disagree.
+- `pinMode(LED_BUILTIN, OUTPUT)` was missing in every slave example, so the READ line drove a
+  pull-up instead of an LED.
+- The master examples printed on `Serial` where `Serial` is the bus, which put text on the
+  RS-485 pair.  Where the bus owns `Serial` the console is now a no-op and the result is shown
+  on `LED_BUILTIN`.
+
+### Added
+
+- `SlaveReadWrite`, `SlaveReadWriteCore`, `MasterReadWrite`, `MasterReadWriteCore`,
+  `TcpSlaveReadWrite` and `RtuToTcpBridge`, each in English and Spanish.  Both variants of a
+  pair run the same `loop()`.
+- `docs/MIGRATION.md` and `docs/es/MIGRATION.md`: the table from `modbus-esp8266`,
+  `SimpleModbusSlave` and `SimpleModbusMaster` to this library.
+- `scripts/check_examples.sh`: the pair exists in both languages, `loop()` fits in 25 code
+  lines, the two languages have the same number of code lines, the serial port and `begin()`
+  name the same object, and the Spanish comments are Spanish.
+
+### Measured on hardware
+
+- slave example: ESP8266 **5/5**, Nano over SoftwareSerial **5/5**
+- master example: **7198 frames in 10 minutes, 0 CRC errors, 0 lines in failure**
+- TCP slave: ESP32-CAM **6/6**
+
 ## [Unreleased] — hardware session and audit 9 (2026-12-05)
 
 Two library defects found while running the library on four boards, and the

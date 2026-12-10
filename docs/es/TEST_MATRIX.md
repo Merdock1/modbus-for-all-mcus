@@ -81,3 +81,22 @@ Nagle, medido y no supuesto: `setNoDelay` llevó al servidor de una mediana de 5
 Por aire: tanto el ESP8266 como el ESP32 sirven actualizaciones HTTP en `:80/update`. No
 se usa `espota`: necesita una llamada de vuelta a un puerto del PC y un cortafuegos que
 descarta por defecto lo bloquea.
+
+## Ejemplos bilingües, medidos en placa (2026-12-10)
+
+No son combinaciones nuevas del protocolo, sino los ejemplos que se agregaron junto con la
+guía de migración.  Cada fila dice qué placa lo corrió y qué se observó realmente.
+
+| Ejemplo | Placa y enlace | Qué se midió |
+|---|---|---|
+| `SlaveReadWrite` (versión en español) | ESP8266, RS-485 9600 8E1, unidad 3 | **5/5**: dos lecturas separadas 1,6 s con el contador moviéndose (44 -> 45), escritura y relectura de 600, `onWrite()` exactamente una vez, bobina por FC01 y entrada discreta por FC02 |
+| `SlaveReadWriteCore` (variante SoftwareSerial) | Nano (LGT8F328P), 9600 **8N1**, unidad 1, DE=D9 /RE=D10 | **5/5**, las mismas cinco comprobaciones |
+| `MasterReadWriteCore` (variante de banco) | ESP32-S3 maestro en GPIO17/18, unidades 3 y 4 | **10 minutos**: 7198 tramas, 1 con CRC malo (la provocó la sonda de la PC), **0 líneas de estado en fallo**.  Una línea de escritura con período mandó 16 tramas en 8 s; una línea a pedido no mandó nada hasta que se pidió, y después una trama por pulsación |
+| `TcpSlaveReadWrite` | ESP32-CAM por WiFi, puerto 502 | **6/6** por TCP: lecturas, escritura y relectura, `onWrite()`, bobina, entrada discreta, más el caudal |
+| `RtuToTcpBridge` | ESP32-S3, RS-485 en GPIO17/18 más WiFi | **sólo el lado RTU**: 64 tramas en 8 s, 0 errores de CRC, una lectura cada 500 ms a cada uno de los dos esclavos.  El lado TCP no se midió: la placa dejó de asociarse al punto de acceso |
+
+**Formato de carácter en un mismo bus.** El Nano por SoftwareSerial va en **8N1** y el resto de
+las placas en **8E1**.  Un maestro configurado para un formato no puede hablar con los dos
+grupos; es el hallazgo A11-2 y la librería no lo resuelve: en las pruebas de arriba ningún
+maestro habló con los dos formatos sobre el mismo bus, y cada archivo de evidencia dice con qué
+formato habló el maestro con cada unidad.

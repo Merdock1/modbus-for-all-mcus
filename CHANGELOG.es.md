@@ -1,5 +1,42 @@
 # Registro de cambios
 
+## [Sin publicar] — ejemplos bilingües y el arreglo de ESP8266 (2026-12-10)
+
+Seis ejemplos en inglés y español, la guía de migración, y el primer defecto que encontró la
+matriz de ejemplos.
+
+### Corregido
+
+- **A12-1** `ModbusEasy.h` no compilaba en ESP8266.  Las dos sobrecargas de `begin()` de la
+  capa fácil le pasaban un `config` de 32 bits a `uart_->begin()`, donde el parámetro es el
+  `enum class SerialConfig` de 8 bits.  El arreglo es la conversión que
+  `RtuPort::configureSerial()` ya hacía.
+- Los ejemplos núcleo armaban el puerto sobre `Serial` y abrían `MB_SERIAL`, lo que en un AVR
+  dejaba el `DE` del MAX485 flotante y tumbaba el bus entero.  `check_examples.sh` ahora falla
+  si los dos no coinciden.
+- Faltaba `pinMode(LED_BUILTIN, OUTPUT)` en todos los ejemplos de esclavo, así que la línea
+  READ movía una resistencia de pull-up en vez de un LED.
+- Los ejemplos de maestro imprimían por `Serial` donde `Serial` es el bus, y eso mandaba texto
+  al par RS-485.  Donde el bus es dueño de `Serial` la consola ahora no hace nada y el
+  resultado se ve en `LED_BUILTIN`.
+
+### Agregado
+
+- `SlaveReadWrite`, `SlaveReadWriteCore`, `MasterReadWrite`, `MasterReadWriteCore`,
+  `TcpSlaveReadWrite` y `RtuToTcpBridge`, cada uno en inglés y en español.  Las dos variantes
+  de un par corren el mismo `loop()`.
+- `docs/MIGRATION.md` y `docs/es/MIGRATION.md`: la tabla desde `modbus-esp8266`,
+  `SimpleModbusSlave` y `SimpleModbusMaster` hasta esta librería.
+- `scripts/check_examples.sh`: el par existe en los dos idiomas, el `loop()` entra en 25 líneas
+  de código, los dos idiomas tienen la misma cantidad de líneas de código, el puerto serie y
+  `begin()` nombran el mismo objeto, y los comentarios en español están en español.
+
+### Medido en placa
+
+- ejemplo de esclavo: ESP8266 **5/5**, Nano por SoftwareSerial **5/5**
+- ejemplo de maestro: **7198 tramas en 10 minutos, 0 errores de CRC, 0 líneas en fallo**
+- esclavo TCP: ESP32-CAM **6/6**
+
 ## [Sin publicar] — sesión de banco y auditoría 9 (2026-12-05)
 
 Dos defectos de la librería encontrados al correrla en cuatro placas, y el banco

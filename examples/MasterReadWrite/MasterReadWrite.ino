@@ -80,7 +80,9 @@
 #endif
 // The console is only usable where it is not the same port as the bus.  On Uno, Nano and
 // ESP8266 the bus IS Serial, so printing would put text on the RS-485 pair and break the
-// frames; on those boards the result is shown on LED_BUILTIN instead.  On ESP32 and STM32
+// frames; on those boards the result is shown on LED_BUILTIN instead (on some boards
+// that LED is active low, so there it is lit when the read FAILS; still a sign of
+// life).  On ESP32 and STM32
 // the bus is Serial1 or Serial2 and the console keeps working.
 #if defined(ESP32) || defined(ARDUINO_ARCH_STM32)
   #define MB_CONSOLE Serial
