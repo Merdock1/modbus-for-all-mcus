@@ -49,7 +49,25 @@
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
 
-#define MB_UNIT 1          // this slave's address on the bus
+// The port the RS-485 module is wired to.  "Serial" is only the bus where the console and
+// the bus are not the same peripheral, which is not true on every board:
+//   Uno / Nano   Serial  = D0/D1      (the USB cable must be out while the bus is in use)
+//   ESP8266      Serial  = RX0/TX0
+//   ESP32        Serial1 = a free UART (the USB console keeps working)
+//   STM32        Serial2 = A2/A3      (Serial is the USB console there)
+#if defined(ARDUINO_ARCH_STM32)
+  #define MB_SERIAL Serial2
+#elif defined(ESP32)
+  #define MB_SERIAL Serial1
+#else
+  #define MB_SERIAL Serial
+#endif
+
+
+#ifndef MB_UNIT
+  #define MB_UNIT 1        // overridable from the build, so one bus can hold several
+#endif
+// this slave's address on the bus
 #define MB_BAUD 9600
 #define PIN_RELE 12        // coil 0 drives this output
 #define PIN_ENTRADA 4      // digital input 0 becomes discrete input 0
@@ -96,7 +114,7 @@ void setup() {
     banco.addDiscretes(0, entradas, DI_COUNT);
     esclavo.onWrite(alEscribir);          // optional, delete this line to remove it
 
-    Serial.begin(MB_BAUD, SERIAL_8E1);    // the UART is the sketch's job here
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);    // the UART is the sketch's job here
     esclavo.begin();
 }
 

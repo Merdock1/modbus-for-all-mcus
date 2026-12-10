@@ -71,7 +71,25 @@
  */
 #include <ModbusEasy.h>
 
-#define MB_UNIT 1          // dirección de este esclavo en el bus
+// El puerto al que está cableado el módulo RS-485.  "Serial" sólo es el bus donde la
+// consola y el bus no son el mismo periférico, y eso no se cumple en todas las placas:
+//   Uno / Nano   Serial  = D0/D1      (el cable USB tiene que estar afuera mientras se usa el bus)
+//   ESP8266      Serial  = RX0/TX0
+//   ESP32        Serial1 = un UART libre (la consola USB sigue funcionando)
+//   STM32        Serial2 = A2/A3      (ahí Serial es la consola USB)
+#if defined(ARDUINO_ARCH_STM32)
+  #define MB_SERIAL Serial2
+#elif defined(ESP32)
+  #define MB_SERIAL Serial1
+#else
+  #define MB_SERIAL Serial
+#endif
+
+
+#ifndef MB_UNIT
+  #define MB_UNIT 1        // overridable from the build, so one bus can hold several
+#endif
+// dirección de este esclavo en el bus
 #define MB_BAUD 9600
 #define PIN_RELE 12        // la bobina 0 mueve esta salida
 #define PIN_ENTRADA 4      // la entrada digital 0 pasa a la entrada discreta 0
@@ -94,7 +112,7 @@ uint16_t& consigna    = registros[REG_CONSIGNA];
 
 modbus::Coil rele(bobinas[COIL_RELE]);       // se comporta como un bool, misma memoria
 
-ModbusRtuSlave esclavo(Serial, MB_UNIT);
+ModbusRtuSlave esclavo(MB_SERIAL, MB_UNIT);
 
 // Opcional: te avisa que el maestro escribió, sin comparar valores.
 // Cuando esto corre, la escritura ya está aplicada.
