@@ -54,3 +54,5 @@ jobs:
       - run: pip install "platformio==6.2.0"
       - name: Build example matrix
         run: ./scripts/build_examples.sh
+      - name: Bilingual example pairs are really pairs
+        run: ./scripts/check_examples.sh

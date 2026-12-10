@@ -52,5 +52,10 @@ done
 compile EasyRtuSlave esp32doit-devkit-v1
 compile EasyRtuMaster esp32doit-devkit-v1
 compile TlsServer nodemcuv2
+# ESP8266: the easy layer and the TCP server.  ModbusEasy.h did not compile here until
+# P1; without these three the matrix could not see it.
+compile EasyRtuSlave nodemcuv2
+compile EasyRtuMaster nodemcuv2
+compile TcpServer nodemcuv2
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi

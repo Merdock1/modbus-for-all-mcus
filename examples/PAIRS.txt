@@ -1,0 +1,10 @@
+# Bilingual example pairs.
+#
+# One line per example: "english-dir spanish-dir" (both relative to examples/ and
+# examples/es/ respectively).  scripts/check_examples.sh only inspects what is listed
+# here; the older single-language examples are grandfathered until stage 2 of the
+# instruction duplicates them.
+#
+# Every pair must be the same program: same statements, same loop() body, only the
+# comments and the printed text translated.  The check enforces the loop() line limit
+# and that the two sides have the same number of code lines.
