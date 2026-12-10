@@ -95,6 +95,7 @@ void alEscribir(void*, modbus::Area area, uint16_t, uint16_t count) {
 }
 
 void setup() {
+    pinMode(LED_BUILTIN, OUTPUT);   // the READ line below drives this LED
     pinMode(PIN_RELE, OUTPUT);
     pinMode(PIN_ENTRADA, INPUT_PULLUP);
 
