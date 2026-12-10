@@ -91,7 +91,7 @@ uint16_t& consigna    = registros[REG_CONSIGNA];
 modbus::Coil rele(bobinas[COIL_RELE]);       // se comporta como un bool, misma memoria
 
 // Las tres piezas que la capa fácil esconde.
-modbus::RtuPort puerto(Serial, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
+modbus::RtuPort puerto(MB_SERIAL, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::RegisterBank::Block bloques[3];
 modbus::RegisterBank banco(bloques, 3);
 modbus::Server esclavo(puerto, banco, MB_UNIT);
