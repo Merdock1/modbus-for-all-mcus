@@ -20,6 +20,10 @@
  */
 #include <ModbusForAllMCUs.h>
 
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2    // some cores do not name the on-board LED (ESP32 Dev Module: GPIO2)
+#endif
+
 #if defined(ESP32)
   #define MB_SERIAL Serial1
   #define MB_RX 16

@@ -16,6 +16,10 @@
 #include <modbus/Modbus.h>
 #include <modbus/TlsPort.h>
 
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2    // some cores do not name the on-board LED (ESP32 Dev Module: GPIO2)
+#endif
+
 // USER SETTINGS: edit the following values
 #define WIFI_SSID "YOUR_SSID"
 #define WIFI_PASSWORD "YOUR_PASSWORD"

@@ -53,6 +53,12 @@ done
 compile EasyRtuSlave esp32doit-devkit-v1
 compile EasyRtuMaster esp32doit-devkit-v1
 compile TlsServer nodemcuv2
+# "ESP32 Dev Module" does not define LED_BUILTIN; every example that drives the LED is
+# built on it too, so the fallback in the sketches stays honest.
+for ex in RtuServer RtuClient RtuServerOnWrite RtuServerDeRe AsciiServer AsciiClient \
+          EasyRtuSlave EasyRtuMaster TcpServer TcpClient TlsClient; do
+    compile "$ex" esp32dev
+done
 # ESP8266: the easy layer and the TCP server.  ModbusEasy.h did not compile here until
 # P1; without these three the matrix could not see it.
 compile EasyRtuSlave nodemcuv2
