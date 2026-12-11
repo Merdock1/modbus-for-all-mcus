@@ -54,6 +54,10 @@
 #include <modbus/Modbus.h>
 #include <modbus/TcpPort.h>
 
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2    // algunos núcleos no nombran el LED de la placa (ESP32 Dev Module: GPIO2)
+#endif
+
 // Poné tu red acá.  Relleno a propósito: nunca se suben credenciales reales.
 #define WIFI_SSID "TU_WIFI"
 #define WIFI_PASSWORD "TU_CLAVE"

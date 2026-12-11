@@ -53,6 +53,10 @@
  */
 #include <ModbusEasy.h>
 
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2    // some cores do not name the on-board LED (ESP32 Dev Module: GPIO2)
+#endif
+
 #define MB_BAUD 9600
 #define MB_PERIODO 500     // milliseconds between reads, and between heartbeats
 #define PIN_BOTON 7        // to ground; each press changes the setpoint
@@ -68,9 +72,9 @@
 //   Uno / Nano   Serial  = D0/D1      (the USB cable must be out while the bus is in use)
 //   ESP8266      Serial  = RX0/TX0
 //   ESP32        Serial1 = a free UART (the USB console keeps working)
-//   STM32        Serial2 = A2/A3      (Serial is the USB console there)
+//   STM32        Serial1 = PA10/PA9 on a Black Pill (also "Serial" unless USB CDC is on)
 #if defined(ARDUINO_ARCH_STM32)
-  #define MB_SERIAL Serial2
+  #define MB_SERIAL Serial1
 #elif defined(ESP32)
   #define MB_SERIAL Serial1
   #define MB_RX 18         // GPIO18 = U1RXD
@@ -82,9 +86,9 @@
 // ESP8266 the bus IS Serial, so printing would put text on the RS-485 pair and break the
 // frames; on those boards the result is shown on LED_BUILTIN instead (on some boards
 // that LED is active low, so there it is lit when the read FAILS; still a sign of
-// life).  On ESP32 and STM32
-// the bus is Serial1 or Serial2 and the console keeps working.
-#if defined(ESP32) || defined(ARDUINO_ARCH_STM32)
+// life).  On ESP32 the bus is Serial1 and the console keeps working; on STM32 it does
+// only when the board's USB CDC is enabled, because otherwise Serial IS Serial1.
+#if defined(ESP32) || (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
   #define MB_CONSOLE Serial
 #else
   struct NoConsole {                     // no console: the bus already owns Serial

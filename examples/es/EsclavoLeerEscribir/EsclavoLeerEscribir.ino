@@ -71,14 +71,18 @@
  */
 #include <ModbusEasy.h>
 
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2    // algunos núcleos no nombran el LED de la placa (ESP32 Dev Module: GPIO2)
+#endif
+
 // El puerto al que está cableado el módulo RS-485.  "Serial" sólo es el bus donde la
 // consola y el bus no son el mismo periférico, y eso no se cumple en todas las placas:
 //   Uno / Nano   Serial  = D0/D1      (el cable USB tiene que estar afuera mientras se usa el bus)
 //   ESP8266      Serial  = RX0/TX0
 //   ESP32        Serial1 = un UART libre (la consola USB sigue funcionando)
-//   STM32        Serial2 = A2/A3      (ahí Serial es la consola USB)
+//   STM32        Serial1 = PA10/PA9 en una Black Pill (también es "Serial" si no hay USB CDC)
 #if defined(ARDUINO_ARCH_STM32)
-  #define MB_SERIAL Serial2
+  #define MB_SERIAL Serial1
 #elif defined(ESP32)
   #define MB_SERIAL Serial1
 #else

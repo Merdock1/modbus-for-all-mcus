@@ -50,6 +50,10 @@
 #include <modbus/RtuPort.h>
 #include <modbus/TcpPort.h>
 
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2    // algunos núcleos no nombran el LED de la placa (ESP32 Dev Module: GPIO2)
+#endif
+
 // Poné tu red acá.  Relleno a propósito: nunca se suben credenciales reales.
 #define WIFI_SSID "TU_WIFI"
 #define WIFI_PASSWORD "TU_CLAVE"
@@ -64,7 +68,7 @@
 // El puerto al que está cableado el módulo RS-485.
 //   ESP8266      Serial  = RX0/TX0
 //   ESP32        Serial1 = un UART libre (la consola USB sigue funcionando)
-//   STM32        Serial2 = A2/A3
+//   STM32        Serial1 = PA10/PA9
 // Este ejemplo necesita WiFi, así que corre en ESP8266 y ESP32 solamente.
 #if defined(ESP32)
   #define MB_SERIAL Serial1

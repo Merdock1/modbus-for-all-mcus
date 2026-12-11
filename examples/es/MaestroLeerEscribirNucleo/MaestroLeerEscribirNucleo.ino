@@ -68,6 +68,10 @@
 #include <modbus/Modbus.h>
 #include <modbus/RtuPort.h>
 
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2    // algunos núcleos no nombran el LED de la placa (ESP32 Dev Module: GPIO2)
+#endif
+
 #define MB_BAUD 9600
 #define MB_TIMEOUT 1000    // milisegundos antes de dar por perdida una pregunta
 #define MB_PERIODO 500     // milisegundos entre lecturas, y entre latidos
@@ -84,9 +88,9 @@
 //   Uno / Nano   Serial  = D0/D1      (el cable USB tiene que estar afuera mientras se usa el bus)
 //   ESP8266      Serial  = RX0/TX0
 //   ESP32        Serial1 = un UART libre (la consola USB sigue funcionando)
-//   STM32        Serial2 = A2/A3      (ahí Serial es la consola USB)
+//   STM32        Serial1 = PA10/PA9 en una Black Pill (también es "Serial" si no hay USB CDC)
 #if defined(ARDUINO_ARCH_STM32)
-  #define MB_SERIAL Serial2
+  #define MB_SERIAL Serial1
 #elif defined(ESP32)
   #define MB_SERIAL Serial1
   #define MB_RX 18         // GPIO18 = U1RXD
@@ -98,9 +102,9 @@
 // bus ES Serial, así que imprimir mandaría texto al par RS-485 y rompería las tramas; en
 // esas placas el resultado se ve en LED_BUILTIN (en algunas placas ese LED está activo
 // en bajo, así que ahí se enciende cuando la lectura FALLA; igual es señal de vida).
-// En ESP32 y STM32 el bus es Serial1 o
-// Serial2 y la consola sigue funcionando.
-#if defined(ESP32) || defined(ARDUINO_ARCH_STM32)
+// En ESP32 el bus es Serial1 y la consola sigue funcionando; en STM32 sólo si la placa
+// tiene activado el USB CDC, porque si no Serial ES Serial1.
+#if defined(ESP32) || (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
   #define MB_CONSOLE Serial
 #else
   struct NoConsole {                     // sin consola: Serial ya es el bus

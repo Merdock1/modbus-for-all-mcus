@@ -59,17 +59,19 @@ compile EasyRtuSlave nodemcuv2
 compile EasyRtuMaster nodemcuv2
 compile TcpServer nodemcuv2
 # New bilingual examples: every one of them builds on the four reference boards.
-# RTU examples: the four reference boards.
+# RTU examples: the four reference boards, plus two that the matrix did not build and
+# that did not compile: esp32dev ("ESP32 Dev Module" does not define LED_BUILTIN) and
+# blackpill_f411ce (the STM32 core has no Serial2 unless the build asks for it).
 for ex in SlaveReadWrite es/EsclavoLeerEscribir SlaveReadWriteCore es/EsclavoLeerEscribirNucleo \
           MasterReadWrite es/MaestroLeerEscribir \
           MasterReadWriteCore es/MaestroLeerEscribirNucleo; do
-    for board in uno nanoatmega328new nodemcuv2 esp32doit-devkit-v1; do
+    for board in uno nanoatmega328new nodemcuv2 esp32doit-devkit-v1 esp32dev blackpill_f411ce; do
         compile "$ex" "$board"
     done
 done
 # TCP examples: only the two boards that have a network interface.
 for ex in TcpSlaveReadWrite es/EsclavoLeerEscribirTcp RtuToTcpBridge es/PuenteRtuATcp; do
-    for board in nodemcuv2 esp32doit-devkit-v1; do
+    for board in nodemcuv2 esp32doit-devkit-v1 esp32dev; do
         compile "$ex" "$board"
     done
 done

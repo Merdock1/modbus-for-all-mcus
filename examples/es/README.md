@@ -36,7 +36,7 @@ ejemplos RTU.
 
 - AVR: `Serial` en los pines 0 (RX) / 1 (TX), o un `SoftwareSerial`/`AltSoftSerial`.
 - ESP32: `Serial1` en 16 (RX) / 17 (TX); cambiá `MB_RX`/`MB_TX`.
-- STM32: `Serial2` en A2/A3 en una Black Pill; `Serial` es la consola USB.
+- STM32: `Serial1` en PA10/PA9 en una Black Pill; es también `Serial` salvo que la placa tenga activado el USB CDC.
 - **Módulo de auto-dirección** (sólo TX/RX/VCC/GND): dejá `MB_DE_PIN = -1`.
 - **MAX485**: uní DE y /RE a un GPIO y poné ese pin en `MB_DE_PIN`.
 
