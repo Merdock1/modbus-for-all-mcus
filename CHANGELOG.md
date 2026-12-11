@@ -4,6 +4,16 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 the audit of 2026-11-30, which is not published.
 
+## [Unreleased] — one slave that answers the whole function table (2026-12-11)
+
+- **New example `ServerAllFunctions`** (Spanish: `es/ServidorTodasLasFunciones`).  One RTU slave
+  with the table of section 5.1 at the top and, per row, what it needs: nothing, hooks, or a
+  build option.  The hooks class has one comment per method saying which function code calls it.
+  It builds on Uno, Nano, ESP8266, ESP32, ESP32-S3 and Black Pill F411; on an Uno it uses 838 B
+  of RAM with the default options and 945 B with the three optional groups enabled.
+- `examples/README.md`: the four new RTU examples are marked as running on STM32.  Two of them
+  were run on a real Black Pill F411 on 2026-12-11, exactly as published.
+
 ## [Unreleased] — a build switch in the sketch no longer builds (2026-12-11)
 
 - **T-1, guard.**  `MODBUS_ENABLE_FILE_RECORDS`, `_DEVICE_ID`, `_DIAGNOSTICS` and `_ON_WRITE`

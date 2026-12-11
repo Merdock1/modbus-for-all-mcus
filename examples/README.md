@@ -26,12 +26,13 @@ side-by-side table, and each row names the example it comes from.
 | `GatewayTcpToTcp` | no | yes | no | two TCP ports |
 | `GatewayRtuToRtu` | no | yes | needs 2 UARTs | ESP32 Serial1/Serial2 |
 | `Aggregator` | no | yes | no | TCP server fed by RTU slaves |
-| `SlaveReadWrite` | yes | yes | no | the five cases of a slave, easy layer |
-| `SlaveReadWriteCore` | yes | yes | no | the same, main library |
-| `MasterReadWrite` | yes | yes | no | polling and writing two slaves |
-| `MasterReadWriteCore` | yes | yes | no | the same with PollTable |
+| `SlaveReadWrite` | yes | yes | yes | the five cases of a slave, easy layer |
+| `SlaveReadWriteCore` | yes | yes | yes | the same, main library |
+| `MasterReadWrite` | yes | yes | yes | polling and writing two slaves |
+| `MasterReadWriteCore` | yes | yes | yes | the same with PollTable |
 | `TcpSlaveReadWrite` | no | yes | no | the slave over Wi-Fi |
 | `RtuToTcpBridge` | no | yes | no | RTU reads published to a SCADA |
+| `ServerAllFunctions` | yes | yes | yes | one slave that answers the whole function table; on 2 KB boards the optional codes answer exception 01 |
 
 TCP examples need a network stack. On AVR/STM32, use
 `TcpServerPort<EthernetServer, EthernetClient>` with an Ethernet library, or

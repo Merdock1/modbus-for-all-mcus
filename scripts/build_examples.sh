@@ -81,5 +81,15 @@ for ex in TcpSlaveReadWrite es/EsclavoLeerEscribirTcp RtuToTcpBridge es/PuenteRt
         compile "$ex" "$board"
     done
 done
+# The whole function table in one slave.  On the 2 KB boards it must fit with the default
+# options, and the cap keeps it honest (838 B measured on an Uno).
+for ex in ServerAllFunctions es/ServidorTodasLasFunciones; do
+    compile "$ex" uno 1000
+    compile "$ex" nanoatmega328new 1000
+    for board in nodemcuv2 esp32doit-devkit-v1 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
+        compile "$ex" "$board"
+    done
+done
+
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi

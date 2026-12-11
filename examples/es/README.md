@@ -15,12 +15,13 @@ que sale.
 | `RtuServerOnWrite` | sí | sí | sí | aviso después de una escritura del maestro |
 | `EasyRtuSlave` | sí | sí | sí | capa fácil: el esclavo en un objeto |
 | `EasyRtuMaster` | sí | sí | sí | capa fácil: tabla de sondeo, sin esperar respuesta |
-| `SlaveReadWrite` | sí | sí | no | los cinco casos de un esclavo, capa fácil |
-| `SlaveReadWriteCore` | sí | sí | no | lo mismo con la librería principal |
-| `MasterReadWrite` | sí | sí | no | sondea y escribe dos esclavos |
-| `MasterReadWriteCore` | sí | sí | no | lo mismo con `PollTable` |
+| `SlaveReadWrite` | sí | sí | sí | los cinco casos de un esclavo, capa fácil |
+| `SlaveReadWriteCore` | sí | sí | sí | lo mismo con la librería principal |
+| `MasterReadWrite` | sí | sí | sí | sondea y escribe dos esclavos |
+| `MasterReadWriteCore` | sí | sí | sí | lo mismo con `PollTable` |
 | `TcpSlaveReadWrite` | no | sí | no | el esclavo por WiFi |
 | `RtuToTcpBridge` | no | sí | no | lecturas RTU publicadas a un SCADA |
+| `ServerAllFunctions` | sí | sí | sí | un esclavo que responde a toda la tabla de funciones; en placas de 2 KB los códigos opcionales responden excepción 01 |
 | `AsciiServer` | sí | sí | sí | un UART, 7E1 (Modbus ASCII) |
 | `AsciiClient` | sí | sí | sí | un UART |
 | `TcpServer` | no | sí | no | WiFi de ESP8266/ESP32 |

@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## [Sin publicar] — un esclavo que responde a toda la tabla de funciones (2026-12-11)
+
+- **Ejemplo nuevo `ServerAllFunctions`** (en español: `es/ServidorTodasLasFunciones`).  Un esclavo
+  RTU con la tabla de la sección 5.1 arriba y, por fila, qué necesita: nada, ganchos, o una
+  opción de compilación.  La clase de ganchos tiene un comentario por método que dice qué código
+  de función lo llama.  Compila en Uno, Nano, ESP8266, ESP32, ESP32-S3 y Black Pill F411; en un
+  Uno usa 838 B de RAM con las opciones por defecto y 945 B con los tres grupos opcionales
+  encendidos.
+- `examples/es/README.md`: los cuatro ejemplos RTU nuevos figuran como aptos para STM32.  Dos de
+  ellos corrieron en una Black Pill F411 real el 2026-12-11, tal como están publicados.
+
 ## [Sin publicar] — una opción de compilación escrita en el sketch ya no compila (2026-12-11)
 
 - **T-1, seguro.**  `MODBUS_ENABLE_FILE_RECORDS`, `_DEVICE_ID`, `_DIAGNOSTICS` y `_ON_WRITE`
