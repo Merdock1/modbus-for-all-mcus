@@ -153,3 +153,18 @@ build_flags = -DMODBUS_ENABLE_ON_WRITE=0
 In the Arduino IDE, edit `src/modbus/Config.h` and set the default to 0 (or use
 a `build_opt.h` next to the sketch with `-DMODBUS_ENABLE_ON_WRITE=0`).  The
 `scripts/avr_budget.sh` also builds a server with the switch at 0.
+
+## The whole function table on a real Nano (measured 2026-12-11)
+
+The `ServerAllFunctions` example, on a Nano with an RS-485 module on SoftwareSerial, answered a
+battery of hand-built frames covering every public function code.  Three builds:
+
+| Build | Static RAM | Flash | Free RAM at start | Lowest free RAM during the battery |
+|---|---|---|---|---|
+| default (optional groups off) | 780 B | 12 064 B | not measured | not measured |
+| + `MODBUS_ENABLE_DIAGNOSTICS` + `MODBUS_ENABLE_DEVICE_ID` | 873 B | 13 488 B | not measured | not measured |
+| + `MODBUS_ENABLE_FILE_RECORDS` (all three) | 907 B | 14 924 B | 1045 B | **519 B** |
+
+So file records do fit on a 2 KB board: answering a file request takes about 526 B of stack,
+and 519 B stay free at the tightest moment.  That is a minimal sketch.  Whatever RAM your own
+program uses comes out of those 519 B, so measure before relying on it.

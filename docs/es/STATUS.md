@@ -1,4 +1,4 @@
-# Estado — 5.0.0-beta.2 + correcciones auditoría 5 (pendiente re-auditoría)
+# Estado — 5.0.0-beta.3
 
 Alcance completado: **RTU, ASCII y TCP** servidor/cliente, gateway y agregador,
 desde ATmega328P (Nano/Uno) hasta ESP32. TLS es experimental y no forma parte

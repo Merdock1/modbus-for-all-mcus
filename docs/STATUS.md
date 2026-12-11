@@ -1,4 +1,4 @@
-# Status — 5.0.0-beta.2 + audit-5 fixes (pending external re-audit)
+# Status — 5.0.0-beta.3
 
 Scope of the completed core: **RTU, ASCII and TCP** server/client, gateway and
 aggregator, from ATmega328P (Nano/Uno) to ESP32.  TLS is present as an

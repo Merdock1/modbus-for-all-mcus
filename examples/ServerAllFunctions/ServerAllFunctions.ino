@@ -103,7 +103,7 @@
   #define NOMBRE_PLACA "AVR"
 #endif
 #define NOMBRE_FABRICANTE "ExampleVendor"   // put your own name here
-#define VERSION_LIBRERIA "5.0.0-beta.2"
+#define VERSION_LIBRERIA "5.0.0-beta.3"
 
 // THE FOUR DATA AREAS --------------------------------------------------------------------
 // Plain arrays of the sketch.  The library only keeps their address: writing one of these

@@ -1,4 +1,4 @@
-# Referencia de API — 5.0.0-beta.2
+# Referencia de API — 5.0.0-beta.3
 
 Todos los tipos públicos están en `namespace modbus`. Incluye
 `modbus/Modbus.h` para núcleo y servicios, y el encabezado del transporte que

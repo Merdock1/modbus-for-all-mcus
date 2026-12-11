@@ -1,4 +1,4 @@
-# API reference — 5.0.0-beta.2
+# API reference — 5.0.0-beta.3
 
 All public types live in `namespace modbus`.  Include `modbus/Modbus.h` for the
 core/services and the transport header you use (`modbus/RtuPort.h`,

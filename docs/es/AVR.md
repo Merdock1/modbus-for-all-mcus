@@ -19,7 +19,7 @@ variantes en CI y falla por encima de 1600 B estáticos o 400 B de peor marco.
 El servidor no guarda una trama de petición propia: `RtuPort` recibe
 directamente en su único `Frame` y `Server` lo procesa **in situ**. Un
 `RtuPort::task()` no vuelve a leer mientras `receive()` no haya entregado la
-trama pendiente. FC14/15 se compilan fuera por defecto. `RegisterBank` sólo
+trama pendiente. FC 20/21 (0x14/0x15) se compilan fuera por defecto. `RegisterBank` sólo
 guarda descriptores de bloque; el ejemplo `RtuServer` con 2 holding + 1 bobina
 mide 668 B.
 
@@ -100,7 +100,7 @@ pila de red y no son objetivo del Nano; TLS es físicamente inviable en AVR de
 
 El ATmega328P tiene 2048 B. Un banco de 128 valores consumiría 768 B y no
 dejaría espacio útil al sketch. Por eso los ejemplos usan 32 valores,
-`MODBUS_MAX_PENDING=2` y compilan fuera FC14/15, FC08 y FC2B. Si la aplicación
+`MODBUS_MAX_PENDING=2` y compilan fuera FC 20/21 (0x14/0x15), FC 08 y FC 43 (0x2B). Si la aplicación
 reactiva un grupo opcional, el compilador emite `#warning` y la RAM pasa a ser
 responsabilidad del usuario.
 
@@ -161,3 +161,20 @@ build_flags = -DMODBUS_ENABLE_ON_WRITE=0
 En Arduino IDE, editar `src/modbus/Config.h` y poner el valor por defecto a 0
 (o un `build_opt.h` al lado del sketch con `-DMODBUS_ENABLE_ON_WRITE=0`).
 `scripts/avr_budget.sh` compila además un servidor con el interruptor a 0.
+
+## Toda la tabla de funciones en un Nano real (medido el 2026-12-11)
+
+El ejemplo `ServerAllFunctions`, en un Nano con un módulo RS-485 por SoftwareSerial, respondió
+una batería de tramas armadas a mano que cubre todos los códigos de función públicos.  Tres
+compilaciones:
+
+| Compilación | RAM estática | Flash | RAM libre al arrancar | RAM libre mínima durante la batería |
+|---|---|---|---|---|
+| por defecto (grupos opcionales apagados) | 780 B | 12 064 B | no medida | no medida |
+| + `MODBUS_ENABLE_DIAGNOSTICS` + `MODBUS_ENABLE_DEVICE_ID` | 873 B | 13 488 B | no medida | no medida |
+| + `MODBUS_ENABLE_FILE_RECORDS` (las tres) | 907 B | 14 924 B | 1045 B | **519 B** |
+
+O sea que los registros de archivo sí entran en una placa de 2 KB: responder un pedido de
+archivo ocupa unos 526 B de pila, y en el momento más ajustado quedan 519 B libres.  Eso es con
+un sketch mínimo.  La RAM que use tu propio programa sale de esos 519 B, así que medí antes de
+confiar en eso.

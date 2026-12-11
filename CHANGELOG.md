@@ -4,7 +4,12 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 the audit of 2026-11-30, which is not published.
 
-## [Unreleased] — one slave that answers the whole function table (2026-12-11)
+## [5.0.0-beta.3] — 2026-12-11
+
+Everything published between 2026-12-02 and 2026-12-11, closed as one version.  The blocks
+below are in reverse order, newest first, each with the day it was done.
+
+### 2026-12-11 — one slave that answers the whole function table
 
 - **New example `ServerAllFunctions`** (Spanish: `es/ServidorTodasLasFunciones`).  One RTU slave
   with the table of section 5.1 at the top and, per row, what it needs: nothing, hooks, or a
@@ -26,7 +31,7 @@ the audit of 2026-11-30, which is not published.
 - `examples/README.md`: the four new RTU examples are marked as running on STM32.  Two of them
   were run on a real Black Pill F411 on 2026-12-11, exactly as published.
 
-## [Unreleased] — a build switch in the sketch no longer builds (2026-12-11)
+### 2026-12-11 — a build switch in the sketch no longer builds
 
 - **T-1, guard.**  `MODBUS_ENABLE_FILE_RECORDS`, `_DEVICE_ID`, `_DIAGNOSTICS` and `_ON_WRITE`
   only work as build options.  Written as a `#define` in the sketch they reached the sketch and
@@ -41,7 +46,7 @@ the audit of 2026-11-30, which is not published.
 - **E-8.**  On STM32 the new examples use `Serial1`, which exists without build options, and
   print to the console only when the board's USB CDC is enabled.
 
-## [Unreleased] — history rewritten, and what this repository is (2026-12-10)
+### 2026-12-10 — history rewritten, and what this repository is
 
 The history of this project was rewritten on 2026-12-10, before the repository was published
 again under the same name.  Four things were removed from every commit:
@@ -61,12 +66,12 @@ says why.
 **Every commit identifier quoted before this date changed.**  Nothing else about the code did:
 the tree at this commit is the same code that was tested, with the same results.
 
-## [Unreleased] — bilingual examples and the ESP8266 build fix (2026-12-10)
+### 2026-12-10 — bilingual examples and the ESP8266 build fix
 
 Six examples in English and Spanish, the migration guide, and the first defect the example
 matrix caught.
 
-### Fixed
+#### Fixed
 
 - **A12-1** `ModbusEasy.h` did not compile on ESP8266.  Both easy-layer `begin()` overloads
   passed a 32-bit config to `uart_->begin()`, where the parameter is the 8-bit `SerialConfig`
@@ -80,7 +85,7 @@ matrix caught.
   RS-485 pair.  Where the bus owns `Serial` the console is now a no-op and the result is shown
   on `LED_BUILTIN`.
 
-### Added
+#### Added
 
 - `SlaveReadWrite`, `SlaveReadWriteCore`, `MasterReadWrite`, `MasterReadWriteCore`,
   `TcpSlaveReadWrite` and `RtuToTcpBridge`, each in English and Spanish.  Both variants of a
@@ -91,19 +96,19 @@ matrix caught.
   lines, the two languages have the same number of code lines, the serial port and `begin()`
   name the same object, and the Spanish comments are Spanish.
 
-### Measured on hardware
+#### Measured on hardware
 
 - slave example: ESP8266 **5/5**, Nano over SoftwareSerial **5/5**
 - master example: **7198 frames in 10 minutes, 0 CRC errors, 0 lines in failure**
 - TCP slave: ESP32-CAM **6/6**
 
-## [Unreleased] — hardware session and audit 9 (2026-12-05)
+### 2026-12-05 — hardware session and audit 9
 
 Two library defects found while running the library on four boards, and the
 bench that found them, on 2026-12-05.  The reports that describe the method are not
 published; what each finding changed is below.
 
-### Fixed
+#### Fixed
 
 - **R8-1** the RTU receiver no longer ties frame boundaries to the sketch's loop
   period.  `task()` timed t1.5/t3.5 from the moment it *read* each byte, so a
@@ -130,7 +135,7 @@ published; what each finding changed is below.
   parameter is `uint32_t` throughout.  **Compatibility:** any sketch passing a
   format wider than 8 bits now works; narrower values behave as before.
 
-### Fixed
+#### Fixed
 
 - **The RTU and ASCII ports configure no pin of the serial line.**  `pinMode()`
   on a pin a UART is using detaches the peripheral from it: on ESP32 the pin
@@ -139,7 +144,7 @@ published; what each finding changed is below.
   wired TTL to an STM32F411: with the call, 0 of 198 requests answered; without
   it, 1000 of 1000.  `test_rtu_does_not_touch_uart_pins` locks it in.
 
-### Fixed
+#### Fixed
 
 - **The small-RAM switch no longer depends on the chip name.**  `Config.h` decided
   whether to compile in file records, device identification and diagnostics with
@@ -152,7 +157,7 @@ published; what each finding changed is below.
   `atmelavr` and for `lgt8fx`: both give small-RAM 1 and file records off.  A
   genuine Nano is unaffected (665 / 980 / 676 / 991 B).
 
-### Added
+#### Added
 
 - **`RtuPort::setReceiverEnablePin()` for MAX485 modules with separate DE and RE.**
   The library only drove a driver-enable pin, so a module that brings RE out on its
@@ -171,13 +176,13 @@ published; what each finding changed is below.
   `check_no_secrets.sh`, the batteries and the TLS bench.
 - `docs/BENCH.md`: the boards, the wiring and the traps of the bench.
 
-## [Unreleased] — external "Gemini" report / G7 (2026-12-03)
+### 2026-12-03 — external "Gemini" report / G7
 
 Fixes for the external report `informe_de_auditor_a_y_mejoras_librer_a_modbus
 geminis.md`, reproduced probe by probe; the evaluation is in
 the external contrast report of 2026-12-03, which is not published.
 
-### Fixed
+#### Fixed
 
 - **G7-1** `PollTable::add()` enforces the protocol limit of each operation
   (`kMaxReadWords` 125, `kMaxReadBits` 2000, `kMaxWriteWords` 123,
@@ -206,7 +211,7 @@ the external contrast report of 2026-12-03, which is not published.
   `MODBUS_GATEWAY_PENDING` (defaults to `MODBUS_MAX_PENDING`) instead of
   `MODBUS_MAX_ROUTES`.
 
-### Changed
+#### Changed
 
 - **G7-6** `PollTable` takes its clock in the constructor
   (`PollTable(client, clock)`, `millis` by default on Arduino) and keeps it as
@@ -219,7 +224,7 @@ the external contrast report of 2026-12-03, which is not published.
   `EasyRtuMaster` on Uno drops from 1099 to 1079 B.  A `static_assert` guards
   the 20-byte budget.
 
-### Documentation
+#### Documentation
 
 - **G7-7** "never blocks" replaced by the truth: no waiting for replies and no
   `delay()`, but a serial frame is written inside the call (about 290 ms for a
@@ -229,9 +234,9 @@ the external contrast report of 2026-12-03, which is not published.
 - **G7-9** `serverId(data, length)` marked obsolete (it cannot know the
   capacity).
 
-## [Unreleased] — easy layer and API ergonomics (2026-12-03)
+### 2026-12-03 — easy layer and API ergonomics
 
-### Added
+#### Added
 
 - **Easy layer** (`ModbusEasy.h`): `ModbusRtuSlave` (bank + port + server in one
   object) and `ModbusRtuMaster` (polling table).  Two new examples:
@@ -250,7 +255,7 @@ the external contrast report of 2026-12-03, which is not published.
 - **S-6** `RegisterBank::pointer(Address)` returns the storage of a mapped
   address, so references and `Coil` also work with `StaticBank`.
 
-### Changed
+#### Changed
 
 - **F-1 (AVR only)** `toString(Result)` and `toString(Exception)` return
   `modbus::Text`.  On AVR the literals live in flash and the type is
@@ -265,13 +270,13 @@ the external contrast report of 2026-12-03, which is not published.
 - `Client`, `Server`, `RtuPort` and `Pdu` public methods are documented with
   `/** */` comments, including every function code the parser implements.
 
-### Added
+#### Added
 
 - Hardware test batteries: a full RTU slave battery (every
   function, exceptions, silence cases, throughput), a baud-rate sweep and an
   end-to-end gateway check, with the measurements they produced.
 
-### Fixed
+#### Fixed
 
 - **UART format truncated on STM32.** `SERIAL_8E1` is 1041 (0x411) on STM32,
   wider than 8 bits, and the library took it in a `uint8_t`: it was truncated
@@ -288,9 +293,9 @@ the external contrast report of 2026-12-03, which is not published.
 - Client and server examples react to a failed `begin()` instead of staying
   silent.
 
-## [Unreleased] — audit-5 contrast (2026-12-02)
+### 2026-12-02 — audit-5 contrast
 
-### Added
+#### Added
 
 - `Server::onWrite()` notifies the sketch once per accepted master write, after
   the response, with `Area`, first address and count.  Controlled by
@@ -300,7 +305,7 @@ the external contrast report of 2026-12-03, which is not published.
   `Server::onAuthorizeRequest()`, 32-bit `RegisterBank::count()` and the
   immediate broadcast callback contract.
 
-### Fixed
+#### Fixed
 
 - **MF-31** `RtuPort` no longer overwrites an undelivered frame; `AsciiPort`
   has the same guard.  Regression of the O1 receive-in-place optimization.
@@ -329,7 +334,7 @@ the external contrast report of 2026-12-03, which is not published.
 - **V-2** Gateway broadcast route/queue behaviour documented.
 - **V-3** ASCII preserves the next complete frame instead of draining it.
 
-### Documented
+#### Documented
 
 - MF-17/18/19: broadcast callback immediacy, client buffer lifetime, and
   logical-vs-frame statistics counters.

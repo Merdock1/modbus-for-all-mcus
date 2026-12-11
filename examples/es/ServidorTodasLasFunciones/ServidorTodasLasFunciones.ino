@@ -105,7 +105,7 @@
   #define NOMBRE_PLACA "AVR"
 #endif
 #define NOMBRE_FABRICANTE "ExampleVendor"   // poné acá tu propio nombre
-#define VERSION_LIBRERIA "5.0.0-beta.2"
+#define VERSION_LIBRERIA "5.0.0-beta.3"
 
 // LAS CUATRO ÁREAS DE DATOS ---------------------------------------------------------------
 // Arreglos comunes del sketch.  La librería sólo guarda su dirección: escribir una de estas

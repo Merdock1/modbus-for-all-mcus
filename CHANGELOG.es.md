@@ -1,6 +1,11 @@
 # Registro de cambios
 
-## [Sin publicar] — un esclavo que responde a toda la tabla de funciones (2026-12-11)
+## [5.0.0-beta.3] — 2026-12-11
+
+Todo lo publicado entre el 2026-12-02 y el 2026-12-11, cerrado como una sola versión.  Los
+bloques de abajo van en orden inverso, el más nuevo primero, cada uno con el día en que se hizo.
+
+### 2026-12-11 — un esclavo que responde a toda la tabla de funciones
 
 - **Ejemplo nuevo `ServerAllFunctions`** (en español: `es/ServidorTodasLasFunciones`).  Un esclavo
   RTU con la tabla de la sección 5.1 arriba y, por fila, qué necesita: nada, ganchos, o una
@@ -24,7 +29,7 @@
 - `examples/es/README.md`: los cuatro ejemplos RTU nuevos figuran como aptos para STM32.  Dos de
   ellos corrieron en una Black Pill F411 real el 2026-12-11, tal como están publicados.
 
-## [Sin publicar] — una opción de compilación escrita en el sketch ya no compila (2026-12-11)
+### 2026-12-11 — una opción de compilación escrita en el sketch ya no compila
 
 - **T-1, seguro.**  `MODBUS_ENABLE_FILE_RECORDS`, `_DEVICE_ID`, `_DIAGNOSTICS` y `_ON_WRITE`
   sólo funcionan como opciones de compilación.  Escritas como `#define` en el sketch llegaban al
@@ -40,7 +45,7 @@
 - **E-8.**  En STM32 los ejemplos nuevos usan `Serial1`, que existe sin opciones de compilación,
   e imprimen por consola sólo cuando la placa tiene activado el USB CDC.
 
-## [Sin publicar] — historia reescrita, y qué es este repositorio (2026-12-10)
+### 2026-12-10 — historia reescrita, y qué es este repositorio
 
 La historia de este proyecto se reescribió el 2026-12-10, antes de volver a publicar el
 repositorio con el mismo nombre.  Se quitaron cuatro cosas de todos los commits:
@@ -60,12 +65,12 @@ explica por qué.
 **Todos los identificadores de commit citados antes de esta fecha cambiaron.**  Nada más del
 código cambió: el árbol en este commit es el mismo código que se probó, con los mismos resultados.
 
-## [Sin publicar] — ejemplos bilingües y el arreglo de ESP8266 (2026-12-10)
+### 2026-12-10 — ejemplos bilingües y el arreglo de ESP8266
 
 Seis ejemplos en inglés y español, la guía de migración, y el primer defecto que encontró la
 matriz de ejemplos.
 
-### Corregido
+#### Corregido
 
 - **A12-1** `ModbusEasy.h` no compilaba en ESP8266.  Las dos sobrecargas de `begin()` de la
   capa fácil le pasaban un `config` de 32 bits a `uart_->begin()`, donde el parámetro es el
@@ -80,7 +85,7 @@ matriz de ejemplos.
   al par RS-485.  Donde el bus es dueño de `Serial` la consola ahora no hace nada y el
   resultado se ve en `LED_BUILTIN`.
 
-### Agregado
+#### Agregado
 
 - `SlaveReadWrite`, `SlaveReadWriteCore`, `MasterReadWrite`, `MasterReadWriteCore`,
   `TcpSlaveReadWrite` y `RtuToTcpBridge`, cada uno en inglés y en español.  Las dos variantes
@@ -91,19 +96,19 @@ matriz de ejemplos.
   de código, los dos idiomas tienen la misma cantidad de líneas de código, el puerto serie y
   `begin()` nombran el mismo objeto, y los comentarios en español están en español.
 
-### Medido en placa
+#### Medido en placa
 
 - ejemplo de esclavo: ESP8266 **5/5**, Nano por SoftwareSerial **5/5**
 - ejemplo de maestro: **7198 tramas en 10 minutos, 0 errores de CRC, 0 líneas en fallo**
 - esclavo TCP: ESP32-CAM **6/6**
 
-## [Sin publicar] — sesión de banco y auditoría 9 (2026-12-05)
+### 2026-12-05 — sesión de banco y auditoría 9
 
 Dos defectos de la librería encontrados al correrla en cuatro placas, y el banco
 el banco que los encontró, el 2026-12-05.  Los informes que describen el método no se
 publican; lo que cambió cada hallazgo está abajo.
 
-### Corregido
+#### Corregido
 
 - **R8-1** el receptor RTU ya no ata los límites de trama al período del `loop()`
   del sketch.  `task()` medía t1.5/t3.5 desde el momento en que **leía** cada byte,
@@ -131,7 +136,7 @@ publican; lo que cambió cada hallazgo está abajo.
   formato de más de 8 bits ahora funciona; los valores más estrechos se comportan
   igual que antes.
 
-### Corregido
+#### Corregido
 
 - **Los puertos RTU y ASCII no configuran ningún pin de la línea serie.**
   `pinMode()` sobre un pin que un UART usa lo desconecta del periférico: en ESP32
@@ -140,7 +145,7 @@ publican; lo que cambió cada hallazgo está abajo.
   un STM32F411: con la llamada, 0 de 198 peticiones respondidas; sin ella, 1000 de
   1000.  `test_rtu_does_not_touch_uart_pins` lo fija.
 
-### Corregido
+#### Corregido
 
 - **El interruptor de RAM pequeña ya no depende del nombre del chip.**  `Config.h`
   decidía si compilar ficheros, identificación de dispositivo y diagnósticos con
@@ -153,7 +158,7 @@ publican; lo que cambió cada hallazgo está abajo.
   para `atmelavr` y para `lgt8fx`: en las dos da RAM pequeña 1 y ficheros apagados.
   Un Nano genuino no cambia (665 / 980 / 676 / 991 B).
 
-### Añadido
+#### Añadido
 
 - **`RtuPort::setReceiverEnablePin()` para módulos MAX485 con DE y RE separados.**
   La librería sólo manejaba un pin de driver-enable, así que un módulo que saca RE
@@ -172,13 +177,13 @@ publican; lo que cambió cada hallazgo está abajo.
   `check_no_secrets.sh`, las baterías y el banco de TLS.
 - `docs/es/BENCH.md`: las placas, el cableado y las trampas del banco.
 
-## [Sin publicar] — informe externo "Gemini" / G7 (2026-12-03)
+### 2026-12-03 — informe externo "Gemini" / G7
 
 Correcciones del informe externo `informe_de_auditor_a_y_mejoras_librer_a_modbus
 geminis.md`, reproducidas sonda por sonda; la evaluación está en
 el informe de contraste externo del 2026-12-03, que no se publica.
 
-### Corregido
+#### Corregido
 
 - **G7-1** `PollTable::add()` aplica el límite de protocolo de cada operación
   (`kMaxReadWords` 125, `kMaxReadBits` 2000, `kMaxWriteWords` 123,
@@ -207,7 +212,7 @@ el informe de contraste externo del 2026-12-03, que no se publica.
   `MODBUS_GATEWAY_PENDING` (por defecto `MODBUS_MAX_PENDING`) en vez de
   `MODBUS_MAX_ROUTES`.
 
-### Cambiado
+#### Cambiado
 
 - **G7-6** `PollTable` recibe el reloj en el constructor
   (`PollTable(client, clock)`, `millis` por defecto en Arduino) y lo guarda como
@@ -221,7 +226,7 @@ el informe de contraste externo del 2026-12-03, que no se publica.
   `EasyRtuMaster` en Uno baja de 1099 a 1079 B.  Un `static_assert` vigila el
   límite de 20 bytes.
 
-### Documentación
+#### Documentación
 
 - **G7-7** "nunca bloquea" se sustituye por la verdad: no espera respuestas ni
   usa `delay()`, pero una trama serie se escribe dentro de la llamada (unos
@@ -231,9 +236,9 @@ el informe de contraste externo del 2026-12-03, que no se publica.
   primera dirección; para políticas por rango usa `onAuthorizeRequest`.
 - **G7-9** `serverId(data, length)` queda obsoleta (no conoce la capacidad).
 
-## [Sin publicar] — capa fácil y ergonomía de la API (2026-12-03)
+### 2026-12-03 — capa fácil y ergonomía de la API
 
-### Añadido
+#### Añadido
 
 - **Capa fácil** (`ModbusEasy.h`): `ModbusRtuSlave` (banco + puerto + servidor
   en un objeto) y `ModbusRtuMaster` (tabla de sondeo). Dos ejemplos nuevos:
@@ -252,7 +257,7 @@ el informe de contraste externo del 2026-12-03, que no se publica.
 - **S-6** `RegisterBank::pointer(Address)` devuelve el almacenamiento de una
   dirección mapeada, así las referencias y `Coil` también sirven con `StaticBank`.
 
-### Cambiado
+#### Cambiado
 
 - **F-1 (sólo AVR)** `toString(Result)` y `toString(Exception)` devuelven
   `modbus::Text`. En AVR los literales viven en flash y el tipo es
@@ -266,14 +271,14 @@ el informe de contraste externo del 2026-12-03, que no se publica.
 - Métodos públicos de `Client`, `Server`, `RtuPort` y `Pdu` documentados con
   `/** */`, incluida cada función que implementa el analizador.
 
-### Añadido
+#### Añadido
 
 - Baterías de prueba de hardware: batería completa de esclavo
   RTU (todas las funciones, excepciones, casos de silencio, rendimiento), barrido
   de velocidades y comprobación de pasarela de extremo a extremo, con las
   mediciones que produjeron.
 
-### Corregido
+#### Corregido
 
 - **Formato de UART truncado en STM32.** `SERIAL_8E1` vale 1041 (0x411) en
   STM32, más ancho que 8 bits, y la librería lo recibía en un `uint8_t`: se
@@ -290,9 +295,9 @@ el informe de contraste externo del 2026-12-03, que no se publica.
 - Los ejemplos de cliente y servidor reaccionan a un `begin()` fallido en vez de
   quedarse mudos.
 
-## [Sin publicar] — contraste auditoría 5 (2026-12-02)
+### 2026-12-02 — contraste auditoría 5
 
-### Añadido
+#### Añadido
 
 - `Server::onWrite()` avisa una vez por escritura aceptada del maestro, después
   de la respuesta, con `Area`, primera dirección y cantidad. Se controla con
@@ -302,7 +307,7 @@ el informe de contraste externo del 2026-12-03, que no se publica.
   `Server::onAuthorizeRequest()`, `count()` de 32 bits y el contrato de callback
   de broadcast inmediato.
 
-### Corregido
+#### Corregido
 
 - **MF-31**: `RtuPort` no sobrescribe una trama no entregada; `AsciiPort` tiene
   la misma guarda. Regresión de la optimización O1.
@@ -331,7 +336,7 @@ el informe de contraste externo del 2026-12-03, que no se publica.
 - **V-2**: documentado el requisito de ruta/cola del broadcast en Gateway.
 - **V-3**: ASCII conserva la siguiente trama completa en vez de vaciarla.
 
-### Documentado
+#### Documentado
 
 - MF-17/18/19: inmediatez del callback broadcast, vida útil de búferes y
   contadores lógicos/físicos.
