@@ -91,6 +91,41 @@ librería no llama `setInsecure()` ni guarda claves en el repositorio.
 - un perfil de desarrollo con CA local y `setInsecure()` sólo en un ejemplo
   separado, nunca por defecto.
 
+### Armar una CA local y los dos certificados
+
+Para un banco propio, generá la CA, el servidor y el cliente con `openssl`:
+
+```bash
+# 1) la CA
+openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
+  -keyout ca.key -out ca.crt -subj "/CN=Mi CA de prueba Modbus" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+# 2) el servidor, con la direccion a la que se conecta la placa en un SAN de tipo DNS
+A=192.0.2.10            # la direccion de tu servidor
+openssl req -new -newkey rsa:2048 -sha256 -nodes \
+  -keyout server.key -out server.csr -subj "/CN=$A"
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:%s,DNS:modbus-server.local,DNS:localhost\n' "$A" > server.ext
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 825 -sha256 -extfile server.ext -out server.crt
+
+# 3) el cliente
+openssl req -new -newkey rsa:2048 -sha256 -nodes \
+  -keyout client.key -out client.csr -subj "/CN=modbus-client.local"
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth,serverAuth\nsubjectAltName=DNS:modbus-client.local\n' > client.ext
+openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 825 -sha256 -extfile client.ext -out client.crt
+
+# 4) revisar la cadena antes de grabar nada
+openssl verify -CAfile ca.crt server.crt client.crt
+```
+
+El texto PEM va al sketch como lo aprovisione tu aplicación.  La referencia de código son
+`TlsClient` y `TlsServer` en `examples/`; los dos leen los certificados de macros
+`<Nombre>_CERT` que llena el sketch.  `ca.key`, `server.key` y `client.key` no entran al
+repositorio: una clave privada en Git es una clave que ya no controlás.
+
 ### Trampas medidas en el banco (2026-12-05)
 
 Todas dan el mismo `-9984` opaco del wrapper de Arduino, así que conviene
@@ -98,16 +133,15 @@ conocerlas antes de sospechar de la librería:
 
 | Síntoma | Causa | Solución |
 |---|---|---|
-| El handshake falla en ~100 ms y el mismo certificado funciona desde un PC | El certificado del servidor lleva `subjectAltName = IP:<dir>`.  mbedTLS en Arduino-ESP32 compara el nombre como texto y no acepta SAN de tipo IP; OpenSSL sí, y por eso el PC lo valida | Poner la dirección como SAN de tipo **DNS**: `subjectAltName=DNS:192.168.1.21,DNS:modbus-server.local`.  Así mbedTLS lo compara con el texto que recibió |
+| El handshake falla en ~100 ms y el mismo certificado funciona desde un PC | El certificado del servidor lleva `subjectAltName = IP:<dir>`.  mbedTLS en Arduino-ESP32 compara el nombre como texto y no acepta SAN de tipo IP; OpenSSL sí, y por eso el PC lo valida | Poner la dirección como SAN de tipo **DNS**: `subjectAltName=DNS:<dirección-del-servidor>,DNS:modbus-server.local`.  Así mbedTLS lo compara con el texto que recibió |
 | Lo mismo después de corregir el SAN | La placa no tiene una hora plausible y falla la ventana de validez | `settimeofday()` con una época grabada al compilar antes de conectar, y NTP sólo como refinamiento |
 | El cliente parece colgarse en `connect()` | El servidor se bloqueaba en `accept()` con un handshake atascado | Dar un hilo y un tiempo límite a cada conexión |
 
 Sacarle el motivo al wrapper cuesta un paso extra, porque devuelve un error
 genérico: tras el handshake, `mbedtls_ssl_get_verify_result()` entrega los flags,
-y `0x4` es `BADCERT_CN_MISMATCH`.  Hay un montaje de banco que funciona en
-`scripts/hw/` (`gen_certs.sh`, `set_clock.sh`, `tls_server.py`,
-`firmware/wroom_tls_client`), medido contra un ESP32-WROOM con autenticación
-mutua en ambos sentidos.
+y `0x4` es `BADCERT_CN_MISMATCH`.  El 2026-12-05 el banco midió la autenticación mutua funcionando en los dos
+sentidos contra un ESP32-WROOM, una vez puesto el reloj antes del handshake y con
+la dirección en un SAN de tipo DNS, como dice la tabla.
 
 ## Plan de pruebas pendiente
 

@@ -42,8 +42,8 @@ la consola:
 | Pasarela ESP32-S3 | 4781 peticiones bajo carga | pérdidas y errores | **0 perdidas**, `crc=0`, `frame=0` |
 
 Cada firmware del banco publica su identidad para que un registro diga qué placa
-respondió; `scripts/hw/whois.py` la imprime por puerto.  Las baterías, las
-mediciones y las trampas encontradas están en `scripts/hw/README.md`.
+respondió, y un script rechazaba una corrida donde no se pudiera saber.  Esa herramienta es
+del banco y no se publica; las mediciones y las trampas están en `docs/es/BENCH.md`.
 
 ## Todavía sin medir en hardware
 

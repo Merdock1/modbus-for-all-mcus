@@ -2,7 +2,27 @@
 
 All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
-`local/audits/ModbusForAllMCUs-auditoria-2026-11-30.md`.
+the audit of 2026-11-30, which is not published.
+
+## [Unreleased] — history rewritten, and what this repository is (2026-12-10)
+
+The history of this project was rewritten on 2026-12-10, before the repository was published
+again under the same name.  Four things were removed from every commit:
+
+- a **private key** of the laboratory TLS client, which had been committed by mistake; the CA
+  that backed it is abandoned and a new one was generated, so no certificate in the old history
+  leads anywhere;
+- the **bench evidence** (182 files with USB serial numbers, a MAC address and local paths);
+- a **third-party PDF** that is not a Modbus Organization document;
+- the **audit material and the bench tooling**: reports, probes, finding state, bench firmwares,
+  batteries and measurement scripts.
+
+The scope of this repository is now explicit: the library, its examples, its documentation and
+the checks that build them.  The audit and the bench stay with their authors; `CONTRIBUTING.md`
+says why.
+
+**Every commit identifier quoted before this date changed.**  Nothing else about the code did:
+the tree at this commit is the same code that was tested, with the same results.
 
 ## [Unreleased] — bilingual examples and the ESP8266 build fix (2026-12-10)
 
@@ -43,9 +63,8 @@ matrix caught.
 ## [Unreleased] — hardware session and audit 9 (2026-12-05)
 
 Two library defects found while running the library on four boards, and the
-bench that found them.  Reports: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
-(R8-1), `local/audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) and the response
-in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
+bench that found them, on 2026-12-05.  The reports that describe the method are not
+published; what each finding changed is below.
 
 ### Fixed
 
@@ -110,7 +129,7 @@ in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
 - `PortStats::disconnects`: connection closes the TCP server did not request.
 - Two regression tests for R8-1 (`test_rtu_slow_loop_still_receives_*`) that fail
   against the previous receiver.
-- `scripts/hw/`: eleven bench firmwares, every one identifying its board in HR0
+- A bench of eleven firmwares, every one identifying its board in HR0
   and in its console tag, plus `whois.py`, `check_identities.sh`,
   `check_no_secrets.sh`, the batteries and the TLS bench.
 - `docs/BENCH.md`: the boards, the wiring and the traps of the bench.
@@ -119,7 +138,7 @@ in `audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
 
 Fixes for the external report `informe_de_auditor_a_y_mejoras_librer_a_modbus
 geminis.md`, reproduced probe by probe; the evaluation is in
-`audits/ModbusForAllMCUs-contraste-informe-gemini-2026-12-03.md`.
+the external contrast report of 2026-12-03, which is not published.
 
 ### Fixed
 
@@ -211,7 +230,7 @@ geminis.md`, reproduced probe by probe; the evaluation is in
 
 ### Added
 
-- Hardware test batteries under `scripts/hw/`: a full RTU slave battery (every
+- Hardware test batteries: a full RTU slave battery (every
   function, exceptions, silence cases, throughput), a baud-rate sweep and an
   end-to-end gateway check, with the measurements they produced.
 

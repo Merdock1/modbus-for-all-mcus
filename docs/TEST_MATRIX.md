@@ -10,7 +10,7 @@ Status legend: **done** = covered by host tests *and* measured on a board;
 |---|---|---|---|
 | 1 | **RTU -> RTU** | `RtuPort` bytes + CRC + t3.5, Client + Server | **done, on hardware**: ESP32-S3 client to STM32F411 server, 1000 of 1000 requests in 60 s |
 | 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, split header | **done, on hardware**: ESP32-S3 client to the ESP8266 gateway; server side measured with **4 concurrent sockets**, 45/45 |
-| 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response | **host only**: no such gateway firmware exists in `scripts/hw/firmware/` |
+| 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response | **host only**: no such gateway firmware exists on the bench |
 | 4 | **TCP -> RTU** | Reverse gateway: TCP request to RTU client, response with original TCP transaction id | **done, on hardware** |
 | 5 | **RTU bytes** | good/bad CRC, t3.5, 256/257-byte limit, noise, broadcast | **done, on hardware** |
 | 6a | **ASCII** | client/server bytes, LRC, bad LRC ignored, delimiter change | host |
@@ -40,9 +40,9 @@ Four boards, all identified by holding register 0 (`0xB0xx`) and a console tag:
 | ESP32-WROOM | TLS client to a PC server, mutual auth | MBAP over TLS | **working**, 1311 ms handshake |
 | ESP32-S3 gateway | 4781 requests under load | loss and errors | **0 lost**, `crc=0`, `frame=0` |
 
-Every bench firmware publishes its identity so a log says which board answered;
-`scripts/hw/whois.py` prints it per port.  The batteries, the measurements and
-the traps found are in `scripts/hw/README.md`.
+Every bench firmware publishes its identity so a log says which board answered, and a
+script refused to accept a run where it could not.  That tooling is part of the bench and is
+not published; the measurements and the traps it found are in `docs/BENCH.md`.
 
 ## Still not measured in hardware
 

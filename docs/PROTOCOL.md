@@ -127,8 +127,7 @@ the CRC fails.
 A loop of 100 ms with 209-byte frames answers 20 of 20 on the auditor's probe, so
 the practical limit is generous as long as the frame fits the buffer.  Two
 regression tests cover the short-frame case at 9600 and 115200
-(`test_rtu_slow_loop_still_receives_*`); the probe is
-`audits/auditoria8-probes.cpp`.
+(`test_rtu_slow_loop_still_receives_*`).
 
 A sketch that needs more headroom has three options: lower the baud rate, raise
 `SERIAL_RX_BUFFER_SIZE` or `Serial.setRxBufferSize()` before `begin()`, or keep
@@ -236,8 +235,8 @@ Raising the rate is the largest optimisation available and it costs no code: **5
 t3.5 silence stops shrinking, which is why the gain flattens between 38400 and 57600.
 
 The 1-3 errors per run are not the board: a gateway was polling the same pair of wires,
-so those are collisions, counted and explained in
-`local/bench-results/20261208-rendimiento/`.
+so those are collisions: the bench counted them on 2026-12-08 and every one of them
+matched a frame sent by the gateway.
 
 The F411 is slower than the Nano at the same rate, and the reason is in its sketch: it
 samples four ADC channels on every pass, 222 us each, which is work the plain Nano server

@@ -19,7 +19,7 @@ del núcleo listo para producción.
 | FC03 maximo en una peticion | 125 registros y 2000 bobinas en WROOM, S3 y F411; 60 registros en el Nano (2 KB de RAM) |
 | TLS, medido | cliente ESP32-WROOM contra un servidor en el PC, autenticacion mutua, MBAP sobre TLS funcionando |
 
-## Estado de las auditorías (informes en audits/)
+## Estado de las auditorías
 
 - **C1–C5**: corregidos (bucle FC2B, ADU RTU de 256 bytes, límites de
   fichero/FC17, copias de pila/Frame).
@@ -57,7 +57,7 @@ del núcleo listo para producción.
 
 ## Contraste de auditorías 2026-12-02 (auditoría 5)
 
-El informe externo reprodujo once defectos sobre `5ad1868`. Todo el bloque A
+El informe externo reprodujo once defectos sobre la versión `5.0.0-beta.2`. Todo el bloque A
 está corregido con pruebas de regresión:
 
 - **MF-31**: `RtuPort::task()` ya no lee sobre una trama no entregada;
@@ -124,8 +124,7 @@ El propietario ratificó los cuatro cambios de API propuestos tras la auditoría
 ## Auditoría externa "Gemini" 2026-12-03 (G7)
 
 Cada afirmación del informe externo se reprodujo con sondas
-(`audits/auditoria7-probes.cpp`); evaluación en
-`audits/ModbusForAllMCUs-contraste-informe-gemini-2026-12-03.md`.
+sobre las placas el 2026-12-03.  Las sondas y la evaluación son del banco y no se publican.
 
 - **G7-1** `PollTable` rechaza cantidades por encima del límite del protocolo y
   bloques que dan la vuelta al espacio de direcciones; la PDU de broadcast se
@@ -157,7 +156,7 @@ host daba 0 de 50 en cuanto el bucle tardaba 1 ms.
 Confirmado en placa, no sólo en la sonda: `f411_slave_slow` es el mismo esclavo con
 `delay(2)` en `loop()`, detrás de la pasarela S3.  La batería del auditor pasa
 **36 de 36**, 200 peticiones directas pasan **200 de 200**, y la pasarela informa
-`RTU rxF=1333 frame=0 crc=0`.  La evidencia está en `local/bench-results/`.
+`RTU rxF=1333 frame=0 crc=0` el 2026-12-08.
 
 ## Límites conocidos / no listo para producción
 

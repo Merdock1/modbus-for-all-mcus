@@ -1,5 +1,25 @@
 # Registro de cambios
 
+## [Sin publicar] — historia reescrita, y qué es este repositorio (2026-12-10)
+
+La historia de este proyecto se reescribió el 2026-12-10, antes de volver a publicar el
+repositorio con el mismo nombre.  Se quitaron cuatro cosas de todos los commits:
+
+- una **clave privada** del cliente TLS del laboratorio, que se había commiteado por error; la CA
+  que la respaldaba queda abandonada y se generó una nueva, así que ningún certificado de la
+  historia vieja lleva a ningún lado;
+- la **evidencia de banco** (182 archivos con números de serie USB, una MAC y rutas locales);
+- un **PDF de terceros** que no es un documento de la Modbus Organization;
+- el **material de auditoría y las herramientas de banco**: informes, sondas, estado de los
+  hallazgos, firmwares de banco, baterías y scripts de medición.
+
+El alcance de este repositorio ahora es explícito: la librería, sus ejemplos, su documentación y
+los controles que las compilan.  La auditoría y el banco quedan con sus autores; `CONTRIBUTING.md`
+explica por qué.
+
+**Todos los identificadores de commit citados antes de esta fecha cambiaron.**  Nada más del
+código cambió: el árbol en este commit es el mismo código que se probó, con los mismos resultados.
+
 ## [Sin publicar] — ejemplos bilingües y el arreglo de ESP8266 (2026-12-10)
 
 Seis ejemplos en inglés y español, la guía de migración, y el primer defecto que encontró la
@@ -40,9 +60,8 @@ matriz de ejemplos.
 ## [Sin publicar] — sesión de banco y auditoría 9 (2026-12-05)
 
 Dos defectos de la librería encontrados al correrla en cuatro placas, y el banco
-que los encontró.  Informes: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-banco-2026-12-05.md`
-(R8-1), `local/audits/ModbusForAllMCUs-auditoria9-2026-12-05.md` (A9-2) y la respuesta en
-`audits/ModbusForAllMCUs-respuesta-auditoria9-2026-12-05.md`.
+el banco que los encontró, el 2026-12-05.  Los informes que describen el método no se
+publican; lo que cambió cada hallazgo está abajo.
 
 ### Corregido
 
@@ -108,7 +127,7 @@ que los encontró.  Informes: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-ban
 - `PortStats::disconnects`: cierres de conexión que el servidor TCP no pidió.
 - Dos pruebas de regresión para R8-1 (`test_rtu_slow_loop_still_receives_*`) que
   fallan contra el receptor anterior.
-- `scripts/hw/`: once firmwares de banco, cada uno identificando su placa en HR0 y
+- Un banco de once firmwares, cada uno identificando su placa en HR0 y
   en su etiqueta de consola, más `whois.py`, `check_identities.sh`,
   `check_no_secrets.sh`, las baterías y el banco de TLS.
 - `docs/es/BENCH.md`: las placas, el cableado y las trampas del banco.
@@ -117,7 +136,7 @@ que los encontró.  Informes: `local/audits/ModbusForAllMCUs-recepcion-rtu-y-ban
 
 Correcciones del informe externo `informe_de_auditor_a_y_mejoras_librer_a_modbus
 geminis.md`, reproducidas sonda por sonda; la evaluación está en
-`audits/ModbusForAllMCUs-contraste-informe-gemini-2026-12-03.md`.
+el informe de contraste externo del 2026-12-03, que no se publica.
 
 ### Corregido
 
@@ -209,7 +228,7 @@ geminis.md`, reproducidas sonda por sonda; la evaluación está en
 
 ### Añadido
 
-- Baterías de prueba de hardware en `scripts/hw/`: batería completa de esclavo
+- Baterías de prueba de hardware: batería completa de esclavo
   RTU (todas las funciones, excepciones, casos de silencio, rendimiento), barrido
   de velocidades y comprobación de pasarela de extremo a extremo, con las
   mediciones que produjeron.

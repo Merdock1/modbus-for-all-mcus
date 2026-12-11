@@ -91,6 +91,41 @@ TLS is therefore a **level-X** feature; RTU/ASCII remain the 8-bit path.
 - support a development profile with a local CA and explicit `setInsecure()`
   **only** in a separate example, never as default.
 
+### Making a local CA and the two certificates
+
+For a bench of your own, generate the CA, the server and the client with `openssl`:
+
+```bash
+# 1) the CA
+openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
+  -keyout ca.key -out ca.crt -subj "/CN=My Modbus Test CA" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+# 2) the server, with the address the board connects to in a DNS SAN
+A=192.0.2.10            # the address of your server
+openssl req -new -newkey rsa:2048 -sha256 -nodes \
+  -keyout server.key -out server.csr -subj "/CN=$A"
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:%s,DNS:modbus-server.local,DNS:localhost\n' "$A" > server.ext
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 825 -sha256 -extfile server.ext -out server.crt
+
+# 3) the client
+openssl req -new -newkey rsa:2048 -sha256 -nodes \
+  -keyout client.key -out client.csr -subj "/CN=modbus-client.local"
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth,serverAuth\nsubjectAltName=DNS:modbus-client.local\n' > client.ext
+openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 825 -sha256 -extfile client.ext -out client.crt
+
+# 4) check the chain before flashing anything
+openssl verify -CAfile ca.crt server.crt client.crt
+```
+
+The PEM text goes into the sketch however your application provisions it.  The code
+reference is `TlsClient` and `TlsServer` in `examples/`; both read the certificates from
+`<Name>_CERT` macros that the sketch fills in.  `ca.key`, `server.key` and `client.key` stay
+out of the repository: a private key in Git is a key you no longer control.
+
 ### Pitfalls measured on the bench (2026-12-05)
 
 Every one of these fails with the same opaque `-9984` from the Arduino wrapper,
@@ -98,16 +133,15 @@ so they are worth knowing before debugging the library:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Handshake fails in ~100 ms, works from a PC with the same certificate | The server certificate carries `subjectAltName = IP:<addr>`.  mbedTLS in Arduino-ESP32 compares the hostname as a string and does not match IP-type SANs; OpenSSL does, so the PC accepts it | Put the address in a **DNS** SAN: `subjectAltName=DNS:192.168.1.21,DNS:modbus-server.local`.  mbedTLS then matches the text it was given |
+| Handshake fails in ~100 ms, works from a PC with the same certificate | The server certificate carries `subjectAltName = IP:<addr>`.  mbedTLS in Arduino-ESP32 compares the hostname as a string and does not match IP-type SANs; OpenSSL does, so the PC accepts it | Put the address in a **DNS** SAN: `subjectAltName=DNS:<server-address>,DNS:modbus-server.local`.  mbedTLS then matches the text it was given |
 | Same, after the SAN is fixed | The board has no plausible clock, so the validity window check fails | `settimeofday()` from an epoch baked in at build time before connecting, then NTP as a refinement |
 | The client seems to hang in `connect()` | The server blocked in `accept()` on a stalled handshake | Give each connection its own thread and a socket timeout |
 
 Getting the reason out of the wrapper takes one extra step, because it returns a
 generic error: after the handshake, `mbedtls_ssl_get_verify_result()` gives the
-flags, and `0x4` is `BADCERT_CN_MISMATCH`.  A working bench setup is in
-`scripts/hw/` (`gen_certs.sh`, `set_clock.sh`, `tls_server.py`,
-`firmware/wroom_tls_client`), measured against an ESP32-WROOM with mutual
-authentication in both directions.
+flags, and `0x4` is `BADCERT_CN_MISMATCH`.  On 2026-12-05 the bench measured mutual
+authentication working in both directions against an ESP32-WROOM, once the clock was set
+before the handshake and the address was in a DNS SAN, as the table says.
 
 ## Test plan
 

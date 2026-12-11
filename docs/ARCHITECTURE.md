@@ -132,6 +132,5 @@ examples/             one sketch per role/combination
 test/test_core/       services + PDU host tests
 test/test_rtu|ascii|tcp|tls/  transport host tests
 test/test_interop/    POSIX server + external Python client
-audits/               owner audit reports and probes
 docs/modbus/          official Modbus PDFs + EULA
 ```

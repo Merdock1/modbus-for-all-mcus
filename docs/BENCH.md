@@ -1,8 +1,10 @@
-# The bench: boards, wiring and how to reproduce a run
+# The bench: boards, wiring and the traps it taught
 
-What the hardware look like on the test machine, so a measurement in this
-repository can be repeated or questioned.  Measurements themselves live in
-`scripts/hw/README.md`; this file is the setup.
+The hardware behind every measurement in this repository, written down so a figure can be
+questioned.  The bench tooling itself -- firmwares, batteries and evidence -- is not
+published: it is written to exercise one board and would be read as a recommendation.  What
+stays here is the setup, the wiring, the traps, and the numbers with the date and the board
+they came from.
 
 ## Boards
 
@@ -50,68 +52,12 @@ Everything is 9600 8E1 on the RS-485 side and 8N1 on SoftwareSerial, which canno
 do parity.  The cables are short; a split frame or a corrupted byte on this bench
 is a wiring or firmware-build problem, not a line-length problem.
 
-## Policy: every firmware identifies its board
+## Every bench firmware names its board
 
-**Every bench firmware must say which board it is, in two places.**  This is a
-working rule, not a suggestion: a log or a capture has to be readable on its own,
-and a register map is not an identity.  The ESP32-WROOM and the STM32F411 both
-start their holding block at 0x1000, and telling them apart by the map alone cost
-hours of chasing a "broken" gateway that was a different board on the wrong
-adapter.
-
-| Place | What | Example |
-|---|---|---|
-| **Holding register 0** | `0xB0xx`, low byte names the board | `0xB004` = STM32F411 |
-| **Console** | every line starts with the board tag | `[F411] req=4901 resp=4901` |
-
-The codes live in one header, `scripts/hw/firmware/board_id.h`, and `whois.py`
-prints the identity for every serial port and for the gateway.
-
-### Adding a board
-
-1. Take the next free code (0x05..0x07 are free) and add it to `board_id.h`.
-2. After the map is filled, `hr[0] = boardId(MODBUS_BOARD_<BOARD>);`
-3. Print `BOARD_TAG` before every console line.
-4. Never let a tool overwrite HR0; the batteries leave it alone and report it.
-
-A bench run that cannot say which board answered is not a measurement.
-
-## Which board answered
-
-Two boards used to look identical (the WROOM and the F411 both start their map at
-0x1000), which cost hours.  Every bench firmware now publishes its identity:
-
-| HR0 | Board | Console tag |
-|---|---|---|
-| `0xB001` | Arduino Nano | `[NANO]`, `[NANO-HW]` |
-| `0xB002` | ESP32-WROOM | `[WROOM]` |
-| `0xB003` | ESP32-S3 | `[S3-GW]` |
-| `0xB004` | STM32F411 | `[F411]` |
-| `0xB008` | any `*_maxregs` sketch | `[MAXREGS]` |
-
-```bash
-python3 scripts/hw/whois.py --tcp 192.168.1.23
-```
-
-prints, for every serial port and for the gateway, which board answered.
-
-## Writing and reading the boards
-
-| Board | How to flash | Note |
-|---|---|---|
-| Nano | USB, `avrdude` through PlatformIO | reconnect the adapter after flashing |
-| WROOM / S3 | USB | the S3 gateway also answers `s` on its console with its counters |
-| F411 | **DFU**: BOOT0 + NRST, then `pio run -t upload` | the board must be plugged **straight into the PC**; the hub port drops it with `error -71` |
-
-Reproducing a battery:
-
-```bash
-bash scripts/hw/set_clock.sh                  # only for the TLS sketch
-cd scripts/hw/firmware/<board> && ~/.platformio/penv/bin/pio run -t upload
-python3 scripts/hw/whois.py --tcp 192.168.1.23
-python3 scripts/hw/battery_rtu_slave.py /dev/ttyUSB1 --board wroom --parity even
-WROOM_PORT=/dev/ttyUSB1 bash audits/hw/run_bench.sh
-```
+The bench ran with several boards on one bus, so a firmware that could not say which board
+answered was not a measurement.  Every one of them carried its identity in holding register 0
+(`0xB0xx`) and in its console tag, and a script refused to accept a run otherwise.  That script
+is part of the bench, not of this repository.
 
 ## Traps that cost time on this bench
 
@@ -157,9 +103,8 @@ kept the two boards apart was the unit number, not the parity.
 The honest summary is therefore the opposite of an earlier note here: mixed parity is
 not supported.  What the bench shows is that an 8N1 SoftwareSerial slave will quietly
 take part in 8E1 traffic, which is a reason to be careful, not a feature.  A gateway
-makes the point by itself: it speaks one parity on the bus, and
-`local/bench-results/20261208-s3-cliente-gateway/` records the 8N1 slave answering
-`0x0B` through it.
+makes the point by itself: it speaks one parity on the bus, and on 2026-12-08 the bench saw
+the 8N1 slave answering `0x0B` through it.
 
 Use one parity for the whole bus.
 
@@ -221,9 +166,9 @@ parities, each answering only its own unit.
 
 ### Modbus TCP on the ESP8266, and updates over the air
 
-`scripts/hw/firmware/esp8266_tcp_ota`: Modbus TCP on 502, HTTP update endpoint on
+The ESP8266 bench firmware: Modbus TCP on 502, HTTP update endpoint on
 `:80/update`, identity `HR0 = 0xB006`, and the same counters at HR16..HR23 as the RTU
-boards.  Measured 2026-12-08, ip 192.168.1.31:
+boards.  Measured 2026-12-08:
 
 | Check | Result |
 |---|---|

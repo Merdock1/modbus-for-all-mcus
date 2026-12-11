@@ -1,8 +1,9 @@
-# El banco: placas, cableado y cómo reproducir una corrida
+# El banco: placas, cableado y las trampas que enseñó
 
-Cómo es el hardware en la máquina de pruebas, para que cualquier medición de este
-repositorio se pueda repetir o discutir.  Las mediciones están en
-`scripts/hw/README.md`; este archivo es el montaje.
+El hardware detrás de cada medición de este repositorio, escrito para que una cifra se pueda
+discutir.  Las herramientas del banco -- firmwares, baterías y evidencia -- no se publican:
+están hechas para una placa concreta y se leerían como una recomendación.  Acá quedan el
+montaje, el cableado, las trampas, y los números con su fecha y su placa.
 
 ## Placas
 
@@ -71,7 +72,7 @@ El resumen honesto es por tanto lo contrario de una nota anterior de este docume
 paridad mixta **no está soportada**.  Lo que el banco muestra es que un esclavo 8N1 con
 SoftwareSerial participa en silencio del tráfico 8E1, y eso es una razón para tener
 cuidado, no una función.  Una pasarela lo deja claro por sí sola: habla una sola paridad
-en el bus, y `local/bench-results/20261208-s3-cliente-gateway/` registra al esclavo 8N1
+en el bus, y el 2026-12-08 el banco vio al esclavo 8N1
 contestando `0x0B` a través de ella.
 
 Usa una sola paridad en todo el bus.
@@ -136,9 +137,9 @@ distintas, contestando cada una sólo a su unidad.
 
 ### Modbus TCP en el ESP8266, y actualizaciones por aire
 
-`scripts/hw/firmware/esp8266_tcp_ota`: Modbus TCP en 502, endpoint de actualización en
+El firmware de banco del ESP8266: Modbus TCP en 502, endpoint de actualización en
 `:80/update`, identidad `HR0 = 0xB006`, y los mismos contadores en HR16..HR23 que las
-placas RTU.  Medido el 2026-12-08, ip 192.168.1.31:
+placas RTU.  Medido el 2026-12-08:
 
 | Comprobación | Resultado |
 |---|---|

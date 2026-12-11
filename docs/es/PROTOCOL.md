@@ -130,8 +130,7 @@ pierden y falla el CRC.
 Un bucle de 100 ms con tramas de 209 bytes responde 20 de 20 en la sonda del
 auditor, así que el límite práctico es amplio mientras la trama entre en el búfer.
 Hay dos pruebas de regresión para el caso de tramas cortas a 9600 y 115200
-(`test_rtu_slow_loop_still_receives_*`); la sonda es
-`audits/auditoria8-probes.cpp`.
+(`test_rtu_slow_loop_still_receives_*`).
 
 Un sketch que necesite más margen tiene tres opciones: bajar la velocidad,
 subir `SERIAL_RX_BUFFER_SIZE` o `Serial.setRxBufferSize()` antes de `begin()`, o
@@ -237,7 +236,7 @@ silencio t3.5 deja de encogerse, y por eso la ganancia se aplana entre 38400 y 5
 
 Los 1-3 errores por corrida no son de la placa: una pasarela estaba consultando el mismo
 par de cables, así que son colisiones, contadas y explicadas en
-`local/bench-results/20261208-rendimiento/`.
+el banco los contó el 2026-12-08 y todos coincidieron con una trama mandada por la pasarela.
 
 El F411 es más lento que el Nano a la misma velocidad, y la razón está en su sketch:
 muestrea cuatro canales de ADC en cada pasada, 222 us cada uno, trabajo que el servidor

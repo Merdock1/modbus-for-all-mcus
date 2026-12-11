@@ -19,7 +19,7 @@ experimental `Port` and is not part of the production-ready core.
 | Largest single FC03 | 125 registers and 2000 coils on WROOM, S3 and F411; 60 registers on the Nano (2 KB RAM) |
 | TLS, measured | ESP32-WROOM client to a PC server, mutual authentication, MBAP over TLS working |
 
-## Audit status (reports in audits/)
+## Audit status
 
 - **C1–C5**: fixed (FC2B loop, RTU 256-byte ADU, file/FC17 limits, stack/Frame
   copies).
@@ -56,7 +56,7 @@ exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
 
 ## Contrast audit 2026-12-02 (audit-5)
 
-The external contrast report reproduced eleven defects on `5ad1868`.  All
+The external contrast report reproduced eleven defects on release `5.0.0-beta.2`.  All
 block-A defects are fixed with regression tests:
 
 - **MF-31**: `RtuPort::task()` no longer reads over an undelivered frame;
@@ -120,9 +120,8 @@ The owner ratified the four API changes proposed after audit-5:
 
 ## External audit "Gemini" 2026-12-03 (G7)
 
-Every claim of the external report was reproduced with probes
-(`audits/auditoria7-probes.cpp`); evaluation in
-`audits/ModbusForAllMCUs-contraste-informe-gemini-2026-12-03.md`.
+Every claim of the external report was reproduced with probes on 2026-12-03.  The probes
+and the evaluation belong to the bench and are not published.
 
 - **G7-1** `PollTable` rejects counts above the protocol limit and blocks that
   wrap the address space; the broadcast PDU is sized before writing (the
@@ -152,7 +151,7 @@ probe showed 0 of 50 answers once the loop took 1 ms.
 Confirmed on a board, not just in the probe: `f411_slave_slow` is the same slave
 with `delay(2)` in `loop()`, behind the S3 gateway.  The auditor battery passes
 **36 of 36**, 200 direct requests pass **200 of 200**, and the gateway reports
-`RTU rxF=1333 frame=0 crc=0`.  Evidence in `local/bench-results/`.
+`RTU rxF=1333 frame=0 crc=0` on 2026-12-08.
 
 ## Known limits / not production-ready
 
@@ -160,10 +159,9 @@ with `delay(2)` in `loop()`, behind the S3 gateway.  The auditor battery passes
    not implemented. `TlsPort` is experimental.
 2. Extraction of the X.509 role extension and binding it to `PeerInfo::role` is
    pending; `onAuthorizePeer` is available for an application policy.
-3. Hardware-in-the-loop tests are **not automated**: `audits/hw/run_bench.sh`
-   and `scripts/hw/` drive them, but a person runs them.  What is measured and
-   what is still untested is listed in `docs/TEST_MATRIX.md`; the wiring is in
-   `docs/BENCH.md`.
+3. Hardware-in-the-loop tests are **not automated**: the bench tooling drives them, but a
+   person runs them, and that tooling is not published.  What is measured and what is still
+   untested is listed in `docs/TEST_MATRIX.md`; the wiring is in `docs/BENCH.md`.
 4. ESP-IDF native ports and RTOS lock hooks are not implemented; see
    `docs/PLATFORMS.md`.
 5. ASCII examples configure 7E1; verify the remote equipment uses the same
