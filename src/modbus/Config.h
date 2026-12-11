@@ -125,6 +125,21 @@
   #endif
 #endif
 
+// The four switches above decide what the compiled library is, and two of them change
+// the size of modbus::Server.  They only work as build options that reach every file
+// (build_flags, --build-property): a #define written in the sketch reaches the sketch
+// and not the library, and the two then disagree about the same class.  MODBUS_ABI
+// turns that disagreement into a link error instead of a silent one: Server lives in an
+// inline namespace named after the switches, so a sketch built with other values asks
+// the linker for a Server the library does not have, e.g.
+//   undefined reference to `modbus::cfg_fr0_id0_dg1_ow1::Server::Server(...)'
+// Read the name as: file records, device id, diagnostics, on-write.  It is a name only:
+// no RAM, no flash.
+#define MODBUS_ABI_JOIN_(fr, id, dg, ow) cfg_fr##fr##_id##id##_dg##dg##_ow##ow
+#define MODBUS_ABI_JOIN(fr, id, dg, ow) MODBUS_ABI_JOIN_(fr, id, dg, ow)
+#define MODBUS_ABI MODBUS_ABI_JOIN(MODBUS_ENABLE_FILE_RECORDS, MODBUS_ENABLE_DEVICE_ID, \
+                                   MODBUS_ENABLE_DIAGNOSTICS, MODBUS_ENABLE_ON_WRITE)
+
 namespace modbus {
 constexpr uint16_t kMaxPdu = 253;
 constexpr uint16_t kMaxRtuAdu = 256;

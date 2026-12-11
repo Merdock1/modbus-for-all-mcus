@@ -37,6 +37,8 @@ jobs:
       - name: AVR configuration (MODBUS_SMALL_RAM by RAM, not by include order)
         # After the budget step: building it is what installs the avr toolchain.
         run: ./scripts/check_avr_config.sh
+      - name: A build switch written in the sketch must not link (MODBUS_ABI)
+        run: ./scripts/check_abi_guard.sh
       - name: Documented figures match the measurements
         run: ./scripts/check_figures.sh
       - name: Host interoperability

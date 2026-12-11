@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## [Sin publicar] — una opción de compilación escrita en el sketch ya no compila (2026-12-11)
+
+- **T-1, seguro.**  `MODBUS_ENABLE_FILE_RECORDS`, `_DEVICE_ID`, `_DIAGNOSTICS` y `_ON_WRITE`
+  sólo funcionan como opciones de compilación.  Escritas como `#define` en el sketch llegaban al
+  sketch y no a la librería, y los dos quedaban en desacuerdo sobre `sizeof(modbus::Server)`
+  (82 B contra 147 B en un Uno) sin ningún mensaje.  Ahora `modbus::Server` vive en un espacio de
+  nombres en línea cuyo nombre sale de las cuatro opciones (`MODBUS_ABI`), y esa compilación se
+  detiene en el enlazador con
+  ``undefined reference to `modbus::cfg_fr0_id0_dg1_ow1::Server::Server(...)'``.  El código que
+  escribe `modbus::Server` no cambia.  Costo en un Uno: 0 B de RAM, 0 B de flash.
+  `scripts/check_abi_guard.sh` lo mantiene cierto en el CI.
+- **E-7.**  Todo ejemplo que maneja el LED de la placa compila en "ESP32 Dev Module", cuyo
+  núcleo no define `LED_BUILTIN`.
+- **E-8.**  En STM32 los ejemplos nuevos usan `Serial1`, que existe sin opciones de compilación,
+  e imprimen por consola sólo cuando la placa tiene activado el USB CDC.
+
 ## [Sin publicar] — historia reescrita, y qué es este repositorio (2026-12-10)
 
 La historia de este proyecto se reescribió el 2026-12-10, antes de volver a publicar el

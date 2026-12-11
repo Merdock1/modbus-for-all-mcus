@@ -28,6 +28,8 @@ struct AuthRequest {
     uint16_t writeAddress = 0;
     uint16_t writeCount = 0;
 };
+// See MODBUS_ABI in Config.h: the namespace name carries the build switches.
+inline namespace MODBUS_ABI {
 class Server {
   public:
     typedef void (*ErrorCallback)(void* context, Result result, const RequestInfo& request);
@@ -130,4 +132,5 @@ class Server {
     // must not answer requests (audit MF-04).
     bool blocked_ = true;
 };
+}  // inline namespace MODBUS_ABI
 }

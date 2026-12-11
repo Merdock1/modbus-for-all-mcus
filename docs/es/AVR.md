@@ -68,6 +68,19 @@ La función sigue apagada y el sketch reserva RAM de más.  En el otro sentido -
 MODBUS_ENABLE_DIAGNOSTICS 0` en un sketch de 32 bits -- el sketch reserva menos de lo que la
 librería escribe, y eso es corrupción de memoria.
 
+Desde el 2026-12-11 ese error ya no compila.  `modbus::Server` vive en un espacio de nombres
+en línea cuyo nombre sale de las cuatro opciones, así que un sketch compilado con valores
+distintos de los de la librería le pide al enlazador una clase que la librería no tiene:
+
+```
+undefined reference to `modbus::cfg_fr0_id0_dg1_ow1::Server::Server(...)'
+```
+
+El nombre se lee: archivos (file records), identificación (device id), diagnósticos y aviso de
+escritura (on-write).  Acá el sketch dice diagnósticos = 1 y la librería se compiló con 0.  El
+arreglo es pasar la macro a la compilación, como se indica abajo.  El espacio de nombres es sólo
+un nombre: no cuesta RAM ni flash (medido en un Uno: 694 B y 11 296 B antes y después).
+
 Poné las macros donde el build las vea.  Probado con el ejemplo `RtuServer` en un Arduino Nano:
 con la opción puesta así, FC 08 subfunción 00 contesta con eco; sin ella, contesta excepción 01.
 

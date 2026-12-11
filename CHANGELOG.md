@@ -4,6 +4,21 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 the audit of 2026-11-30, which is not published.
 
+## [Unreleased] — a build switch in the sketch no longer builds (2026-12-11)
+
+- **T-1, guard.**  `MODBUS_ENABLE_FILE_RECORDS`, `_DEVICE_ID`, `_DIAGNOSTICS` and `_ON_WRITE`
+  only work as build options.  Written as a `#define` in the sketch they reached the sketch and
+  not the library, and the two disagreed about `sizeof(modbus::Server)` (82 B against 147 B on
+  an Uno) without any message.  `modbus::Server` now lives in an inline namespace named after
+  the four switches (`MODBUS_ABI`), so that build stops at the linker with
+  ``undefined reference to `modbus::cfg_fr0_id0_dg1_ow1::Server::Server(...)'``.  Source code
+  that says `modbus::Server` is unaffected.  Cost on an Uno: 0 B of RAM, 0 B of flash.
+  `scripts/check_abi_guard.sh` keeps it true in CI.
+- **E-7.**  Every example that drives the on-board LED builds on "ESP32 Dev Module", whose core
+  does not define `LED_BUILTIN`.
+- **E-8.**  On STM32 the new examples use `Serial1`, which exists without build options, and
+  print to the console only when the board's USB CDC is enabled.
+
 ## [Unreleased] — history rewritten, and what this repository is (2026-12-10)
 
 The history of this project was rewritten on 2026-12-10, before the repository was published
