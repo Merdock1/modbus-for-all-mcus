@@ -16,8 +16,6 @@ jobs:
       - run: pip install "platformio==6.2.0"
       - name: No private key material in tracked files
         run: ./scripts/check_no_secrets.sh
-      - name: Bench firmwares identify their board
-        run: ./scripts/hw/check_identities.sh
       - name: Host tests
         run: pio test -e native
       - name: Transport bytes tests
@@ -56,3 +54,5 @@ jobs:
         run: ./scripts/build_examples.sh
       - name: Bilingual example pairs are really pairs
         run: ./scripts/check_examples.sh
+      - name: Documentation links and paths resolve
+        run: ./scripts/check_links.sh

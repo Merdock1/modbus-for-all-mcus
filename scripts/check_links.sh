@@ -46,6 +46,52 @@ for root in roots:
                     if not os.path.exists(resolved):
                         bad.append('%s:%d: %s -> %s' % (path, number, target, resolved))
 
+# --- second pass: repository paths written between backticks ---------------------------
+# A page that says `docs/API.md` is making the same promise as a link.  Only strings that
+# look like a repository path are checked: a known top-level directory, or a name with a
+# slash and one of the extensions this repository uses.  A bare `CHANGELOG.md` is skipped
+# on purpose, because the same text appears inside quoted output of other tools.
+ROOTS = ('docs/', 'examples/', 'src/', 'test/', 'scripts/', '.github/')
+EXTENSIONS = ('.md', '.ino', '.sh', '.py', '.cpp', '.h', '.hpp', '.txt', '.yml', '.yaml',
+              '.json', '.crt', '.pem', '.pdf')
+backtick = re.compile(r'`([^`\s]+)`')
+
+def is_repo_path(text):
+    if text.startswith(('http://', 'https://')):
+        return False
+    if ' ' in text or '(' in text or '=' in text:
+        return False
+    if text.startswith(ROOTS):
+        return True
+    return '/' in text and text.endswith(EXTENSIONS)
+
+for root in roots:
+    for base, _, files in os.walk(root):
+        for name in files:
+            if not name.endswith('.md'):
+                continue
+            path = os.path.join(base, name)
+            for number, line in enumerate(open(path, encoding='utf-8'), 1):
+                for candidate in backtick.findall(line):
+                    if not is_repo_path(candidate):
+                        continue
+                    checked += 1
+                    # Three ways a backtick path is written in these pages, and each one
+                    # means something different:
+                    #   docs/x.md          from the repository root
+                    #   ../TLS.md          from the file that says it
+                    #   modbus/Modbus.h    an include path, which lives under src/
+                    if candidate.startswith(ROOTS):
+                        candidates = [candidate]
+                    elif candidate.startswith(('../', './')):
+                        candidates = [os.path.join(base, candidate)]
+                    else:
+                        candidates = [os.path.join('src', candidate), os.path.join(base, candidate),
+                                      candidate]
+                    resolved = [os.path.normpath(c) for c in candidates]
+                    if not any(os.path.exists(r) for r in resolved):
+                        bad.append('%s:%d: `%s` -> %s' % (path, number, candidate, resolved[0]))
+
 for line in bad:
     print('  FAIL %s' % line)
 if bad:
