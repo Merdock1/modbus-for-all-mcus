@@ -6,8 +6,12 @@ Librería Modbus modular para MCU del ecosistema Arduino: **RTU**, **ASCII**, **
 
 > Estado: **5.0.0-beta.2**. El servidor y el cliente RTU base entran en un
 > Arduino Nano (2 KB RAM); ver [docs/AVR.md](docs/AVR.md).  TLS cliente y servidor ESP8266 están en fase experimental; ASCII ya está
-> implementado.  La línea estable 4.x sigue en
-> [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266).
+> implementado.  La línea 4.x es otra base de código: vive en
+> [`Merdock1/modbus-esp8266`](https://github.com/Merdock1/modbus-esp8266) (etiquetas `v4.2.0`,
+> `v4.3.0`), que es una bifurcación de
+> [`emelianov/modbus-esp8266`](https://github.com/emelianov/modbus-esp8266), a su vez
+> bifurcación de [`andresarmento/modbus-esp8266`](https://github.com/andresarmento/modbus-esp8266).
+> La API 5.0 no es compatible a propósito; ver [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
 
 ## Arquitectura
 
@@ -20,6 +24,45 @@ services/    Server, Client, Gateway, Aggregator
 `Port` mueve tramas completas. `Server` aplica la PDU a un `RegisterBank`.
 `Client` correlaciona respuestas y maneja timeouts. `Gateway` reenvía PDUs entre
 dos puertos. `Aggregator` consulta esclavos y los publica en un servidor local.
+
+## Funciones Modbus soportadas
+
+Están implementados todos los códigos de función públicos de la especificación Modbus
+(*MODBUS Application Protocol V1.1b3*, sección 5.1), como esclavo y como maestro.  El único
+que queda afuera es 43/13 (CANopen), que responde excepción 01.
+
+| FC | Hex | Nombre | En el esclavo | Llamada del maestro |
+|---|---|---|---|---|
+| 1 | 0x01 | Leer bobinas | siempre | `readCoils` |
+| 2 | 0x02 | Leer entradas discretas | siempre | `readDiscreteInputs` |
+| 3 | 0x03 | Leer registros holding | siempre | `readHolding` |
+| 4 | 0x04 | Leer registros de entrada | siempre | `readInputRegisters` |
+| 5 | 0x05 | Escribir una bobina | siempre | `writeCoil` |
+| 6 | 0x06 | Escribir un registro | siempre | `writeSingle` |
+| 7 | 0x07 | Leer estado de excepción | necesita ganchos | `readExceptionStatus` |
+| 8 | 0x08 | Diagnóstico | opción de compilación `MODBUS_ENABLE_DIAGNOSTICS` | `diagnostics` |
+| 11 | 0x0B | Contador de eventos | opción de compilación `MODBUS_ENABLE_DIAGNOSTICS` | `readCommEventCounter` |
+| 12 | 0x0C | Registro de eventos | opción de compilación `MODBUS_ENABLE_DIAGNOSTICS` | `readCommEventLog` |
+| 15 | 0x0F | Escribir varias bobinas | siempre | `writeCoils` |
+| 16 | 0x10 | Escribir varios registros | siempre | `writeHolding` |
+| 17 | 0x11 | Informar ID del servidor | necesita ganchos | `reportServerId` |
+| 20 | 0x14 | Leer registro de archivo | opción `MODBUS_ENABLE_FILE_RECORDS` + ganchos | `readFileRecord` |
+| 21 | 0x15 | Escribir registro de archivo | opción `MODBUS_ENABLE_FILE_RECORDS` + ganchos | `writeFileRecord` |
+| 22 | 0x16 | Escribir registro con máscara | siempre | `maskWrite` |
+| 23 | 0x17 | Leer/escribir varios registros | siempre | `readWriteHolding` |
+| 24 | 0x18 | Leer cola FIFO | necesita ganchos | `readFifo` |
+| 43 | 0x2B / 0x0E | Leer identificación del equipo | opción `MODBUS_ENABLE_DEVICE_ID` + ganchos | `readDeviceId` |
+
+- **siempre**: lo responde el banco de registros; no hay nada que escribir.
+- **necesita ganchos** (*hooks*): la respuesta no es un registro, así que el sketch la da en una
+  clase chica derivada de `modbus::DeviceHooks`.  Sin ganchos el esclavo responde excepción 01.
+- **opción de compilación**: viene compilada por defecto en ESP8266, ESP32 y STM32, y apagada
+  por defecto en las placas con 2 KB de RAM (Uno, Nano), donde responde excepción 01.  Cómo
+  encenderla, y cuánto cuesta cada una en bytes, está en [docs/es/AVR.md](docs/es/AVR.md).
+
+Un sketch que responde a toda la tabla, con cada gancho comentado, es
+[examples/es/ServidorTodasLasFunciones](examples/es/ServidorTodasLasFunciones/).  Lo que hace
+el esclavo con cada código, campo por campo, está en [docs/es/PROTOCOL.md](docs/es/PROTOCOL.md).
 
 ## Servidor RTU mínimo
 

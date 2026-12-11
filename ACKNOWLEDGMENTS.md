@@ -9,11 +9,19 @@ exist without them.
 
 ## Where the project comes from
 
-- **modbus-arduino** by André Sarmento Barbosa (2015) and
-  **modbus-esp8266** by Alexander Emelianov (2017 onwards), both BSD
-  3-Clause.  This project started as a fork of that library.  The 4.x line,
-  which still contains their code under their copyright notice, lives at
-  <https://github.com/Merdock1/modbus-esp8266>.
+The chain, oldest first, all of it BSD 3-Clause:
+
+1. **modbus-arduino** and **modbus-esp8266** by André Sarmento Barbosa (2015 onwards):
+   <https://github.com/andresarmento/modbus-arduino> and
+   <https://github.com/andresarmento/modbus-esp8266>.  The original work.
+2. **modbus-esp8266** by Alexander Emelianov (2017 onwards):
+   <https://github.com/emelianov/modbus-esp8266>.  A fork of the previous one that grew
+   into the library most people know by that name.
+3. <https://github.com/Merdock1/modbus-esp8266>: this author's fork of Emelianov's
+   repository.  It is where the 4.x line lives (tags `v4.2.0`, `v4.3.0`), and it still
+   contains their code under their copyright notices.  It is a fork, not an original work.
+
+This project started from the third one and then was rewritten from scratch as 5.0.
 
 ## Ideas
 
@@ -50,11 +58,20 @@ siguientes, pero no existiría sin ellos.
 
 ## De dónde viene el proyecto
 
-- **modbus-arduino**, de André Sarmento Barbosa (2015), y
-  **modbus-esp8266**, de Alexander Emelianov (desde 2017), ambas BSD de 3
-  cláusulas.  Este proyecto empezó como una bifurcación de esa librería.  La
-  línea 4.x, que conserva su código bajo su aviso de copyright, está en
-  <https://github.com/Merdock1/modbus-esp8266>.
+La cadena, de la más antigua a la más nueva, toda bajo BSD de 3 cláusulas:
+
+1. **modbus-arduino** y **modbus-esp8266**, de André Sarmento Barbosa (desde 2015):
+   <https://github.com/andresarmento/modbus-arduino> y
+   <https://github.com/andresarmento/modbus-esp8266>.  El trabajo original.
+2. **modbus-esp8266**, de Alexander Emelianov (desde 2017):
+   <https://github.com/emelianov/modbus-esp8266>.  Una bifurcación de la anterior que
+   creció hasta ser la librería que la mayoría conoce por ese nombre.
+3. <https://github.com/Merdock1/modbus-esp8266>: la bifurcación que este autor hizo del
+   repositorio de Emelianov.  Ahí vive la línea 4.x (etiquetas `v4.2.0`, `v4.3.0`), que
+   conserva el código de ellos bajo sus avisos de copyright.  Es una bifurcación, no un
+   trabajo original.
+
+Este proyecto partió de la tercera y después se reescribió desde cero como 5.0.
 
 ## Ideas
 

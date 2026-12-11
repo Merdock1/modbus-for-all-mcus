@@ -8,6 +8,13 @@
   de función lo llama.  Compila en Uno, Nano, ESP8266, ESP32, ESP32-S3 y Black Pill F411; en un
   Uno usa 838 B de RAM con las opciones por defecto y 945 B con los tres grupos opcionales
   encendidos.
+- `README.md` y `README.es.md` ahora traen arriba la tabla de funciones soportadas: los 19
+  códigos públicos, qué necesita el esclavo para cada uno (nada, ganchos o una opción de
+  compilación) y la llamada del maestro que lo envía.
+- `ACKNOWLEDGMENTS.md` y los dos README nombran toda la cadena de la que sale la línea 4.x, con
+  enlaces: el original de André Sarmento Barbosa, la bifurcación de Alexander Emelianov, y la
+  bifurcación que este autor hizo de la de Emelianov.  Antes el texto apuntaba sólo a la última,
+  como si fuera el origen.
 - `examples/es/README.md`: los cuatro ejemplos RTU nuevos figuran como aptos para STM32.  Dos de
   ellos corrieron en una Black Pill F411 real el 2026-12-11, tal como están publicados.
 

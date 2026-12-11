@@ -11,6 +11,12 @@ the audit of 2026-11-30, which is not published.
   build option.  The hooks class has one comment per method saying which function code calls it.
   It builds on Uno, Nano, ESP8266, ESP32, ESP32-S3 and Black Pill F411; on an Uno it uses 838 B
   of RAM with the default options and 945 B with the three optional groups enabled.
+- `README.md` and `README.es.md` now open with the table of supported function codes: the 19
+  public codes, what the slave needs for each one (nothing, hooks or a build option) and the
+  master call that sends it.
+- `ACKNOWLEDGMENTS.md` and both READMEs name the whole chain the 4.x line comes from, with links:
+  André Sarmento Barbosa's original, Alexander Emelianov's fork of it, and this author's fork of
+  Emelianov's.  The text used to point only at the last one, as if it were the origin.
 - `examples/README.md`: the four new RTU examples are marked as running on STM32.  Two of them
   were run on a real Black Pill F411 on 2026-12-11, exactly as published.
 
