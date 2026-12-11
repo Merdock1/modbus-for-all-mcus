@@ -330,10 +330,12 @@ case 0x14:
                 const uint16_t file = readU16(rec + 1);
                 const uint16_t record = readU16(rec + 3);
                 const uint16_t length = readU16(rec + 5);
-                if (rec[0] != 0x06 || length < 1 || length > kMaxFileRecordReadWords) {
+                if (length < 1 || length > kMaxFileRecordReadWords) {
                     return exception(frame, fc, Result::IllegalValue);
                 }
-                if (!fileOk(file) || !recordOk(record)) {
+                // APP figure 24: a wrong reference type is answered like a wrong file or
+                // record, with exception 02.
+                if (rec[0] != 0x06 || !fileOk(file) || !recordOk(record)) {
                     return exception(frame, fc, Result::IllegalAddress);
                 }
                 responseSize += 2U + 2U * length;
@@ -385,11 +387,12 @@ case 0x15:
                 const uint16_t file = readU16(rec + 1);
                 const uint16_t record = readU16(rec + 3);
                 const uint16_t length = readU16(rec + 5);
-                if (rec[0] != 0x06 || length < 1 || length > kMaxFileRecordWriteWords ||
+                if (length < 1 || length > kMaxFileRecordWriteWords ||
                     (end - offset) < static_cast<uint16_t>(7 + 2 * length)) {
                     return exception(frame, fc, Result::IllegalValue);
                 }
-                if (!fileOk(file) || !recordOk(record)) {
+                // APP figure 25: same rule as the read, exception 02.
+                if (rec[0] != 0x06 || !fileOk(file) || !recordOk(record)) {
                     return exception(frame, fc, Result::IllegalAddress);
                 }
                 offset = static_cast<uint16_t>(offset + 7 + 2 * length);

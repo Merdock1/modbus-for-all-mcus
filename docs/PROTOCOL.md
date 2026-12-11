@@ -20,8 +20,8 @@ Serial Line V1.02.
 | 0x0F | Write Multiple Coils | RegisterBank, limit 1968 |
 | 0x10 | Write Multiple Registers | RegisterBank, limit 123 |
 | 0x11 | Report Server ID | `serverId()` (capacity-aware), `runIndicator()` and `additionalData()` in APP field order |
-| 0x14 | Read File Record | `DeviceHooks::readFile()`, file 1..0xFFFF / record 0..0x270F |
-| 0x15 | Write File Record | all sub-requests validated before `writeFile()`; backend failure mid-request is not transactional |
+| 0x14 | Read File Record | `DeviceHooks::readFile()`, file 1..0xFFFF / record 0..0x270F; a reference type other than 6 is exception 02 (APP figure 24) |
+| 0x15 | Write File Record | all sub-requests validated before `writeFile()`; a reference type other than 6 is exception 02 (APP figure 25); backend failure mid-request is not transactional |
 | 0x16 | Mask Write Register | RegisterBank |
 | 0x17 | Read/Write Multiple Registers | RegisterBank, read <=125 / write <=121 |
 | 0x18 | Read FIFO Queue | `DeviceHooks::readFifo()`, max 31 values; two-byte byte count (APP §6.18) |

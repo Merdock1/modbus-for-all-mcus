@@ -20,8 +20,8 @@ MODBUS Messaging on TCP/IP V1.0b, en `docs/modbus/`.
 | 0x0F | Escribir varias bobinas | `RegisterBank`, límite 1968; sólo lectura -> 03 |
 | 0x10 | Escribir varios registros | `RegisterBank`, límite 123; validación atómica |
 | 0x11 | Report Server ID | `serverId()` con capacidad, `runIndicator()` y `additionalData()` en el orden de la norma |
-| 0x14 | Leer file record | `readFile()`, archivo 1..0xFFFF y registro 0..0x270F |
-| 0x15 | Escribir file record | todos los subpedidos se validan antes de `writeFile()`; un fallo del backend a mitad no es transaccional |
+| 0x14 | Leer file record | `readFile()`, archivo 1..0xFFFF y registro 0..0x270F; un tipo de referencia distinto de 6 es excepción 02 (APP, figura 24) |
+| 0x15 | Escribir file record | todos los subpedidos se validan antes de `writeFile()`; un tipo de referencia distinto de 6 es excepción 02 (APP, figura 25); un fallo del backend a mitad no es transaccional |
 | 0x16 | Mask write | `RegisterBank`; respeta sólo lectura/validador |
 | 0x17 | Leer/escribir registros | lectura ≤125 / escritura ≤121 |
 | 0x18 | Leer cola FIFO | `readFifo()`, máximo 31 valores; byte count de 2 bytes |

@@ -8,6 +8,12 @@
   de función lo llama.  Compila en Uno, Nano, ESP8266, ESP32, ESP32-S3 y Black Pill F411; en un
   Uno usa 838 B de RAM con las opciones por defecto y 945 B con los tres grupos opcionales
   encendidos.
+- **F-20, corregido.**  Leer registro de archivo (FC 20) y Escribir registro de archivo (FC 21)
+  respondían excepción 03 a un subpedido con tipo de referencia distinto de 6.  Los diagramas de
+  estado de la especificación (APP, figuras 24 y 25) ponen el tipo de referencia junto al número
+  de archivo y de registro: excepción 02.  Ahora la librería responde 02.  Lo encontró la
+  batería de tramas armadas a mano sobre placas reales, y fue el único desvío que encontró en
+  toda la tabla.  Un maestro que envía un tipo de referencia válido no nota ningún cambio.
 - `README.md` y `README.es.md` ahora traen arriba la tabla de funciones soportadas: los 19
   códigos públicos, qué necesita el esclavo para cada uno (nada, ganchos o una opción de
   compilación) y la llamada del maestro que lo envía.

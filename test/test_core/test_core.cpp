@@ -877,6 +877,20 @@ static void test_server_file_records() {
     TEST_ASSERT_EQUAL_UINT16(sizeof(write), port.tx[1].size);
 }
 
+// APP figure 24: a reference type other than 6 is answered with exception 02, the same
+// as a wrong file or record number (F-20).
+static void test_fc14_wrong_reference_type_is_exception_02() {
+    FakePort port;
+    StaticBank<128, 32> bank;
+    TestHooks hooks;
+    StartedServer server(port, bank, 1, &hooks);
+    const uint8_t read[] = {0x14, 0x07, 0x07, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02};
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x94, port.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[1]);
+}
+
 class CountingFileHooks : public DeviceHooks {
   public:
     int writes = 0;
@@ -900,7 +914,7 @@ static void test_fc15_validates_all_subrequests_before_writing() {
     port.push(request(1, write, sizeof(write)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x95, port.tx[0].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[1]);   // APP figure 25: reference type -> 02
     TEST_ASSERT_EQUAL_INT(0, hooks.writes);
 }
 
@@ -2752,6 +2766,7 @@ int main(int, char**) {
     RUN_TEST(test_server_read_write_registers);
     RUN_TEST(test_server_file_records);
     RUN_TEST(test_fc15_validates_all_subrequests_before_writing);
+    RUN_TEST(test_fc14_wrong_reference_type_is_exception_02);
     RUN_TEST(test_client_device_id_pagination);
     RUN_TEST(test_client_multi_file_records);
     RUN_TEST(test_client_diagnostic_and_device_helpers);

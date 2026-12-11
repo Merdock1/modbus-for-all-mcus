@@ -11,6 +11,12 @@ the audit of 2026-11-30, which is not published.
   build option.  The hooks class has one comment per method saying which function code calls it.
   It builds on Uno, Nano, ESP8266, ESP32, ESP32-S3 and Black Pill F411; on an Uno it uses 838 B
   of RAM with the default options and 945 B with the three optional groups enabled.
+- **F-20, fixed.**  Read File Record (FC 20) and Write File Record (FC 21) answered exception 03
+  to a sub-request whose reference type is not 6.  The state diagrams of the specification
+  (APP figures 24 and 25) put the reference type next to the file and record numbers: exception
+  02.  The library now answers 02.  Found by the hand-built test battery on real boards, the only
+  deviation it found in the whole table.  A master that sends a valid reference type sees no
+  change.
 - `README.md` and `README.es.md` now open with the table of supported function codes: the 19
   public codes, what the slave needs for each one (nothing, hooks or a build option) and the
   master call that sends it.
