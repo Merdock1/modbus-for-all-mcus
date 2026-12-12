@@ -2,6 +2,16 @@
 
 ## [Sin publicar]
 
+- **Guía de primeros pasos, sección A6: dejar el USB libre en un Uno o un Nano.**  Un
+  estudiante quiere el monitor serie mientras aprende, y un Uno o un Nano solo tienen el
+  puerto serie del USB.  El par nuevo `FirstRtuSlaveSoftSerial` / `FirstRtuMasterSoftSerial`
+  (en español: `es/PrimerEsclavoRtuSoftSerial` / `es/PrimerMaestroRtuSoftSerial`) pone el bus
+  en SoftwareSerial y muestra en el monitor.  La guía dice el precio sin vueltas:
+  SoftwareSerial solo manda 8N1, el estándar pide 8E1 u 8N2, así que todos los equipos de ese
+  bus tienen que estar en 8N1, y es para aprender, no para un bus real.  `docs/PINS.md` y
+  `docs/API.md` citan ahora la última medición de SoftwareSerial en lugar de la anterior
+  (57600 funcionó).  Matriz: 8 más (171).
+
 - **Guía nueva `docs/es/GETTING_STARTED.md`** (inglés: `docs/GETTING_STARTED.md`): un esclavo
   con cuatro registros y cuatro bobinas y un maestro que los lee y los escribe, paso a paso,
   por RS-485 (parte A) y por WiFi (parte B), con qué tenés que ver y qué revisar si no

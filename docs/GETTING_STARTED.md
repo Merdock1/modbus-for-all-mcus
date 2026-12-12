@@ -10,9 +10,11 @@ examples, so you can also open them from the Arduino IDE instead of copying:
 | | Slave | Master |
 |---|---|---|
 | Part A, RTU | `FirstRtuSlave` | `FirstRtuMaster` |
+| Part A, RTU with the USB free on a Uno or Nano (A6) | `FirstRtuSlaveSoftSerial` | `FirstRtuMasterSoftSerial` |
 | Part B, TCP | `FirstTcpSlave` | `FirstTcpMaster` |
 
-Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`, `es/PrimerEsclavoTcp`,
+Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`,
+`es/PrimerEsclavoRtuSoftSerial`, `es/PrimerMaestroRtuSoftSerial`, `es/PrimerEsclavoTcp`,
 `es/PrimerMaestroTcp`, and this guide in [docs/es/GETTING_STARTED.md](es/GETTING_STARTED.md).
 
 ## 0. Before you start
@@ -96,7 +98,8 @@ Then:
   5 V board and a 3.3 V board directly; between them go the RS-485 modules.
 
 On a Uno or a Nano, pins 0 and 1 are also the USB cable.  **Unplug the module's RO wire while
-you upload**, and plug it back afterwards.
+you upload**, and plug it back afterwards.  If you want the serial monitor while the bus
+works, read A6: the bus can go to two other pins.
 
 ## A2. The slave, step by step
 
@@ -538,13 +541,325 @@ Go down this list in order; most problems are in the first three lines.
 |---|---|
 | `unit 1 does not answer` | GND joined between the boards; A to A and B to B (try swapping them: it is the most common mistake); the module powered. |
 | still no answer | The same `MB_BAUD` and the same `SERIAL_8E1` on both; the master's `MB_UNIT` equal to the slave's. |
-| works with the USB cable out, not with it in | On a Uno or a Nano, pins 0 and 1 are shared with USB: the serial monitor must stay closed and the module's RO wire out while uploading. |
+| works with the USB cable out, not with it in | On a Uno or a Nano, pins 0 and 1 are shared with USB: the serial monitor must stay closed and the module's RO wire out while uploading.  To keep the monitor, see A6. |
 | answers sometimes | The 120 ohm resistors at the two ends; a long pair twisted; only one master on the bus. |
 | reads work, `writes accepted: no` | The master writes an address the slave does not have (the slave of this guide has registers and coils 0 to 3 only). |
 | nothing on the ESP32 console | The serial monitor at 115200 baud, on the port of the USB cable. |
 | the master's line is right, the slave's LED does not blink | The board's LED may not be a plain LED: an LED and a 330 ohm resistor on a free pin, and that pin in `MB_LED`. |
 
-## A6. Make it yours
+## A6. Keep the USB for the serial monitor (Uno, Nano)
+
+A Uno or a Nano has **one** hardware serial port, and the USB cable uses it.  With the
+RS-485 module on pins 0 and 1 you lose the serial monitor, and you have to unplug the
+module to upload.  When you are learning you want the opposite: the monitor open to see
+what your program does.
+
+**SoftwareSerial** makes a second serial port in software, on any two pins.  The bus goes
+there, and the USB stays for uploading and for `Serial.print()`.  The library brings two
+sketches ready for that: `FirstRtuSlaveSoftSerial` and `FirstRtuMasterSoftSerial`.
+
+**The price — read it before you wire.**
+
+- SoftwareSerial can only send **8N1**: no parity, one stop bit.  Modbus asks for 8E1, or
+  8N2 when there is no parity (*MODBUS over Serial Line* V1.02, 2.5.1).  So **every device
+  on that bus must be set to 8N1**: in the sketch of the other board change `SERIAL_8E1` to
+  `SERIAL_8N1`.  A bus with some devices at 8E1 and others at 8N1 does not work reliably.
+- That makes the bus **not standard**.  It is fine for learning between your own boards.
+  For a real installation, or to talk to a device you did not program, use a hardware
+  serial port: an ESP32, an STM32 or an Arduino Mega have more than one.
+- Speed: measured on a Nano up to 57600 baud without errors, and errors at 115200.  Stay at
+  9600.
+
+**Wiring:** the same as A1, but the module goes to two other pins:
+
+| Module | Uno, Nano |
+|---|---|
+| RO | pin 2 (`MB_RX`) |
+| DI | pin 3 (`MB_TX`) |
+| DE and RE joined (MAX485 only) | a free pin, for example 4, written in `MB_DE_PIN` |
+
+**What changes in the slave.**  The library of SoftwareSerial:
+
+```cpp
+#include <SoftwareSerial.h>        // after the check: other boards do not have it
+```
+
+The two pins of the bus are settings, so you can use others:
+
+```cpp
+#ifndef MB_RX
+  #define MB_RX 2            // receives: wire it to RO of the RS-485 module
+#endif
+#ifndef MB_TX
+  #define MB_TX 3            // transmits: wire it to DI of the RS-485 module
+#endif
+#ifndef MB_DE_PIN
+  #define MB_DE_PIN -1       // -1: a module that turns its driver on by itself;
+#endif                       // a MAX485: the pin wired to DE and RE together
+```
+
+The port is now an object of your program, `bus`, and the slave receives it with the speed
+(the library cannot ask SoftwareSerial what speed it runs at):
+
+```cpp
+SoftwareSerial bus(MB_RX, MB_TX);                        // the second serial port, in software
+ModbusRtuSlave esclavo(bus, MB_UNIT, MB_BAUD, MB_DE_PIN);
+```
+
+In `setup()`, `Serial` is the monitor, and the bus is opened on its own:
+
+```cpp
+    bus.begin(MB_BAUD);                  // SoftwareSerial is always 8N1
+    esclavo.begin(MB_BAUD);
+```
+
+And since the monitor is free, the slave prints once a second what the master left in its
+registers and coils — that is debugging:
+
+```cpp
+void mostrar() {
+    Serial.print("registers:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(registros[i]); }
+    Serial.print("   coils:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
+    Serial.println();
+}
+```
+
+**What changes in the master** is the same: `bus`, and the master built from it.
+
+```cpp
+ModbusRtuMaster maestro(bus, MB_BAUD, MB_DE_PIN);
+```
+
+<details>
+<summary>FirstRtuSlaveSoftSerial.ino</summary>
+
+<!-- sketch: examples/FirstRtuSlaveSoftSerial/FirstRtuSlaveSoftSerial.ino -->
+```cpp
+/*
+ * FirstRtuSlaveSoftSerial -- FirstRtuSlave on a Uno or a Nano, with the bus on two other
+ * pins so the USB cable stays free for uploading and for the serial monitor.
+ * Spanish version: examples/es/PrimerEsclavoRtuSoftSerial/
+ *
+ * This is the slave of docs/GETTING_STARTED.md, section A6.  The map is the one of
+ * FirstRtuSlave: holding registers 0..3 and coils 0..3.  On top of that it prints, once a
+ * second, what the master left in them, so you can watch it from the serial monitor
+ * (115200 baud).
+ *
+ * THE PRICE OF SOFTWARESERIAL
+ *   SoftwareSerial can only send 8N1 (no parity, one stop bit).  Modbus asks for 8E1, or 8N2
+ *   without parity (MODBUS over Serial Line V1.02, 2.5.1).  So every device on this bus must
+ *   be set to 8N1: in the other board's sketch, change SERIAL_8E1 to SERIAL_8N1.  Good for
+ *   learning between your own boards; for a real installation use a hardware serial port.
+ *   Up to 57600 baud measured on a Nano; 9600 is the safe choice.
+ *
+ * USER SETTINGS: MB_UNIT, MB_BAUD, the two bus pins and, for a MAX485, MB_DE_PIN.
+ */
+#include <ModbusEasy.h>
+#if !defined(__AVR__)
+  #error "This sketch is for a Uno or a Nano. Other boards have a second hardware port: use FirstRtuSlave."
+#endif
+#include <SoftwareSerial.h>        // after the check: other boards do not have it
+
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // this slave's address on the bus, 1 to 247, one per device
+#endif
+#define MB_BAUD 9600         // the same on every device of the bus; 57600 at most here
+#ifndef MB_RX
+  #define MB_RX 2            // receives: wire it to RO of the RS-485 module
+#endif
+#ifndef MB_TX
+  #define MB_TX 3            // transmits: wire it to DI of the RS-485 module
+#endif
+#ifndef MB_DE_PIN
+  #define MB_DE_PIN -1       // -1: a module that turns its driver on by itself;
+#endif                       // a MAX485: the pin wired to DE and RE together
+#define MB_LED LED_BUILTIN   // the LED that shows coil 0
+// ------------------------------------------------------------------------------------
+
+uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+uint32_t ultimoMostrar = 0;
+
+SoftwareSerial bus(MB_RX, MB_TX);                        // the second serial port, in software
+ModbusRtuSlave esclavo(bus, MB_UNIT, MB_BAUD, MB_DE_PIN);
+
+// The library calls this after the master wrote.  Optional.
+void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
+    if (area == modbus::Area::Holding) registros[1]++;
+}
+
+// Prints what the registers and the coils hold right now.
+void mostrar() {
+    Serial.print("registers:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(registros[i]); }
+    Serial.print("   coils:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
+    Serial.println();
+}
+
+void setup() {
+    Serial.begin(115200);                // the USB: serial monitor, not the bus
+    Serial.print("slave ready, unit ");
+    Serial.println(MB_UNIT);
+    pinMode(MB_LED, OUTPUT);
+
+    esclavo.holding(0, registros, 4);    // holding registers 0..3 are this array
+    esclavo.coils(0, bobinas, 4);        // coils 0..3 are this array
+    esclavo.onWrite(alEscribir);
+
+    bus.begin(MB_BAUD);                  // SoftwareSerial is always 8N1
+    esclavo.begin(MB_BAUD);
+}
+
+void loop() {
+    esclavo.task();                                      // answers the master; nothing else uses the bus
+
+    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
+    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);            // use: coil 0 is the LED
+
+    if (millis() - ultimoMostrar >= 1000) {              // once a second, without delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>FirstRtuMasterSoftSerial.ino</summary>
+
+<!-- sketch: examples/FirstRtuMasterSoftSerial/FirstRtuMasterSoftSerial.ino -->
+```cpp
+/*
+ * FirstRtuMasterSoftSerial -- FirstRtuMaster on a Uno or a Nano, with the bus on two other
+ * pins so the USB cable stays free for uploading and for the serial monitor.
+ * Spanish version: examples/es/PrimerMaestroRtuSoftSerial/
+ *
+ * This is the master of docs/GETTING_STARTED.md, section A6.  It asks the same questions as
+ * FirstRtuMaster and prints the same line once a second on the serial monitor (115200 baud).
+ *
+ * THE PRICE OF SOFTWARESERIAL
+ *   SoftwareSerial can only send 8N1 (no parity, one stop bit).  Modbus asks for 8E1, or 8N2
+ *   without parity (MODBUS over Serial Line V1.02, 2.5.1).  So every device on this bus must
+ *   be set to 8N1: in the other board's sketch, change SERIAL_8E1 to SERIAL_8N1.  Good for
+ *   learning between your own boards; for a real installation use a hardware serial port.
+ *   Up to 57600 baud measured on a Nano; 9600 is the safe choice.
+ *
+ * USER SETTINGS: MB_UNIT, MB_BAUD, the two bus pins and, for a MAX485, MB_DE_PIN.
+ */
+#include <ModbusEasy.h>
+#if !defined(__AVR__)
+  #error "This sketch is for a Uno or a Nano. Other boards have a second hardware port: use FirstRtuMaster."
+#endif
+#include <SoftwareSerial.h>        // after the check: other boards do not have it
+
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // the slave to talk to; FirstRtuSlave uses 1
+#endif
+#define MB_BAUD 9600         // the same on every device of the bus; 57600 at most here
+#ifndef MB_RX
+  #define MB_RX 2            // receives: wire it to RO of the RS-485 module
+#endif
+#ifndef MB_TX
+  #define MB_TX 3            // transmits: wire it to DI of the RS-485 module
+#endif
+#ifndef MB_DE_PIN
+  #define MB_DE_PIN -1       // -1: a module that turns its driver on by itself;
+#endif                       // a MAX485: the pin wired to DE and RE together
+#define MB_LED LED_BUILTIN   // the LED that is on while the slave answers
+#define MB_PERIODO 1000      // milliseconds between two rounds of questions
+// ------------------------------------------------------------------------------------
+
+uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+bool bobinasLeidas[4];       // coils 0..3 of the slave land here
+uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+bool bobinasAEscribir[4];    // these four go to coils 0..3
+
+int8_t lineaLeer = -1;       // the four "lines" of the table, one per question
+int8_t lineaLeerBobinas = -1;
+int8_t lineaEscribir = -1;
+int8_t lineaEscribirBobinas = -1;
+uint32_t ultimoMostrar = 0;
+
+SoftwareSerial bus(MB_RX, MB_TX);                        // the second serial port, in software
+ModbusRtuMaster maestro(bus, MB_BAUD, MB_DE_PIN);
+
+// Prints one line with everything the master knows about the slave.
+void mostrar() {
+    if (!maestro.ok(lineaLeer)) {
+        Serial.print("unit ");
+        Serial.print(MB_UNIT);
+        Serial.println(" does not answer");
+        return;
+    }
+    Serial.print("registers:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    Serial.print("   coils:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
+    Serial.print("   writes accepted: ");
+    Serial.println(maestro.ok(lineaEscribir) && maestro.ok(lineaEscribirBobinas) ? "yes" : "no");
+}
+
+void setup() {
+    Serial.begin(115200);                // the USB: serial monitor, not the bus
+    pinMode(MB_LED, OUTPUT);
+
+    bus.begin(MB_BAUD);                  // SoftwareSerial is always 8N1
+    maestro.begin(MB_BAUD);
+
+    // Describe the questions once.  Nothing is sent here: task() sends them, one at a time.
+    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+}
+
+void loop() {
+    maestro.task();                                      // the only place the bus is used
+
+    const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
+    aEscribir[0] = segundos;                             // goes to holding register 2
+    aEscribir[1] = 1234;                                 // goes to holding register 3
+    bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
+    bobinasAEscribir[1] = true;
+    bobinasAEscribir[2] = false;
+    bobinasAEscribir[3] = true;
+
+    digitalWrite(MB_LED, maestro.ok(lineaLeer) ? HIGH : LOW);   // on while it answers
+
+    if (millis() - ultimoMostrar >= MB_PERIODO) {        // once a second, without delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+</details>
+
+**Try it.**  Two common setups:
+
+- *Slave on a Nano with SoftwareSerial, master on an ESP32 with `FirstRtuMaster`:* in the
+  master change `SERIAL_8E1` to `SERIAL_8N1`.  The master's monitor shows the line of A4.
+- *Both on Unos or Nanos:* `FirstRtuSlaveSoftSerial` on one and `FirstRtuMasterSoftSerial`
+  on the other; both are already 8N1.
+
+The slave's monitor, at 115200 baud, shows first `slave ready, unit 1` and then, once a
+second, something like:
+
+```
+registers: 37 36 37 1234   coils: 1 1 0 1
+```
+
+Registers 2 and 3 and the coils are what the master wrote; registers 0 and 1 are the
+slave's own.  If the master says `unit 1 does not answer`, check A5 and, above all, that
+**every** device of the bus is at 8N1.
+
+## A7. Make it yours
 
 - **More registers:** make the array bigger and give the same number to `holding()`, for
   example `uint16_t registros[10];` and `esclavo.holding(0, registros, 10);`.  On the master,

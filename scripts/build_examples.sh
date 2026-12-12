@@ -115,6 +115,15 @@ for ex in FirstRtuMaster es/PrimerMaestroRtu; do
         compile "$ex" "$board"
     done
 done
+# The same pair with the bus on SoftwareSerial: Uno and Nano only (873 B and 1278 B measured).
+for ex in FirstRtuSlaveSoftSerial es/PrimerEsclavoRtuSoftSerial; do
+    compile "$ex" uno 1100
+    compile "$ex" nanoatmega328new 1100
+done
+for ex in FirstRtuMasterSoftSerial es/PrimerMaestroRtuSoftSerial; do
+    compile "$ex" uno 1500
+    compile "$ex" nanoatmega328new 1500
+done
 # TCP: the boards with WiFi.
 for ex in FirstTcpSlave es/PrimerEsclavoTcp FirstTcpMaster es/PrimerMaestroTcp; do
     for board in nodemcuv2 esp32dev esp32-s3-devkitc-1; do

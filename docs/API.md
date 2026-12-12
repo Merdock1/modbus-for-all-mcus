@@ -101,8 +101,9 @@ nothing prevents mixing them.
 (`SoftwareSerial`, or a port the sketch opened) the library cannot set the
 format: the byte rate is recorded for the frame timing, but the sketch owns the
 parity.  `SoftwareSerial` on AVR is always **8N1**, while Modbus RTU asks for
-8E1, so use it for bench tests and not for a real bus.  Measured on a Nano:
-valid up to 19200, 97 % of frames at 9600, nothing at 1200 or 57600.  See
+8E1, so every device of that bus has to be at 8N1: use it for learning and bench
+tests, not for a real bus.  Speed limits measured on a Nano are in [AVR.md](AVR.md)
+(no errors up to 57600 in the last run).  See
 [PINS.md](PINS.md) for the pins of each board.
 
 ## `modbus::Coil`

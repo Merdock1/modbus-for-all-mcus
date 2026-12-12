@@ -32,11 +32,14 @@ STM32.
 - Una sola UART por hardware. D0/D1 es esa, y además es la consola USB, así que
   logs y Modbus no pueden compartirla.
 - `SoftwareSerial` es solo 8N1: Arduino no permite paridad en un puerto
-  bit-banged, y Modbus RTU pide 8E1. Sírvete de él para pruebas de banco, no
-  para un bus real.
-- Límites medidos en un Nano: de 2400 a 19200 baudios funcionan; 1200 y 57600
-  no. A 9600, 97 de 100 tramas seguidas fueron válidas en D2/D3, frente a 100
-  de 100 en la UART por hardware.
+  bit-banged, y Modbus RTU pide 8E1 (u 8N2 sin paridad). Entonces todos los
+  equipos de ese bus tienen que estar en 8N1: sirve para aprender
+  (docs/es/GETTING_STARTED.md, A6), no para un bus real.
+- Medido en un Nano: el 2026-12-12, con el módulo en D11/D8, 200 de 200 consultas
+  a 9600, 19200, 38400 y 57600, y 6 fallas de 200 a 115200 ([AVR.md](AVR.md)).
+  Una medición anterior, del 2026-12-05, en D2/D3 y con otro sketch, perdió 3 de
+  100 a 9600 y no obtuvo nada a 57600. El resultado depende de la placa y del
+  sketch; 9600 es lo seguro.
 - La placa es de 5 V. No la cablees directo a una placa de 3,3 V sin un
   conversor de nivel o un transceptor RS-485.
 

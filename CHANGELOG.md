@@ -6,6 +6,16 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Getting-started guide, section A6: keep the USB free on a Uno or a Nano.**  A student
+  wants the serial monitor while learning, and a Uno or a Nano has only the serial port of
+  the USB.  New pair `FirstRtuSlaveSoftSerial` / `FirstRtuMasterSoftSerial` (Spanish:
+  `es/PrimerEsclavoRtuSoftSerial` / `es/PrimerMaestroRtuSoftSerial`) puts the bus on
+  SoftwareSerial and prints to the monitor.  The guide says the price plainly: SoftwareSerial
+  only sends 8N1, the standard asks for 8E1 or 8N2, so every device of that bus must be at
+  8N1, and it is for learning, not for a real bus.  `docs/PINS.md` and `docs/API.md` now
+  quote the latest SoftwareSerial measurement instead of the older one (57600 worked).
+  Matrix: 8 more (171).
+
 - **New guide `docs/GETTING_STARTED.md`** (Spanish: `docs/es/GETTING_STARTED.md`): a slave
   with four registers and four coils and a master that reads and writes them, step by step,
   over RS-485 (part A) and over WiFi (part B), with what to expect and what to check when it

@@ -17,6 +17,8 @@ que sale.
 |---|---|---|---|---|
 | `es/PrimerEsclavoRtu` | sí | sí | sí | el esclavo RTU de la guía: cuatro registros, cuatro bobinas |
 | `es/PrimerMaestroRtu` | sí | sí | sí | el maestro RTU de la guía: los lee y los escribe |
+| `es/PrimerEsclavoRtuSoftSerial` | sí | no | no | el mismo esclavo en un Uno/Nano con el bus en SoftwareSerial, USB libre (8N1) |
+| `es/PrimerMaestroRtuSoftSerial` | sí | no | no | el mismo maestro en un Uno/Nano con el bus en SoftwareSerial, USB libre (8N1) |
 | `es/PrimerEsclavoTcp` | no | sí | no | el mismo esclavo por WiFi (ESP32, ESP8266) |
 | `es/PrimerMaestroTcp` | no | sí | no | el mismo maestro por WiFi (ESP32, ESP8266) |
 | `RtuServer` | sí | sí | sí | un UART; la RAM del Nano está en `docs/AVR.md` |

@@ -31,11 +31,14 @@ GPIO numbers below are for the ESP32 family; `PA2` is STM32 port A pin 2.
 - Only one hardware UART.  D0/D1 is it, and it is also the USB console, so
   logs and Modbus cannot share it.
 - `SoftwareSerial` is 8N1 only: Arduino cannot set parity on a bit-banged
-  port, while Modbus RTU asks for 8E1.  Use it for bench tests, not for a real
-  bus.
-- Measured limits on a Nano: 2400 to 19200 baud work; 1200 and 57600 do not.
-  At 9600, 97 of 100 back-to-back frames were valid on D2/D3, against 100 of
-  100 on the hardware UART.
+  port, while Modbus RTU asks for 8E1 (or 8N2 without parity).  Every device of
+  that bus must then be at 8N1: fine for learning (docs/GETTING_STARTED.md, A6),
+  not for a real bus.
+- Measured on a Nano: on 2026-12-12, with the module on D11/D8, 200 of 200
+  requests at 9600, 19200, 38400 and 57600 and 6 failures of 200 at 115200
+  ([AVR.md](AVR.md)).  An earlier run on 2026-12-05, on D2/D3 and another
+  sketch, lost 3 of 100 at 9600 and got nothing at 57600.  The result depends on
+  the board and on the sketch; 9600 is the safe choice.
 - The board is 5 V.  Do not wire it directly to a 3.3 V board without a level
   shifter or an RS-485 transceiver.
 

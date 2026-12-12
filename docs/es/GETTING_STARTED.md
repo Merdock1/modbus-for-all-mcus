@@ -12,9 +12,11 @@ copiar:
 | | Esclavo | Maestro |
 |---|---|---|
 | Parte A, RTU | `es/PrimerEsclavoRtu` | `es/PrimerMaestroRtu` |
+| Parte A, RTU con el USB libre en un Uno o Nano (A6) | `es/PrimerEsclavoRtuSoftSerial` | `es/PrimerMaestroRtuSoftSerial` |
 | Parte B, TCP | `es/PrimerEsclavoTcp` | `es/PrimerMaestroTcp` |
 
-Versiones en inglés: `FirstRtuSlave`, `FirstRtuMaster`, `FirstTcpSlave`, `FirstTcpMaster`, y
+Versiones en inglés: `FirstRtuSlave`, `FirstRtuMaster`, `FirstRtuSlaveSoftSerial`,
+`FirstRtuMasterSoftSerial`, `FirstTcpSlave`, `FirstTcpMaster`, y
 esta guía en [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
 
 ## 0. Antes de empezar
@@ -101,7 +103,8 @@ Después:
   directamente una placa de 5 V con una de 3,3 V; entre ellas van los módulos RS-485.
 
 En un Uno o un Nano, los pines 0 y 1 son también el cable USB.  **Desconectá el cable RO del
-módulo mientras cargás el programa**, y volvé a conectarlo después.
+módulo mientras cargás el programa**, y volvé a conectarlo después.  Si querés el monitor
+serie mientras anda el bus, leé A6: el bus puede ir a otros dos pines.
 
 ## A2. El esclavo, paso a paso
 
@@ -550,13 +553,328 @@ Recorré esta lista en orden; la mayoría de los problemas están en las tres pr
 |---|---|
 | `la unidad 1 no contesta` | GND unido entre las placas; A con A y B con B (probá invertirlos: es el error más común); el módulo alimentado. |
 | sigue sin contestar | La misma `MB_BAUD` y el mismo `SERIAL_8E1` en las dos; la `MB_UNIT` del maestro igual a la del esclavo. |
-| anda sin el cable USB y no con él | En un Uno o un Nano los pines 0 y 1 se comparten con el USB: el monitor serie tiene que estar cerrado y el cable RO del módulo afuera mientras cargás. |
+| anda sin el cable USB y no con él | En un Uno o un Nano los pines 0 y 1 se comparten con el USB: el monitor serie tiene que estar cerrado y el cable RO del módulo afuera mientras cargás.  Para conservar el monitor, ver A6. |
 | contesta a veces | Las resistencias de 120 ohm en las dos puntas; un par largo trenzado; un solo maestro en el bus. |
 | las lecturas andan, `escrituras aceptadas: no` | El maestro escribe una dirección que el esclavo no tiene (el esclavo de esta guía tiene registros y bobinas del 0 al 3 nada más). |
 | nada en la consola del ESP32 | El monitor serie a 115200 baudios, en el puerto del cable USB. |
 | el renglón del maestro está bien y el LED del esclavo no parpadea | El LED de la placa puede no ser un LED común: un LED con una resistencia de 330 ohm en un pin libre, y ese pin en `MB_LED`. |
 
-## A6. Hacerlo tuyo
+## A6. Dejar el USB para el monitor serie (Uno, Nano)
+
+Un Uno o un Nano tienen **un solo** puerto serie de hardware, y el cable USB lo usa.  Con el
+módulo RS-485 en los pines 0 y 1 te quedás sin monitor serie, y tenés que desconectar el
+módulo para cargar el programa.  Cuando estás aprendiendo querés lo contrario: el monitor
+abierto para ver qué hace tu programa.
+
+**SoftwareSerial** arma un segundo puerto serie por software, en dos pines cualesquiera.  El
+bus va ahí, y el USB queda para cargar programas y para `Serial.print()`.  La librería trae
+dos sketches listos para eso: `es/PrimerEsclavoRtuSoftSerial` y `es/PrimerMaestroRtuSoftSerial`.
+
+**El precio — leelo antes de cablear.**
+
+- SoftwareSerial solo puede mandar **8N1**: sin paridad, un bit de parada.  Modbus pide 8E1,
+  u 8N2 cuando no hay paridad (*MODBUS over Serial Line* V1.02, 2.5.1).  Por eso **todos
+  los equipos de ese bus tienen que estar en 8N1**: en el sketch de la otra placa cambiá
+  `SERIAL_8E1` por `SERIAL_8N1`.  Un bus con unos equipos en 8E1 y otros en 8N1 no funciona
+  de forma confiable.
+- Eso hace que el bus **no sea estándar**.  Para aprender entre tus propias placas está
+  bien.  Para una instalación real, o para hablar con un equipo que no programaste vos, usá
+  un puerto serie de hardware: un ESP32, un STM32 o un Arduino Mega tienen más de uno.
+- Velocidad: medido en un Nano hasta 57600 baudios sin errores, y con errores a 115200.
+  Quedate en 9600.
+
+**Cableado:** el mismo de A1, pero el módulo va a otros dos pines:
+
+| Módulo | Uno, Nano |
+|---|---|
+| RO | pin 2 (`MB_RX`) |
+| DI | pin 3 (`MB_TX`) |
+| DE y RE unidos (solo MAX485) | un pin libre, por ejemplo el 4, escrito en `MB_DE_PIN` |
+
+**Qué cambia en el esclavo.**  La librería de SoftwareSerial:
+
+```cpp
+#include <SoftwareSerial.h>        // después del control: las otras placas no la tienen
+```
+
+Los dos pines del bus son ajustes, así podés usar otros:
+
+```cpp
+#ifndef MB_RX
+  #define MB_RX 2            // recibe: va a RO del módulo RS-485
+#endif
+#ifndef MB_TX
+  #define MB_TX 3            // transmite: va a DI del módulo RS-485
+#endif
+#ifndef MB_DE_PIN
+  #define MB_DE_PIN -1       // -1: un módulo que prende su transmisor solo;
+#endif                       // un MAX485: el pin conectado a DE y RE juntos
+```
+
+El puerto ahora es un objeto de tu programa, `bus`, y el esclavo lo recibe junto con la
+velocidad (la librería no le puede preguntar a SoftwareSerial a qué velocidad anda):
+
+```cpp
+SoftwareSerial bus(MB_RX, MB_TX);                        // el segundo puerto serie, por software
+ModbusRtuSlave esclavo(bus, MB_UNIT, MB_BAUD, MB_DE_PIN);
+```
+
+En `setup()`, `Serial` es el monitor, y el bus se abre aparte:
+
+```cpp
+    bus.begin(MB_BAUD);                  // SoftwareSerial siempre es 8N1
+    esclavo.begin(MB_BAUD);
+```
+
+Y como el monitor está libre, el esclavo muestra una vez por segundo lo que el maestro dejó
+en sus registros y bobinas — eso es depurar:
+
+```cpp
+void mostrar() {
+    Serial.print("registros:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(registros[i]); }
+    Serial.print("   bobinas:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
+    Serial.println();
+}
+```
+
+**Qué cambia en el maestro** es lo mismo: `bus`, y el maestro armado con él.
+
+```cpp
+ModbusRtuMaster maestro(bus, MB_BAUD, MB_DE_PIN);
+```
+
+<details>
+<summary>PrimerEsclavoRtuSoftSerial.ino</summary>
+
+<!-- sketch: examples/es/PrimerEsclavoRtuSoftSerial/PrimerEsclavoRtuSoftSerial.ino -->
+```cpp
+/*
+ * PrimerEsclavoRtuSoftSerial -- PrimerEsclavoRtu en un Uno o un Nano, con el bus en otros dos
+ * pines para que el cable USB quede libre para cargar programas y para el monitor serie.
+ * Versión en inglés: examples/FirstRtuSlaveSoftSerial/
+ *
+ * Es el esclavo de docs/es/GETTING_STARTED.md, sección A6.  El mapa es el de
+ * PrimerEsclavoRtu: registros holding 0..3 y bobinas 0..3.  Además muestra, una vez por
+ * segundo, lo que el maestro dejó en ellos, así lo ves desde el monitor serie (115200
+ * baudios).
+ *
+ * EL PRECIO DE SOFTWARESERIAL
+ *   SoftwareSerial solo puede mandar 8N1 (sin paridad, un bit de parada).  Modbus pide 8E1, u
+ *   8N2 sin paridad (MODBUS over Serial Line V1.02, 2.5.1).  Por eso todos los equipos de
+ *   este bus tienen que estar en 8N1: en el sketch de la otra placa, cambiá SERIAL_8E1 por
+ *   SERIAL_8N1.  Sirve para aprender entre tus propias placas; para una instalación real usá
+ *   un puerto serie de hardware.  Medido en un Nano hasta 57600 baudios; 9600 es lo seguro.
+ *
+ * AJUSTES DEL USUARIO: MB_UNIT, MB_BAUD, los dos pines del bus y, para un MAX485, MB_DE_PIN.
+ */
+#include <ModbusEasy.h>
+#if !defined(__AVR__)
+  #error "Este sketch es para un Uno o un Nano. Las otras placas tienen un segundo puerto de hardware: usa PrimerEsclavoRtu."
+#endif
+#include <SoftwareSerial.h>        // después del control: las otras placas no la tienen
+
+// ---- AJUSTES DEL USUARIO -----------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // dirección de este esclavo en el bus, de 1 a 247, una por equipo
+#endif
+#define MB_BAUD 9600         // la misma en todos los equipos del bus; acá 57600 como máximo
+#ifndef MB_RX
+  #define MB_RX 2            // recibe: va a RO del módulo RS-485
+#endif
+#ifndef MB_TX
+  #define MB_TX 3            // transmite: va a DI del módulo RS-485
+#endif
+#ifndef MB_DE_PIN
+  #define MB_DE_PIN -1       // -1: un módulo que prende su transmisor solo;
+#endif                       // un MAX485: el pin conectado a DE y RE juntos
+#define MB_LED LED_BUILTIN   // el LED que muestra la bobina 0
+// ------------------------------------------------------------------------------------
+
+uint16_t registros[4];       // acá viven los registros holding 0, 1, 2 y 3
+uint16_t bobinas[4];         // acá viven las bobinas 0, 1, 2 y 3 (cada una vale 0 o 1)
+uint32_t ultimoMostrar = 0;
+
+SoftwareSerial bus(MB_RX, MB_TX);                        // el segundo puerto serie, por software
+ModbusRtuSlave esclavo(bus, MB_UNIT, MB_BAUD, MB_DE_PIN);
+
+// La librería la llama después de que el maestro escribió.  Opcional.
+void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
+    if (area == modbus::Area::Holding) registros[1]++;
+}
+
+// Muestra lo que tienen ahora los registros y las bobinas.
+void mostrar() {
+    Serial.print("registros:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(registros[i]); }
+    Serial.print("   bobinas:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
+    Serial.println();
+}
+
+void setup() {
+    Serial.begin(115200);                // el USB: monitor serie, no el bus
+    Serial.print("esclavo listo, unidad ");
+    Serial.println(MB_UNIT);
+    pinMode(MB_LED, OUTPUT);
+
+    esclavo.holding(0, registros, 4);    // los registros holding 0..3 son este arreglo
+    esclavo.coils(0, bobinas, 4);        // las bobinas 0..3 son este arreglo
+    esclavo.onWrite(alEscribir);
+
+    bus.begin(MB_BAUD);                  // SoftwareSerial siempre es 8N1
+    esclavo.begin(MB_BAUD);
+}
+
+void loop() {
+    esclavo.task();                                      // contesta al maestro; nada más usa el bus
+
+    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publicar: el maestro lo lee
+    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);            // usar: la bobina 0 es el LED
+
+    if (millis() - ultimoMostrar >= 1000) {              // una vez por segundo, sin delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>PrimerMaestroRtuSoftSerial.ino</summary>
+
+<!-- sketch: examples/es/PrimerMaestroRtuSoftSerial/PrimerMaestroRtuSoftSerial.ino -->
+```cpp
+/*
+ * PrimerMaestroRtuSoftSerial -- PrimerMaestroRtu en un Uno o un Nano, con el bus en otros dos
+ * pines para que el cable USB quede libre para cargar programas y para el monitor serie.
+ * Versión en inglés: examples/FirstRtuMasterSoftSerial/
+ *
+ * Es el maestro de docs/es/GETTING_STARTED.md, sección A6.  Hace las mismas preguntas que
+ * PrimerMaestroRtu y muestra el mismo renglón una vez por segundo en el monitor serie (115200
+ * baudios).
+ *
+ * EL PRECIO DE SOFTWARESERIAL
+ *   SoftwareSerial solo puede mandar 8N1 (sin paridad, un bit de parada).  Modbus pide 8E1, u
+ *   8N2 sin paridad (MODBUS over Serial Line V1.02, 2.5.1).  Por eso todos los equipos de
+ *   este bus tienen que estar en 8N1: en el sketch de la otra placa, cambiá SERIAL_8E1 por
+ *   SERIAL_8N1.  Sirve para aprender entre tus propias placas; para una instalación real usá
+ *   un puerto serie de hardware.  Medido en un Nano hasta 57600 baudios; 9600 es lo seguro.
+ *
+ * AJUSTES DEL USUARIO: MB_UNIT, MB_BAUD, los dos pines del bus y, para un MAX485, MB_DE_PIN.
+ */
+#include <ModbusEasy.h>
+#if !defined(__AVR__)
+  #error "Este sketch es para un Uno o un Nano. Las otras placas tienen un segundo puerto de hardware: usa PrimerMaestroRtu."
+#endif
+#include <SoftwareSerial.h>        // después del control: las otras placas no la tienen
+
+// ---- AJUSTES DEL USUARIO -----------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // el esclavo al que se le pregunta; PrimerEsclavoRtu usa 1
+#endif
+#define MB_BAUD 9600         // la misma en todos los equipos del bus; acá 57600 como máximo
+#ifndef MB_RX
+  #define MB_RX 2            // recibe: va a RO del módulo RS-485
+#endif
+#ifndef MB_TX
+  #define MB_TX 3            // transmite: va a DI del módulo RS-485
+#endif
+#ifndef MB_DE_PIN
+  #define MB_DE_PIN -1       // -1: un módulo que prende su transmisor solo;
+#endif                       // un MAX485: el pin conectado a DE y RE juntos
+#define MB_LED LED_BUILTIN   // el LED que queda prendido mientras el esclavo contesta
+#define MB_PERIODO 1000      // milisegundos entre dos rondas de preguntas
+// ------------------------------------------------------------------------------------
+
+uint16_t leidos[4];          // acá llegan los registros holding 0..3 del esclavo
+bool bobinasLeidas[4];       // acá llegan las bobinas 0..3 del esclavo
+uint16_t aEscribir[2];       // estos dos van a los registros holding 2 y 3
+bool bobinasAEscribir[4];    // estas cuatro van a las bobinas 0..3
+
+int8_t lineaLeer = -1;       // las cuatro "líneas" de la tabla, una por pregunta
+int8_t lineaLeerBobinas = -1;
+int8_t lineaEscribir = -1;
+int8_t lineaEscribirBobinas = -1;
+uint32_t ultimoMostrar = 0;
+
+SoftwareSerial bus(MB_RX, MB_TX);                        // el segundo puerto serie, por software
+ModbusRtuMaster maestro(bus, MB_BAUD, MB_DE_PIN);
+
+// Muestra un renglón con todo lo que el maestro sabe del esclavo.
+void mostrar() {
+    if (!maestro.ok(lineaLeer)) {
+        Serial.print("la unidad ");
+        Serial.print(MB_UNIT);
+        Serial.println(" no contesta");
+        return;
+    }
+    Serial.print("registros:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    Serial.print("   bobinas:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
+    Serial.print("   escrituras aceptadas: ");
+    Serial.println(maestro.ok(lineaEscribir) && maestro.ok(lineaEscribirBobinas) ? "si" : "no");
+}
+
+void setup() {
+    Serial.begin(115200);                // el USB: monitor serie, no el bus
+    pinMode(MB_LED, OUTPUT);
+
+    bus.begin(MB_BAUD);                  // SoftwareSerial siempre es 8N1
+    maestro.begin(MB_BAUD);
+
+    // Se describen las preguntas una vez.  Acá no sale nada: task() las manda, de a una.
+    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+}
+
+void loop() {
+    maestro.task();                                      // el único lugar que usa el bus
+
+    const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
+    aEscribir[0] = segundos;                             // va al registro holding 2
+    aEscribir[1] = 1234;                                 // va al registro holding 3
+    bobinasAEscribir[0] = (segundos % 2) == 0;           // bobina 0: parpadea el LED del esclavo
+    bobinasAEscribir[1] = true;
+    bobinasAEscribir[2] = false;
+    bobinasAEscribir[3] = true;
+
+    digitalWrite(MB_LED, maestro.ok(lineaLeer) ? HIGH : LOW);   // prendido mientras contesta
+
+    if (millis() - ultimoMostrar >= MB_PERIODO) {        // una vez por segundo, sin delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+</details>
+
+**Probarlo.**  Dos armados comunes:
+
+- *Esclavo en un Nano con SoftwareSerial, maestro en un ESP32 con `es/PrimerMaestroRtu`:* en
+  el maestro cambiá `SERIAL_8E1` por `SERIAL_8N1`.  El monitor del maestro muestra el renglón
+  de A4.
+- *Los dos en Unos o Nanos:* `es/PrimerEsclavoRtuSoftSerial` en uno y
+  `es/PrimerMaestroRtuSoftSerial` en el otro; los dos ya están en 8N1.
+
+El monitor del esclavo, a 115200 baudios, muestra primero `esclavo listo, unidad 1` y
+después, una vez por segundo, algo como:
+
+```
+registros: 37 36 37 1234   bobinas: 1 1 0 1
+```
+
+Los registros 2 y 3 y las bobinas son lo que escribió el maestro; los registros 0 y 1 son
+del esclavo.  Si el maestro dice `la unidad 1 no contesta`, revisá A5 y, sobre todo, que
+**todos** los equipos del bus estén en 8N1.
+
+## A7. Hacerlo tuyo
 
 - **Más registros:** agrandá el arreglo y pasale el mismo número a `holding()`, por ejemplo
   `uint16_t registros[10];` y `esclavo.holding(0, registros, 10);`.  En el maestro, pedí la

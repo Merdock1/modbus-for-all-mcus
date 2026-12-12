@@ -20,3 +20,5 @@ FirstRtuSlave PrimerEsclavoRtu
 FirstRtuMaster PrimerMaestroRtu
 FirstTcpSlave PrimerEsclavoTcp
 FirstTcpMaster PrimerMaestroTcp
+FirstRtuSlaveSoftSerial PrimerEsclavoRtuSoftSerial
+FirstRtuMasterSoftSerial PrimerMaestroRtuSoftSerial

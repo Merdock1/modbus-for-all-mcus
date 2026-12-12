@@ -15,6 +15,8 @@ side-by-side table, and each row names the example it comes from.
 |---|---|---|---|---|
 | `FirstRtuSlave` | yes | yes | yes | the guide's RTU slave: four registers, four coils |
 | `FirstRtuMaster` | yes | yes | yes | the guide's RTU master: reads and writes them |
+| `FirstRtuSlaveSoftSerial` | yes | no | no | the same slave on a Uno/Nano with the bus on SoftwareSerial, USB free (8N1) |
+| `FirstRtuMasterSoftSerial` | yes | no | no | the same master on a Uno/Nano with the bus on SoftwareSerial, USB free (8N1) |
 | `FirstTcpSlave` | no | yes | no | the same slave over WiFi (ESP32, ESP8266) |
 | `FirstTcpMaster` | no | yes | no | the same master over WiFi (ESP32, ESP8266) |
 | `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
