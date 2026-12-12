@@ -123,7 +123,7 @@ class TcpServerPort : public Port {
             // recv(), and a recv() that returns data does not clear errno, so a
             // socket with pending bytes can be reported as closed because of an
             // error that belongs to another connection.  Audit A9-2.
-            const int wanted = (state_[i] == 0) ? 7 : static_cast<int>(need_[i]);
+            const int wanted = (state_[i] != 1) ? 7 : static_cast<int>(need_[i]);
             if (clients_[i].available() < wanted && !clients_[i].connected()) {
                 ++disconnects_;   // a close nobody in the library asked for
                 drop(i, false);
@@ -135,8 +135,27 @@ class TcpServerPort : public Port {
                 drop(i, false);
                 continue;
             }
-            if (state_[i] == 0) {
-                if (clients_[i].available() < 7) continue;
+            if (state_[i] != 1) {
+                // state 0: nothing of the next request has arrived yet.
+                // state 2: the MBAP header (7 bytes) has started and is not
+                //          complete.  It gets the same deadline as a PDU: a
+                //          client that sends 4 bytes and goes away must not
+                //          keep one of the few slots forever.  On Arduino-ESP32
+                //          connected() cannot see that close while unread bytes
+                //          are pending, so only the clock can free the slot.
+                const int have = clients_[i].available();
+                if (have < 7) {
+                    if (have > 0) {
+                        if (state_[i] == 0) {
+                            state_[i] = 2;
+                            lastActivity_[i] = millis();
+                        } else if (static_cast<uint32_t>(millis() - lastActivity_[i]) > frameTimeoutMs_) {
+                            ++stats_.timeouts;
+                            drop(i, false);
+                        }
+                    }
+                    continue;
+                }
                 if (clients_[i].read(header_[i], 7) != 7) { drop(i, true); continue; }
                 stats_.rxBytes += 7;
                 const uint16_t protocol = readU16(header_[i] + 2);

@@ -385,6 +385,91 @@ static void test_tcp_partial_pdu_times_out() {
     TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().timeouts);
 }
 
+// A client that sends part of the MBAP header and goes away must not keep its
+// slot: the header gets the same deadline as the PDU.  Found on the bench with
+// an ESP32-S3: connected() does not report that close while unread bytes are
+// pending, so four such clients left the server refusing everybody.
+static void test_tcp_partial_header_times_out() {
+    TestTcpServer serverPort(502, 100);
+    TestTcpClient clientPort;
+    StaticBank<128, 32> bank;
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 4), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+
+    const uint8_t partial[] = {0x00, 0x01, 0x00, 0x00};
+    link->c2s.insert(link->c2s.end(), partial, partial + sizeof(partial));
+    server.task();
+    TEST_ASSERT_TRUE(link->connected);
+    g_modbusMicros += 50U * 1000UL;      // inside the deadline: still waiting
+    server.task();
+    TEST_ASSERT_TRUE(link->connected);
+    g_modbusMicros += 200U * 1000UL;     // past it: the slot is freed
+    server.task();
+    TEST_ASSERT_FALSE(link->connected);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().timeouts);
+}
+
+// The deadline counts from the first byte of the header, not from the accept:
+// a client that connects, stays quiet and later sends a whole request is served.
+static void test_tcp_quiet_client_then_request_is_served() {
+    TestTcpServer serverPort(502, 100);
+    TestTcpClient clientPort;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 5), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    server.task();
+    g_modbusMicros += 5000UL * 1000UL;   // five quiet seconds
+    server.task();
+    TEST_ASSERT_TRUE(link->connected);
+    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    link->c2s.insert(link->c2s.end(), request, request + sizeof(request));
+    server.task();
+    TEST_ASSERT_FALSE(link->s2c.empty());
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.stats().timeouts);
+}
+
+// Four clients that each leave half a header fill every slot.  After the
+// deadline a fifth, well-behaved client is accepted and answered.
+static void test_tcp_half_header_clients_do_not_lock_the_server() {
+    TestTcpServer serverPort(502, 100);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::vector<std::shared_ptr<Link>> stale;
+    for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+        TestTcpClient client;
+        client.begin();
+        TEST_ASSERT_TRUE(client.connect(IPAddress(127, 0, 0, static_cast<uint8_t>(60 + i)), 502));
+        stale.push_back(pendingLinks().back());
+        const uint8_t partial[] = {0x00, 0x01, 0x00, 0x00};
+        stale.back()->c2s.insert(stale.back()->c2s.end(), partial, partial + sizeof(partial));
+    }
+    server.task();   // accepts the four
+    server.task();   // sees the half headers and starts their clocks
+    g_modbusMicros += 200U * 1000UL;
+    server.task();   // deadline passed: the four slots are free again
+    for (size_t i = 0; i < stale.size(); ++i) TEST_ASSERT_FALSE(stale[i]->connected);
+
+    TestTcpClient good;
+    good.begin();
+    TEST_ASSERT_TRUE(good.connect(IPAddress(127, 0, 0, 70), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    const uint8_t request[] = {0x00, 0x02, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    link->c2s.insert(link->c2s.end(), request, request + sizeof(request));
+    server.task();
+    TEST_ASSERT_TRUE(link->connected);
+    TEST_ASSERT_FALSE(link->s2c.empty());
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.stats().overrunErrors);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -436,6 +521,9 @@ int main(int, char**) {
     RUN_TEST(test_tcp_to_tcp_read_holding);
     RUN_TEST(test_tcp_partial_header_waits);
     RUN_TEST(test_tcp_partial_pdu_times_out);
+    RUN_TEST(test_tcp_partial_header_times_out);
+    RUN_TEST(test_tcp_quiet_client_then_request_is_served);
+    RUN_TEST(test_tcp_half_header_clients_do_not_lock_the_server);
     RUN_TEST(test_tcp_idle_timeout_closes_connection);
     RUN_TEST(test_tcp_accept_is_bounded_per_task);
     RUN_TEST(test_tcp_full_refuses_active_clients);

@@ -111,7 +111,8 @@ RTU (`RtuPort`) and ASCII (`AsciiPort`):
 
 TCP (`TcpServerPort`/`TcpClientPort`):
 - MBAP transaction id, protocol id 0, length 2..254, unit id;
-- partial header/PDU is buffered without blocking;
+- partial header/PDU is buffered without blocking; a header or a PDU that is not complete
+  after `frameTimeoutMs` (1 s) closes that connection and counts one timeout;
 - partial-frame timeout closes the connection and increments `timeouts`;
 - invalid protocol id/length closes the connection and increments
   `protocolErrors`;

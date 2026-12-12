@@ -79,7 +79,8 @@ RTU (`RtuPort`) y ASCII (`AsciiPort`):
 TCP (`TcpServerPort`/`TcpClientPort`):
 
 - transaction id MBAP, protocol id 0, longitud 2..254, unit id;
-- cabecera/PDU parcial se almacena sin bloquear;
+- cabecera/PDU parcial se almacena sin bloquear; una cabecera o un PDU que no se completa
+  en `frameTimeoutMs` (1 s) cierra esa conexión y cuenta un timeout;
 - timeout de trama parcial cierra la conexión y suma `timeouts`;
 - protocol id/longitud inválidos cierran y suman `protocolErrors`;
 - desconexión del par -> `connected()` falso y peticiones pendientes con

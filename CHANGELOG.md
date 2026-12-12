@@ -6,6 +6,16 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: a client that sent part of the MBAP header and went away kept its TCP slot.**  The
+  PDU already had a deadline (`frameTimeoutMs`, 1 s); the 7-byte header had none.  Four such
+  clients filled the four slots and the server refused every new connection until the 30-second
+  idle eviction freed one.  Measured on an ESP32-S3 with the `TcpServer` example as published:
+  eight connections that send 4 bytes, then five normal requests, answered 0 of 5 and came back
+  after 30 s.  On Arduino-ESP32 `connected()` does not report the close while unread bytes are
+  pending, so only a clock can free the slot.  The header now has the same deadline as the PDU,
+  counted from its first byte; a client that connects and stays quiet is not affected.  Three
+  new host tests; the two that describe the fault fail on the old code.
+
 - **No `delay()` left in the examples.**  Fifteen of the older examples used it in three places:
   waiting for WiFi in `setup()` (a sketch with no network hung there for ever), waiting for the
   clock in the two TLS examples, and blinking the LED after a failed `begin()`.  The network part

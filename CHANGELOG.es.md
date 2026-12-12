@@ -2,6 +2,17 @@
 
 ## [Sin publicar]
 
+- **Corregido: un cliente que mandaba parte de la cabecera MBAP y se iba se quedaba con su
+  ranura TCP.**  El PDU ya tenía plazo (`frameTimeoutMs`, 1 s); la cabecera de 7 bytes no tenía
+  ninguno.  Cuatro clientes así llenaban las cuatro ranuras y el servidor rechazaba toda conexión
+  nueva hasta que el desalojo por inactividad de 30 segundos liberaba una.  Medido en una
+  ESP32-S3 con el ejemplo `TcpServer` tal como está publicado: ocho conexiones que mandan 4
+  bytes y después cinco consultas normales, contestó 0 de 5 y volvió a los 30 s.  En
+  Arduino-ESP32 `connected()` no informa el cierre mientras haya bytes sin leer, así que sólo un
+  reloj puede liberar la ranura.  Ahora la cabecera tiene el mismo plazo que el PDU, contado
+  desde su primer byte; un cliente que conecta y se queda callado no se ve afectado.  Tres
+  pruebas de host nuevas; las dos que describen la falla fallan con el código viejo.
+
 - **No queda ningún `delay()` en los ejemplos.**  Quince de los ejemplos viejos lo usaban en
   tres lugares: esperando el WiFi en `setup()` (un sketch sin red quedaba colgado ahí para
   siempre), esperando la hora en los dos ejemplos de TLS, y haciendo parpadear el LED después de
