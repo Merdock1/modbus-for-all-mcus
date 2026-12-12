@@ -55,7 +55,7 @@ void setup() {
     if (!started) {
         // Nothing is served until begin() succeeds: make it visible.
         pinMode(LED_BUILTIN, OUTPUT);
-        for (;;) { digitalWrite(LED_BUILTIN, HIGH); delay(100); digitalWrite(LED_BUILTIN, LOW); delay(100); }
+        for (;;) { digitalWrite(LED_BUILTIN, (millis() / 150) % 2 ? HIGH : LOW); yield(); }  // halt, blinking; no delay()
     }
 }
 

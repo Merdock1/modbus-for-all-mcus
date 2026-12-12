@@ -37,17 +37,28 @@ void onRead(void*, modbus::Result result, const modbus::Frame&) {
     lastOk = (result == modbus::Result::Ok);
 }
 
-void setup() {
-    pinMode(LED_PIN, OUTPUT);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    while (WiFi.status() != WL_CONNECTED) delay(200);  // setup only
+bool online = false;   // true once startOnline() has run
+
+// Everything that needs the network.  loop() calls it once, when WiFi is up.
+void startOnline() {
     // Start the client after the network is up; connect() runs in loop().
     if (!client.begin()) {
-        for (;;) { digitalWrite(LED_PIN, HIGH); delay(100); digitalWrite(LED_PIN, LOW); delay(200); }
+        for (;;) { digitalWrite(LED_PIN, (millis() / 150) % 2 ? HIGH : LOW); yield(); }  // halt, blinking; no delay()
     }
 }
 
+void setup() {
+    pinMode(LED_PIN, OUTPUT);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // no wait here: loop() goes on when it is up
+}
+
 void loop() {
+    // No delay() and no waiting in setup(): the network part starts here, once.
+    if (!online) {
+        if (WiFi.status() != WL_CONNECTED) return;
+        startOnline();
+        online = true;
+    }
     // Reconnect every RECONNECT_MS while the link is down.  connect() can block
     // for seconds on WiFi, so it must not be called on every pass.
     static uint32_t lastAttempt = 0;

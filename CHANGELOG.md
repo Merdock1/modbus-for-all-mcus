@@ -4,6 +4,17 @@ All notable changes to this project are documented here.  The format follows
 Keep a Changelog and Semantic Versioning.  Audit IDs refer to
 the audit of 2026-11-30, which is not published.
 
+## [Unreleased]
+
+- **No `delay()` left in the examples.**  Fifteen of the older examples used it in three places:
+  waiting for WiFi in `setup()` (a sketch with no network hung there for ever), waiting for the
+  clock in the two TLS examples, and blinking the LED after a failed `begin()`.  The network part
+  now starts from `loop()`, once, when WiFi is up; the clock wait is a ten-second window checked
+  on every pass; the error blink is computed from `millis()`.  The library never had a `delay()`.
+- New check `scripts/check_no_delay.sh`, run by `check_examples.sh`: a `delay()` in an example or
+  in `src/` fails the build.  `delayMicroseconds()` stays allowed in the serial transports only,
+  for the bus timing described in `docs/PROTOCOL.md`.
+
 ## [5.0.0-beta.3] — 2026-12-11
 
 Everything published between 2026-12-02 and 2026-12-11, closed as one version.  The blocks

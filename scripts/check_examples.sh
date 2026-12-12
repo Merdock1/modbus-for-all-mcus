@@ -204,3 +204,8 @@ print('  %d pair(s) checked, loop() within %d lines, same code both languages.' 
 print('  %d example(s) checked: the serial port and begin() match, and es/ comments are Spanish.'
       % examples)
 PY
+status=$?
+
+# The same run also enforces the no-delay() rule, so CI covers it without a new step.
+"$ROOT/scripts/check_no_delay.sh" || status=1
+exit $status

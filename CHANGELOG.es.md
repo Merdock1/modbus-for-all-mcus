@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## [Sin publicar]
+
+- **No queda ningún `delay()` en los ejemplos.**  Quince de los ejemplos viejos lo usaban en
+  tres lugares: esperando el WiFi en `setup()` (un sketch sin red quedaba colgado ahí para
+  siempre), esperando la hora en los dos ejemplos de TLS, y haciendo parpadear el LED después de
+  un `begin()` fallido.  Ahora la parte de red arranca desde `loop()`, una vez, cuando el WiFi
+  está arriba; la espera de la hora es una ventana de diez segundos que se revisa en cada pasada;
+  y el parpadeo de error se calcula con `millis()`.  La librería nunca tuvo un `delay()`.
+- Control nuevo `scripts/check_no_delay.sh`, que corre `check_examples.sh`: un `delay()` en un
+  ejemplo o en `src/` hace fallar la compilación.  `delayMicroseconds()` sigue permitido sólo en
+  los transportes serie, para los tiempos de bus que describe `docs/es/PROTOCOL.md`.
+
 ## [5.0.0-beta.3] — 2026-12-11
 
 Todo lo publicado entre el 2026-12-02 y el 2026-12-11, cerrado como una sola versión.  Los

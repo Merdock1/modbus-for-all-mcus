@@ -38,18 +38,29 @@ modbus::RegisterBank::Block blocks[2];
 modbus::RegisterBank bank(blocks, 2);
 modbus::Server server(port, bank, 0);
 
+bool online = false;   // true once startOnline() has run
+
+// Everything that needs the network.  loop() calls it once, when WiFi is up.
+void startOnline() {
+    server.begin();
+}
+
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
     // 1) Publish the sketch arrays.
     bank.addHolding(0, holdingValues, HR_COUNT);
     bank.addCoils(0, coilValues, COIL_COUNT);
     // 2) Join WiFi, then start listening on port 502.
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    while (WiFi.status() != WL_CONNECTED) delay(200);
-    server.begin();
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // no wait here: loop() goes on when it is up
 }
 
 void loop() {
+    // No delay() and no waiting in setup(): the network part starts here, once.
+    if (!online) {
+        if (WiFi.status() != WL_CONNECTED) return;
+        startOnline();
+        online = true;
+    }
     // Accept connections and serve requests on every pass.
     server.task();
     static uint32_t lastUpdate = 0;

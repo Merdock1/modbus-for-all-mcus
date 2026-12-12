@@ -62,7 +62,7 @@ void setup() {
     // Start the port after the UART format is configured.
     if (!port.begin()) {
         // The port could not start: blink and stop, instead of polling forever.
-        for (;;) { digitalWrite(LED_PIN, HIGH); delay(100); digitalWrite(LED_PIN, LOW); delay(200); }
+        for (;;) { digitalWrite(LED_PIN, (millis() / 150) % 2 ? HIGH : LOW); yield(); }  // halt, blinking; no delay()
     }
 }
 

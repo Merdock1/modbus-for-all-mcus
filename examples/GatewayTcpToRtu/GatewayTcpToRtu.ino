@@ -35,6 +35,14 @@ modbus::TcpServer tcpServer(502);
 modbus::RtuPort rtu(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
 modbus::Gateway gateway(tcpServer, rtu, millis, 1000);
 
+bool online = false;   // true once startOnline() has run
+
+// Everything that needs the network.  loop() calls it once, when WiFi is up.
+void startOnline() {
+    gateway.begin();
+    gateway.addRoute(/*TCP unit=*/1, /*RTU unit=*/1);
+}
+
 void setup() {
     // 1) Configure the RTU UART (8E1).
 #if defined(ESP32)
@@ -43,14 +51,16 @@ void setup() {
     MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
 #endif
     // 2) Join WiFi, then start the TCP server and the RTU client.
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    while (WiFi.status() != WL_CONNECTED) delay(200);
-
-    gateway.begin();
-    gateway.addRoute(/*TCP unit=*/1, /*RTU unit=*/1);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // no wait here: loop() goes on when it is up
 }
 
 void loop() {
+    // No delay() and no waiting in setup(): the network part starts here, once.
+    if (!online) {
+        if (WiFi.status() != WL_CONNECTED) return;
+        startOnline();
+        online = true;
+    }
     // Serve TCP and serialize requests onto the RTU bus.
     gateway.task();
 }

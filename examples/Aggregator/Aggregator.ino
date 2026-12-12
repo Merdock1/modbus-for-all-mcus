@@ -28,14 +28,10 @@ modbus::Client slave(rtu, millis, 1000);
 
 modbus::Aggregator aggregator(local, millis);
 
-void setup() {
-    // Serial is for debug only; Serial1 is the RS-485 Modbus bus.
-    Serial.begin(115200);
-    Serial1.begin(9600, SERIAL_8E1);
+bool online = false;   // true once startOnline() has run
 
-    WiFi.begin("SSID", "PASSWORD");
-    while (WiFi.status() != WL_CONNECTED) delay(200);
-
+// Everything that needs the network.  loop() calls it once, when WiFi is up.
+void startOnline() {
     // Publish the local map that SCADA reads.
     bank.addBlock(modbus::Area::Holding, 10, localValues, 2);
     // Poll slave 1, holding 0..1, mirror at local holding 10..11.
@@ -44,7 +40,21 @@ void setup() {
     aggregator.begin();
 }
 
+void setup() {
+    // Serial is for debug only; Serial1 is the RS-485 Modbus bus.
+    Serial.begin(115200);
+    Serial1.begin(9600, SERIAL_8E1);
+
+    WiFi.begin("SSID", "PASSWORD");  // no wait here: loop() goes on when it is up
+}
+
 void loop() {
+    // No delay() and no waiting in setup(): the network part starts here, once.
+    if (!online) {
+        if (WiFi.status() != WL_CONNECTED) return;
+        startOnline();
+        online = true;
+    }
     // Poll slaves, update the local map and serve TCP.
     aggregator.task();
 }

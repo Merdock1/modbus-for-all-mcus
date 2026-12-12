@@ -42,13 +42,10 @@ modbus::RegisterBank::Block blocks[1];
 modbus::RegisterBank bank(blocks, 1);
 modbus::Server server(tlsServer, bank, TLS_UNIT);
 
-void setup() {
-    // 1) Join WiFi and sync the clock for certificate validity.
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    while (WiFi.status() != WL_CONNECTED) delay(200);
-    // Mutual TLS validates the client certificate dates; sync the clock first.
-    configTime(0, 0, "pool.ntp.org");
-    for (uint8_t i = 0; i < 20 && time(nullptr) < 1600000000; ++i) delay(500);
+bool online = false;   // true once startOnline() has run
+
+// Everything that needs the network.  loop() calls it once, when WiFi is up.
+void startOnline() {
     // 2) Configure the server certificate and require a client certificate.
     tlsServer.server().setRSACert(&serverCert, &serverKey);
     tlsServer.server().setClientTrustAnchor(&clientCA);
@@ -58,7 +55,29 @@ void setup() {
     server.begin();
 }
 
+void setup() {
+    // 1) Join WiFi and sync the clock for certificate validity.
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // no wait here: loop() goes on when it is up
+}
+
 void loop() {
+    // No delay() and no waiting in setup(): WiFi first, then the clock (a board that boots
+    // at 1970 cannot validate a certificate; give up waiting after 10 s), then the network
+    // part, once.
+    static uint8_t stage = 0;
+    static uint32_t since = 0;
+    if (stage == 0) {
+        if (WiFi.status() != WL_CONNECTED) return;
+        configTime(0, 0, "pool.ntp.org");
+        since = millis();
+        stage = 1;
+    }
+    if (stage == 1) {
+        if (time(nullptr) < 1600000000 && millis() - since < 10000) return;
+        startOnline();
+        online = true;
+        stage = 2;
+    }
     // Accept TLS sessions and serve requests.
     server.task();
     static uint32_t lastUpdate = 0;

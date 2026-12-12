@@ -44,25 +44,44 @@ void onRead(void*, modbus::Result result, const modbus::Frame&) {
     lastOk = (result == modbus::Result::Ok);
 }
 
-void setup() {
-    pinMode(LED_PIN, OUTPUT);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    while (WiFi.status() != WL_CONNECTED) delay(200);  // setup only
-    // Certificate validity is checked against the real clock.  A board that
-    // boots at 1970 cannot validate the server certificate.
-    configTime(0, 0, "pool.ntp.org");
-    for (uint8_t i = 0; i < 20 && time(nullptr) < 1600000000; ++i) delay(500);
+bool online = false;   // true once startOnline() has run
+
+// Everything that needs the network.  loop() calls it once, when WiFi is up.
+void startOnline() {
     tls.client().setCACert(CA_CERT);
     tls.client().setCertificate(CLIENT_CERT);
     tls.client().setPrivateKey(CLIENT_KEY);
-    // Handshake once, before the loop starts.
+    // Handshake once.  This call can take seconds: it is the one long wait left, and it
+    // is inside the TLS library, not a delay().
     if (!tls.connect(TLS_HOST, TLS_PORT)) {
         Serial.println("TLS handshake failed");
     }
     client.begin();
 }
 
+void setup() {
+    pinMode(LED_PIN, OUTPUT);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // no wait here: loop() goes on when it is up
+}
+
 void loop() {
+    // No delay() and no waiting in setup(): WiFi first, then the clock (a board that boots
+    // at 1970 cannot validate a certificate; give up waiting after 10 s), then the network
+    // part, once.
+    static uint8_t stage = 0;
+    static uint32_t since = 0;
+    if (stage == 0) {
+        if (WiFi.status() != WL_CONNECTED) return;
+        configTime(0, 0, "pool.ntp.org");
+        since = millis();
+        stage = 1;
+    }
+    if (stage == 1) {
+        if (time(nullptr) < 1600000000 && millis() - since < 10000) return;
+        startOnline();
+        online = true;
+        stage = 2;
+    }
     // Complete pending transactions/timeouts on every pass.
     client.task();
 

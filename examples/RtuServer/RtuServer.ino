@@ -36,7 +36,9 @@
 
 // USER SETTINGS: edit the following values
 #define MB_BAUD 9600
-#define MB_UNIT 1
+#ifndef MB_UNIT
+  #define MB_UNIT 1   // overridable from the build (-DMB_UNIT=7), so one bus can hold several
+#endif
 // -1 = no DE pin (auto-direction module).  n = GPIO wired to DE and /RE.
 #define MB_DE_PIN -1
 
@@ -74,7 +76,7 @@ void setup() {
     bank.addCoils(0, coilValues, COIL_COUNT);
     // 3) A rejected begin() (bad unit) leaves the server mute: show it.
     if (!started) {
-        for (;;) { digitalWrite(LED_BUILTIN, HIGH); delay(100); digitalWrite(LED_BUILTIN, LOW); delay(200); }
+        for (;;) { digitalWrite(LED_BUILTIN, (millis() / 150) % 2 ? HIGH : LOW); yield(); }  // halt, blinking; no delay()
     }
 }
 
