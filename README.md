@@ -42,6 +42,8 @@ section 5.1) is implemented, as a slave and as a master.  The only one left out 
 
 New to Modbus?  [docs/FUNCTION_CODES.md](docs/FUNCTION_CODES.md) goes through the functions one
 by one, with the bytes of each example in the specification.
+[docs/CONFORMANCE.md](docs/CONFORMANCE.md) has the run of the official conformance checks on
+real boards: 72 of 72 over TCP and over RTU.
 
 | FC | Hex | Name | In the slave | Master call |
 |---|---|---|---|---|

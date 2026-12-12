@@ -33,6 +33,8 @@ que queda afuera es 43/13 (CANopen), que responde excepción 01.
 
 ¿Recién llegás a Modbus?  [docs/es/FUNCTION_CODES.md](docs/es/FUNCTION_CODES.md) recorre las
 funciones una por una, con los bytes de cada ejemplo de la especificación.
+[docs/es/CONFORMANCE.md](docs/es/CONFORMANCE.md) tiene la corrida de las comprobaciones
+oficiales de conformidad en placas reales: 72 de 72 por TCP y por RTU.
 
 | FC | Hex | Nombre | En el esclavo | Llamada del maestro |
 |---|---|---|---|---|

@@ -2,6 +2,11 @@
 
 ## [Sin publicar]
 
+- **Página nueva `docs/es/CONFORMANCE.md`** (inglés: `docs/CONFORMANCE.md`): las
+  comprobaciones de la MODBUS TCP Conformance Test Specification V3.0 corridas en una
+  ESP32-S3 por TCP y, con los mismos criterios, en una STM32F411 por RTU.  72 de 72 casos
+  en cada una.  Es una corrida del proyecto, no un certificado.
+
 - **Corregido: una conexión cortada con reset podía dejar mudo a un servidor TCP en ESP32.**
   `connected()` en Arduino-ESP32 responde mirando `errno`, y una llamada que falla en un socket
   deja su error ahí para la próxima pregunta sobre cualquier otro.  Después de un reset, el
