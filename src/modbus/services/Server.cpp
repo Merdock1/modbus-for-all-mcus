@@ -134,7 +134,14 @@ void Server::task() {
     }
     while (Frame* framePtr = port_.receive()) {
         Frame& frame = *framePtr;
-        const bool directTcpAnyUnit = !port_.isSerialLine() && frame.unit == 0xFF;
+        // A server reached directly over TCP/IP is addressed by its IP address,
+        // so the Unit Identifier carries no meaning for it.  The Messaging on
+        // TCP/IP Implementation Guide (V1.0b, 4.4.1.2) says 0xFF is the value to
+        // use and that "the value 0 is also accepted to communicate directly to
+        // a MODBUS/TCP device".  Both are answered whatever unit the sketch set.
+        // On a serial line 0 stays the broadcast address: no answer.
+        const bool directTcpAnyUnit =
+            !port_.isSerialLine() && (frame.unit == 0xFF || frame.unit == 0x00);
         if (unit_ != 0 && frame.unit != unit_ && !frame.broadcast && !directTcpAnyUnit) {
             ++stats_.ignored;
             continue;

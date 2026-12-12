@@ -14,9 +14,30 @@ the audit of 2026-11-30, which is not published.
   `errno` before it asks, and a slot is free only when the library freed it.  When the pool is
   full, a client that already left gives its slot first, counted in `disconnects()`, before any
   eviction.  Three host tests reproduce it; they fail on the previous code.
+- **RTU inter-character time-out above 19200 Bps is the 750 us of the specification.**
+  *MODBUS over Serial Line* V1.02, 2.5.1.1: above 19200 Bps "it is recommended to use a value
+  of 750 us for the inter-character time-out (t1.5) and a value of 1.750 ms for inter-frame
+  delay (t3.5)".  The inter-frame delay already followed it; t1.5 was still 1.5 character
+  times, 143 us at 115200, so a 400 us pause inside a frame discarded it.  No RAM cost.
+- `docs/API.md`: the serial format as the same document states it (even parity by default, two
+  stop bits without parity) and what that means for SoftwareSerial.
+
+- **TCP server brought in line with the Messaging on TCP/IP Implementation Guide (V1.0b)**,
+  read section by section against the code:
+  - *Unit Identifier* (4.4.1.2): a server reached directly over TCP now answers unit 0 as well
+    as 0xFF and its own unit.  The guide: "the value 0 is also accepted to communicate directly
+    to a MODBUS/TCP device".  It used to stay silent, and on TCP silence is a client timeout.
+  - *Protocol Identifier* (4.4.2.2): a message with a protocol id other than 0 is "simply
+    discarded" — read to its end and dropped — and the connection stays up.  It used to close
+    the connection.  A length outside 2..254 still closes it.
+  - *Keep-alive* (4.3.2): "It is recommended to enable the KEEPALIVE option on both client and
+    server connection".  Accepted and outgoing connections get it on ESP8266 and ESP32, with
+    the guide's figures (two hours idle, a probe every 75 s, eight probes).  New
+    `setKeepAlive()` on the server and client ports; `setKeepAlive(0)` turns it off.
+  - The section cited for "the oldest unused connection is closed" is 4.2.1, not 4.3.2.
 
 - **Changed: a full TCP server closes the oldest unused connection**, as the MODBUS Messaging
-  on TCP/IP Implementation Guide recommends (V1.0b, 4.3.2: "the oldest unused connection is
+  on TCP/IP Implementation Guide recommends (V1.0b, 4.2.1: "the oldest unused connection is
   closed").  Before, a fifth client was refused unless some connection had been idle for 30 s;
   on the bench, clients that connect, ask and leave in a burst were refused about one time in
   ten (32 of 300), because the server had not yet noticed the earlier ones were gone.  A

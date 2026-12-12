@@ -11,9 +11,33 @@
   liberó.  Con el pool lleno, primero cede su lugar un cliente que ya se fue, contado en
   `disconnects()`, antes de cualquier desalojo.  Tres pruebas en host lo reproducen; fallan con
   el código anterior.
+- **El time-out entre caracteres de RTU por encima de 19200 Bps es el de 750 us de la
+  especificación.**  *MODBUS over Serial Line* V1.02, 2.5.1.1: por encima de 19200 Bps "se
+  recomienda usar un valor de 750 us para el time-out entre caracteres (t1.5) y un valor de
+  1,750 ms para el retardo entre tramas (t3.5)".  El retardo entre tramas ya lo seguía; t1.5
+  seguía siendo 1,5 tiempos de carácter, 143 us a 115200, así que una pausa de 400 us dentro
+  de una trama la descartaba.  Sin costo de RAM.
+- `docs/es/API.md`: el formato serie tal como lo fija el mismo documento (paridad par por
+  defecto, dos bits de parada sin paridad) y qué implica para SoftwareSerial.
+
+- **Servidor TCP puesto en línea con la Guía de Implementación de Mensajería sobre TCP/IP
+  (V1.0b)**, leída sección por sección contra el código:
+  - *Identificador de Unidad* (4.4.1.2): un servidor al que se llega directo por TCP ahora
+    contesta la unidad 0 además de la 0xFF y la propia.  La guía: "el valor 0 también se acepta
+    para comunicarse directamente con un dispositivo MODBUS/TCP".  Antes se quedaba callado, y
+    en TCP el silencio es un timeout del cliente.
+  - *Identificador de Protocolo* (4.4.2.2): un mensaje con identificador de protocolo distinto
+    de 0 "simplemente se descarta" — se lee hasta el final y se tira — y la conexión sigue
+    abierta.  Antes se cerraba la conexión.  Un largo fuera de 2..254 la sigue cerrando.
+  - *Keep-alive* (4.3.2): "se recomienda habilitar la opción KEEPALIVE en las conexiones de
+    cliente y de servidor".  Las conexiones aceptadas y las salientes lo llevan en ESP8266 y
+    ESP32, con las cifras de la guía (dos horas de inactividad, una sonda cada 75 s, ocho
+    sondas).  `setKeepAlive()` nuevo en los puertos de servidor y de cliente;
+    `setKeepAlive(0)` lo apaga.
+  - La sección citada para "se cierra la conexión más vieja sin uso" es la 4.2.1, no la 4.3.2.
 
 - **Cambio: un servidor TCP lleno cierra la conexión más vieja sin uso**, como recomienda la
-  Guía de Implementación de Mensajería MODBUS sobre TCP/IP (V1.0b, 4.3.2: "se cierra la
+  Guía de Implementación de Mensajería MODBUS sobre TCP/IP (V1.0b, 4.2.1: "se cierra la
   conexión más vieja sin uso").  Antes, a un quinto cliente se lo rechazaba salvo que alguna
   conexión llevara 30 s inactiva; en el banco, a clientes que conectan, preguntan y se van en
   ráfaga se los rechazaba más o menos una vez de cada diez (32 de 300), porque el servidor

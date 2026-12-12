@@ -443,6 +443,14 @@ void setReceiverEnablePin(int16_t rePin, bool reDirect = false);
 ```
 
 RTU usa CRC-16, ADU de 4..256 bytes, framing t3.5 y guarda t1.5 intra-trama.
+Los dos temporizadores son los de *MODBUS over Serial Line* V1.02, 2.5.1.1: 3,5 y
+1,5 tiempos de carácter hasta 19200 Bps, y los valores fijos de 1,750 ms y 750 us
+por encima. El mismo documento fija el formato serie: por defecto paridad par (8E1
+en RTU, 7E1 en ASCII), y "el uso de sin paridad requiere 2 bits de parada" (8N2,
+7N2). La librería no abre el UART, lo abre el sketch, así que esa elección es del
+sketch: los ejemplos usan `SERIAL_8E1`. SoftwareSerial sólo puede hacer 8N1, un
+bit de parada menos que el documento; funciona contra la mayoría de los
+adaptadores, pero tenelo presente si un bus con nodos SoftwareSerial se porta mal.
 `send()` espera el silencio t3.5 antes de activar DE/RE. ASCII usa `:` + hex +
 LRC + CR + delimitador final (LF por defecto), 7 bits de datos y paridad par a
 nivel de sketch. `configureSerial()` sólo funciona si el puerto se construyó con
@@ -484,12 +492,23 @@ timeouts de inactividad/trama parcial cierran la conexión. `task()` acepta como
 mucho `kMaxTcpClients` conexiones nuevas por llamada. Si todos los slots están
 ocupados y se conecta un cliente más, se cierra la conexión más vieja sin uso
 para hacerle lugar, como recomienda la Guía de Implementación de Mensajería
-(V1.0b, 4.3.2). "Sin uso" es que no está en medio de una petición y lleva
+(V1.0b, 4.2.1). "Sin uso" es que no está en medio de una petición y lleva
 callada al menos `evictIdleMs`; el valor por defecto, 0, es cualquier conexión
 que no esté en medio de una petición. `setEvictIdleMs(30000)` conserva el slot
 de un cliente que habló en los últimos 30 s y rechaza al nuevo;
 `setEvictIdleMs(kNeverEvict)` rechaza toda conexión de más. `evictions()`
-cuenta los cierres y `stats().overrunErrors` los rechazos. TCP usa transaction ids y permite varias peticiones
+cuenta los cierres y `stats().overrunErrors` los rechazos.
+
+Tres puntos más siguen la misma guía. Un servidor al que se llega directo por TCP
+contesta el Identificador de Unidad 0xFF y el 0 además de su propia unidad, y
+devuelve el valor que recibió (4.4.1.2). Un mensaje cuyo Identificador de
+Protocolo no es 0 se descarta por su largo y la conexión sigue abierta (4.4.2.2);
+sólo un largo fuera de 2..254 la cierra, porque el flujo no se puede
+resincronizar. Y las conexiones aceptadas y las salientes llevan keep-alive de TCP
+donde el core lo ofrece (ESP8266, ESP32), con las cifras de la guía: dos horas de
+inactividad, una sonda cada 75 s, ocho sondas (4.3.2);
+`setKeepAlive(idleSeconds, intervalSeconds, probes)` las cambia y
+`setKeepAlive(0)` lo apaga. TCP usa transaction ids y permite varias peticiones
 pendientes. `peerInfo` devuelve IPv4/puerto/slot remotos; `onAccept` y
 `setPeerRole` permiten que un servidor TLS vincule un rol a la conexión antes de
 la primera petición.

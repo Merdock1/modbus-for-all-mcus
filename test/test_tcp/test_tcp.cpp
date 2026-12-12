@@ -26,6 +26,7 @@ struct Link {
     bool connected = true;
     long writeBudget = -1;
     unsigned writeCalls = 0;   // block writes seen on this link, either direction
+    unsigned keepAliveIdle = 0, keepAliveInterval = 0, keepAliveProbes = 0;   // as set by the server side
     std::vector<uint8_t>& in(bool server) { return server ? c2s : s2c; }
     std::vector<uint8_t>& out(bool server) { return server ? s2c : c2s; }
     size_t& pos(bool server) { return server ? cpos : spos; }
@@ -81,6 +82,10 @@ class FakeClient {
         return accepted;
     }
     void stop() { if (link_) link_->connected = false; }
+    void keepAlive(uint16_t idle, uint16_t interval, uint8_t probes) {
+        if (!link_ || !server_) return;
+        link_->keepAliveIdle = idle; link_->keepAliveInterval = interval; link_->keepAliveProbes = probes;
+    }
     void flush() {}
     IPAddress remoteIP() const { return link_ ? link_->ip : IPAddress(); }
     int connect(IPAddress ip, uint16_t) {
@@ -234,7 +239,7 @@ static std::vector<std::shared_ptr<Link>> fillAllSlots(uint8_t firstHost) {
     return links;
 }
 
-// MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 4.3.2: when there are
+// MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 4.2.1: when there are
 // more connections than authorized, "the oldest unused connection is closed".
 static void test_tcp_full_closes_the_oldest_unused_connection() {
     TestTcpServer serverPort(502);
@@ -603,6 +608,98 @@ static void test_tcp_response_is_a_single_write() {
     TEST_ASSERT_EQUAL_UINT32(1, link->writeCalls);
 }
 
+// Messaging Implementation Guide V1.0b, 4.4.1.2: a server reached directly over
+// TCP/IP is addressed by its IP address; 0xFF is the Unit Identifier to use and
+// "the value 0 is also accepted to communicate directly to a MODBUS/TCP device".
+static void test_tcp_server_answers_unit_ff_and_unit_0() {
+    TestTcpServer serverPort(502);
+    TestTcpClient clientPort;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    Server server(serverPort, bank, 5);          // the sketch says unit 5
+    TEST_ASSERT_TRUE(server.begin());
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 7), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    const uint8_t units[] = {0x05, 0xFF, 0x00};
+    for (size_t i = 0; i < sizeof(units); ++i) {
+        const uint8_t request[] = {0x00, static_cast<uint8_t>(i + 1), 0x00, 0x00, 0x00, 0x06,
+                                   units[i], 0x03, 0x00, 0x00, 0x00, 0x01};
+        link->s2c.clear();
+        link->c2s.insert(link->c2s.end(), request, request + sizeof(request));
+        server.task();
+        TEST_ASSERT_EQUAL_UINT32(11, link->s2c.size());
+        TEST_ASSERT_EQUAL_UINT8(units[i], link->s2c[6]);   // returned with the same value
+        TEST_ASSERT_EQUAL_UINT8(0x03, link->s2c[7]);
+    }
+    // Another unit is somebody else's: no answer.
+    const uint8_t other[] = {0x00, 0x09, 0x00, 0x00, 0x00, 0x06, 0x07, 0x03, 0x00, 0x00, 0x00, 0x01};
+    link->s2c.clear();
+    link->c2s.insert(link->c2s.end(), other, other + sizeof(other));
+    server.task();
+    TEST_ASSERT_TRUE(link->s2c.empty());
+}
+
+// Messaging Implementation Guide V1.0b, 4.4.2.2: when the Protocol Identifier is
+// not MODBUS "the indication is simply discarded".  The message is skipped by its
+// length and the next one, on the same connection, is served.
+static void test_tcp_other_protocol_id_is_discarded_and_connection_kept() {
+    TestTcpServer serverPort(502);
+    TestTcpClient clientPort;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 8), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    const uint8_t foreign[] = {0x00, 0x01, 0x00, 0x07, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t modbus[]  = {0x00, 0x02, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    link->c2s.insert(link->c2s.end(), foreign, foreign + sizeof(foreign));
+    server.task();
+    server.task();
+    TEST_ASSERT_TRUE(link->connected);
+    TEST_ASSERT_TRUE(link->s2c.empty());
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().protocolErrors);
+    link->c2s.insert(link->c2s.end(), modbus, modbus + sizeof(modbus));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(11, link->s2c.size());
+    TEST_ASSERT_EQUAL_UINT8(0x02, link->s2c[1]);            // the answer to the second one
+}
+
+// Messaging Implementation Guide V1.0b, 4.3.2: "It is recommended to enable the
+// KEEPALIVE option on both client and server connection".  Accepted connections
+// get it, with the figures the guide gives: 2 h idle, a probe every 75 s, 8 probes.
+static void test_tcp_accepted_connection_gets_keepalive() {
+    TestTcpServer serverPort(502);
+    serverPort.begin();
+    TestTcpClient a;
+    a.begin();
+    TEST_ASSERT_TRUE(a.connect(IPAddress(127, 0, 0, 9), 502));
+    std::shared_ptr<Link> first = pendingLinks().front();
+    serverPort.task();
+    TEST_ASSERT_EQUAL_UINT32(7200, first->keepAliveIdle);
+    TEST_ASSERT_EQUAL_UINT32(75, first->keepAliveInterval);
+    TEST_ASSERT_EQUAL_UINT32(8, first->keepAliveProbes);
+    // A sketch can shorten it, or turn it off with 0.
+    serverPort.setKeepAlive(60, 10, 3);
+    TestTcpClient b;
+    b.begin();
+    TEST_ASSERT_TRUE(b.connect(IPAddress(127, 0, 0, 10), 502));
+    std::shared_ptr<Link> second = pendingLinks().front();
+    serverPort.task();
+    TEST_ASSERT_EQUAL_UINT32(60, second->keepAliveIdle);
+    TEST_ASSERT_EQUAL_UINT32(10, second->keepAliveInterval);
+    TEST_ASSERT_EQUAL_UINT32(3, second->keepAliveProbes);
+    serverPort.setKeepAlive(0);
+    TestTcpClient c;
+    c.begin();
+    TEST_ASSERT_TRUE(c.connect(IPAddress(127, 0, 0, 11), 502));
+    std::shared_ptr<Link> third = pendingLinks().front();
+    serverPort.task();
+    TEST_ASSERT_EQUAL_UINT32(0, third->keepAliveIdle);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -747,6 +844,9 @@ int main(int, char**) {
     RUN_TEST(test_tcp_partial_pdu_times_out);
     RUN_TEST(test_tcp_partial_header_times_out);
     RUN_TEST(test_tcp_response_is_a_single_write);
+    RUN_TEST(test_tcp_accepted_connection_gets_keepalive);
+    RUN_TEST(test_tcp_server_answers_unit_ff_and_unit_0);
+    RUN_TEST(test_tcp_other_protocol_id_is_discarded_and_connection_kept);
     RUN_TEST(test_tcp_quiet_client_then_request_is_served);
     RUN_TEST(test_tcp_half_header_clients_do_not_lock_the_server);
     RUN_TEST(test_tcp_idle_timeout_closes_connection);

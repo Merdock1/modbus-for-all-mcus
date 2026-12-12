@@ -253,6 +253,42 @@ static void test_rtu_slow_loop_still_receives_115200() {
     }
 }
 
+// MODBUS over Serial Line V1.02, 2.5.1.1: above 19200 Bps the inter-character
+// time-out is the fixed 750 us the document recommends, not 1.5 characters.
+// At 115200 a character lasts 95 us: a 400 us pause between two bytes is over
+// 1.5 characters (143 us) and under 750 us, so the frame is still one frame.
+// A pause of 900 us is over the limit: the frame is broken and discarded.
+static void run_frame_with_pause(unsigned long pauseUs, bool expectServed) {
+    g_modbusMicros = 0;
+    FakeStream stream;
+    RtuPort port(stream, -1, true, 115200);
+    StaticBank<16, 2> bank;
+    bank.add(holding(0), 0x1234, 1);
+    Server server(port, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    FakeStream answer;
+    stream.peer = &answer;
+    uint8_t request[8] = {1, 0x03, 0x00, 0x00, 0x00, 0x01, 0, 0};
+    const uint16_t requestCrc = modbusCrc(request, 6);
+    request[6] = static_cast<uint8_t>(requestCrc & 0xFF);
+    request[7] = static_cast<uint8_t>(requestCrc >> 8);
+    stream.rx.insert(stream.rx.end(), request, request + 4);
+    server.task();
+    advance(pauseUs);
+    server.task();                       // sees the silence with the buffer empty
+    stream.rx.insert(stream.rx.end(), request + 4, request + 8);
+    server.task();
+    advance(50000);                      // t3.5 with an empty buffer closes the frame
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(expectServed ? 1 : 0, server.stats().requests);
+    TEST_ASSERT_EQUAL_UINT32(expectServed ? 0 : 1, port.stats().framingErrors);
+}
+
+static void test_rtu_t1_5_is_750us_above_19200() {
+    run_frame_with_pause(400, true);
+    run_frame_with_pause(900, false);
+}
+
 static void test_rtu_send_waits_t3_5_after_tx() {
     FakeStream master;
     FakeStream slave;
@@ -376,6 +412,7 @@ int main(int, char**) {
     RUN_TEST(test_rtu_pending_frame_is_not_overwritten);
     RUN_TEST(test_rtu_slow_loop_still_receives_9600);
     RUN_TEST(test_rtu_slow_loop_still_receives_115200);
+    RUN_TEST(test_rtu_t1_5_is_750us_above_19200);
     RUN_TEST(test_rtu_send_waits_t3_5_after_tx);
     RUN_TEST(test_rtu_does_not_touch_uart_pins);
     RUN_TEST(test_rtu_receiver_enable_follows_de);

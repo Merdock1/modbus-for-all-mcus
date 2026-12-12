@@ -475,6 +475,14 @@ void setReceiverEnablePin(int16_t rePin, bool reDirect = false);
 ```
 
 RTU uses CRC-16, 4..256 byte ADUs, t3.5 framing and a t1.5 intra-frame guard.
+Both timers are the ones of *MODBUS over Serial Line* V1.02, 2.5.1.1: 3.5 and 1.5
+character times up to 19200 Bps, and the fixed 1.750 ms and 750 us above it.
+The same document sets the serial format: the default is even parity (8E1 in RTU,
+7E1 in ASCII), and "the use of no parity requires 2 stop bits" (8N2, 7N2).  The
+library does not open the UART, the sketch does, so that choice is the sketch's:
+the examples use `SERIAL_8E1`.  SoftwareSerial can only do 8N1, one stop bit
+short of the document; it works against most adapters, but say so when a bus
+with SoftwareSerial nodes misbehaves.
 `send()` waits for t3.5 silence before driving DE/RE.  ASCII uses `:` + hex +
 LRC + CR + end delimiter (default LF), 7 data bits/even parity at the sketch
 level.  `configureSerial()` only works when the port was constructed from a
@@ -513,12 +521,22 @@ MBAP length 2..254, protocol id 0; partial frames are buffered and idle/partial
 timeouts close the connection.  `task()` accepts at most `kMaxTcpClients` new
 connections per call.  When every slot is busy and one more client connects,
 the oldest unused connection is closed to make room, as the Messaging
-Implementation Guide recommends (V1.0b, 4.3.2).  "Unused" means not in the
+Implementation Guide recommends (V1.0b, 4.2.1).  "Unused" means not in the
 middle of a request and silent for at least `evictIdleMs`; the default 0 means
 any connection that is not mid-request.  `setEvictIdleMs(30000)` keeps the slot
 of a client that talked in the last 30 s and refuses the new one instead;
 `setEvictIdleMs(kNeverEvict)` refuses every extra connection.  `evictions()`
-counts the closes, `stats().overrunErrors` the refusals.  TCP uses
+counts the closes, `stats().overrunErrors` the refusals.
+
+Three more points follow the same guide.  A server reached directly over TCP
+answers Unit Identifier 0xFF and 0 as well as its own unit, and returns the value
+it received (4.4.1.2).  A message whose Protocol Identifier is not 0 is discarded
+by its length and the connection stays up (4.4.2.2); only a length outside 2..254
+closes it, because the stream cannot be resynchronised.  And accepted and outgoing
+connections get TCP keep-alive where the core offers it (ESP8266, ESP32), with the
+guide's figures: two hours idle, a probe every 75 s, eight probes (4.3.2);
+`setKeepAlive(idleSeconds, intervalSeconds, probes)` changes them and
+`setKeepAlive(0)` turns it off.  TCP uses
 transaction ids and allows several pending requests.  `peerInfo` returns
 the remote IPv4/port/slot; `onAccept`/`setPeerRole` let a TLS server bind a role
 to the connection before the first request.

@@ -7,6 +7,9 @@
 #elif defined(ESP32)
   #include <WiFi.h>
 #endif
+#if defined(ESP32)
+  #include <lwip/sockets.h>   // SO_KEEPALIVE, TCP_KEEPIDLE, TCP_KEEPINTVL, TCP_KEEPCNT
+#endif
 #include "../core/Frame.h"
 #include "Port.h"
 namespace modbus {
@@ -26,6 +29,53 @@ inline auto setNoDelayIfSupported(T& client, int) -> decltype(client.setNoDelay(
 }
 template <typename T>
 inline void setNoDelayIfSupported(T&, long) {}
+
+// Turn TCP keep-alive on when the client type offers it.
+//
+// MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 4.3.2, SO-KEEPALIVE:
+// "It is recommended to enable the KEEPALIVE option on both client and server
+// connection in order to poll the other end to know if the distant has either
+// crashed and is down or crashed and rebooted."  Without it a peer that loses
+// power keeps its slot for ever: nothing is ever sent on an idle connection, so
+// nothing fails.
+//
+// The same section gives the usual figures, used here as defaults: two hours
+// idle before the first probe, a probe every 75 seconds, eight probes.  It also
+// warns that a short timer wastes bandwidth and can drop good connections during
+// a transient failure, so shorten them only on purpose (setKeepAlive()).
+//
+// Detection is compile-time, as for Nagle: a client type without the calls, and
+// the host tests, compile unchanged and simply get no keep-alive.
+struct TcpKeepAlive {
+    uint16_t idleSeconds = 7200;      // 0 turns keep-alive off
+    uint16_t intervalSeconds = 75;
+    uint8_t probes = 8;
+};
+// ESP8266 core: WiFiClient::keepAlive(idle, interval, count).
+template <typename T>
+inline auto setKeepAliveIfSupported(T& client, const TcpKeepAlive& k, int)
+    -> decltype(client.keepAlive(k.idleSeconds, k.intervalSeconds, k.probes), void()) {
+    if (k.idleSeconds) client.keepAlive(k.idleSeconds, k.intervalSeconds, k.probes);
+}
+#if defined(ESP32)
+// ESP32 core: the socket options themselves.
+template <typename T>
+inline auto setKeepAliveIfSupported(T& client, const TcpKeepAlive& k, long)
+    -> decltype(client.setSocketOption(0, static_cast<char*>(nullptr), static_cast<size_t>(0)),
+                client.setOption(0, static_cast<int*>(nullptr)), void()) {
+    if (!k.idleSeconds) return;
+    int on = 1;
+    client.setSocketOption(SO_KEEPALIVE, reinterpret_cast<char*>(&on), sizeof(on));
+    int value = k.idleSeconds;
+    client.setOption(TCP_KEEPIDLE, &value);
+    value = k.intervalSeconds;
+    client.setOption(TCP_KEEPINTVL, &value);
+    value = k.probes;
+    client.setOption(TCP_KEEPCNT, &value);
+}
+#endif
+template <typename T>
+inline void setKeepAliveIfSupported(T&, const TcpKeepAlive&, ...) {}
 inline void formatPeerAddress(IPAddress ip, char* out) {
     uint8_t pos = 0;
     for (uint8_t i = 0; i < 4; ++i) {
@@ -117,7 +167,7 @@ class TcpServerPort : public Port {
     /**
      * What happens when every slot is taken and one more client connects.
      *
-     * The MODBUS Messaging on TCP/IP Implementation Guide (V1.0b, section 4.3.2)
+     * The MODBUS Messaging on TCP/IP Implementation Guide (V1.0b, section 4.2.1)
      * says: "If the number of client and server connections is greater than the
      * number of authorized connections the oldest unused connection is closed."
      * That is the default here: the connection that has been silent the longest
@@ -131,6 +181,16 @@ class TcpServerPort : public Port {
      */
     void setEvictIdleMs(uint32_t ms) { evictIdleMs_ = ms; }
     static constexpr uint32_t kNeverEvict = 0xFFFFFFFFUL;
+    /**
+     * TCP keep-alive for the connections accepted from now on.  The defaults are
+     * the figures of the Messaging Implementation Guide (two hours, 75 s, eight
+     * probes); idleSeconds = 0 turns it off.  See setKeepAliveIfSupported().
+     */
+    void setKeepAlive(uint16_t idleSeconds, uint16_t intervalSeconds = 75, uint8_t probes = 8) {
+        keepAlive_.idleSeconds = idleSeconds;
+        keepAlive_.intervalSeconds = intervalSeconds;
+        keepAlive_.probes = probes;
+    }
     /**
      * Connections this server saw closed without the library asking for it.  A
      * close arriving while bytes are still pending was the A9-2 defect; this
@@ -223,11 +283,19 @@ class TcpServerPort : public Port {
                 stats_.rxBytes += 7;
                 const uint16_t protocol = readU16(header_[i] + 2);
                 const uint16_t length = readU16(header_[i] + 4);
-                if (protocol != 0 || length < 2 || length > (kMaxPdu + 1)) {
+                if (length < 2 || length > (kMaxPdu + 1)) {
+                    // The length cannot be trusted, so the next message cannot be
+                    // found in the stream: the connection is closed.
                     ++stats_.protocolErrors;
                     drop(i, false);
                     continue;
                 }
+                // Protocol Identifier other than 0: "the indication is simply
+                // discarded" (Messaging Implementation Guide V1.0b, 4.4.2.2,
+                // MODBUS PDU Checking).  The length is valid, so the message is
+                // read to its end and dropped, and the connection stays up.
+                skip_[i] = (protocol != 0);
+                if (skip_[i]) ++stats_.protocolErrors;
                 need_[i] = static_cast<uint16_t>(length - 1);
                 state_[i] = 1;
                 lastActivity_[i] = millis();
@@ -242,6 +310,12 @@ class TcpServerPort : public Port {
                 }
                 if (clients_[i].read(pending_.pdu, need_[i]) != need_[i]) { drop(i, true); continue; }
                 stats_.rxBytes += need_[i];
+                if (skip_[i]) {            // not MODBUS: read and forgotten
+                    skip_[i] = false;
+                    state_[i] = 0;
+                    lastActivity_[i] = millis();
+                    continue;
+                }
                 ++stats_.rxFrames;
                 lastActivity_[i] = millis();
                 pending_.unit = header_[i][6];
@@ -351,6 +425,7 @@ class TcpServerPort : public Port {
                 slot = oldest;
             }
             setNoDelayIfSupported(incoming, 0);
+            setKeepAliveIfSupported(incoming, keepAlive_, 0);
             clients_[slot] = incoming;
             used_[slot] = true;
             state_[slot] = 0;
@@ -385,6 +460,7 @@ class TcpServerPort : public Port {
     bool used_[kMaxTcpClients] = {};
     uint8_t header_[kMaxTcpClients][7] = {};
     uint8_t state_[kMaxTcpClients] = {};
+    bool skip_[kMaxTcpClients] = {};
     uint8_t nextSlot_ = 0;
     uint16_t need_[kMaxTcpClients] = {};
     uint32_t lastActivity_[kMaxTcpClients] = {};
@@ -397,6 +473,7 @@ class TcpServerPort : public Port {
     uint32_t evictIdleMs_;
     uint32_t disconnects_ = 0;
     uint32_t evictions_ = 0;
+    TcpKeepAlive keepAlive_;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;
@@ -405,6 +482,12 @@ template <class CLIENT>
 class TcpClientPort : public Port {
   public:
     explicit TcpClientPort(uint32_t frameTimeoutMs = 1000) : frameTimeoutMs_(frameTimeoutMs) {}
+    /** TCP keep-alive for the next connect(); same meaning as in TcpServerPort. */
+    void setKeepAlive(uint16_t idleSeconds, uint16_t intervalSeconds = 75, uint8_t probes = 8) {
+        keepAlive_.idleSeconds = idleSeconds;
+        keepAlive_.intervalSeconds = intervalSeconds;
+        keepAlive_.probes = probes;
+    }
     bool begin() override { return true; }
     bool connect(IPAddress ip, uint16_t port) {
         if (!client_.connect(ip, port)) return false;
@@ -413,6 +496,7 @@ class TcpClientPort : public Port {
         // leaving it out here measured about 300 ms per transaction on an ESP32-S3
         // talking to a gateway, against 36 ms from a PC on the same link.
         setNoDelayIfSupported(client_, 0);
+        setKeepAliveIfSupported(client_, keepAlive_, 0);
         peer_ = static_cast<uint32_t>(ip);
         peerIp_ = ip;
         peerPort_ = port;
@@ -508,6 +592,7 @@ class TcpClientPort : public Port {
     uint16_t need_ = 0;
     uint32_t lastActivity_ = 0;
     uint32_t frameTimeoutMs_;
+    TcpKeepAlive keepAlive_;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;

@@ -131,8 +131,13 @@ void RtuPort::task() {
             pduLen_ = 0;
             tailLen_ = 0;
             gapSeen_ = false;
-        } else if (gap > (charUs_ + (charUs_ >> 1))) {
-            gapSeen_ = true;   // SL 2.5.1.1: the frame is broken if more bytes follow
+        } else if (gap > ((baud_ > 19200) ? 750UL : (charUs_ + (charUs_ >> 1)))) {
+            // t1.5.  MODBUS over Serial Line V1.02, 2.5.1.1: a silence longer
+            // than 1.5 character times inside a frame breaks it.  The same
+            // section: above 19200 Bps "it is recommended to use a value of
+            // 750 us for the inter-character time-out (t1.5)", so that is the
+            // figure there, not 1.5 characters (143 us at 115200).
+            gapSeen_ = true;   // the frame is broken if more bytes follow
         }
         return;
     }
