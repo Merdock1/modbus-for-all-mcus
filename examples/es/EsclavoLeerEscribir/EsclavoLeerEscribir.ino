@@ -85,6 +85,12 @@
   #define MB_SERIAL Serial1
 #elif defined(ESP32)
   #define MB_SERIAL Serial1
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 = U1RXD; un ESP32 necesita los pines en begin()
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 = U1TXD
+  #endif
 #else
   #define MB_SERIAL Serial
 #endif
@@ -137,7 +143,11 @@ void setup() {
     esclavo.discretes(0, entradas, DI_COUNT);
     esclavo.onWrite(alEscribir);          // opcional: borrá estas dos líneas para quitarlo
 
+#if defined(ESP32)
+    esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+#else
     esclavo.begin(MB_BAUD, SERIAL_8E1);
+#endif
 }
 
 void loop() {

@@ -16,3 +16,7 @@ TcpSlaveReadWrite EsclavoLeerEscribirTcp
 RtuToTcpBridge PuenteRtuATcp
 ServerAllFunctions ServidorTodasLasFunciones
 ClientAllFunctions ClienteTodasLasFunciones
+FirstRtuSlave PrimerEsclavoRtu
+FirstRtuMaster PrimerMaestroRtu
+FirstTcpSlave PrimerEsclavoTcp
+FirstTcpMaster PrimerMaestroTcp

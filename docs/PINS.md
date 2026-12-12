@@ -46,6 +46,8 @@ GPIO numbers below are for the ESP32 family; `PA2` is STM32 port A pin 2.
 | Console / logs | GPIO1 = TX0, GPIO3 = RX0 | `Serial` (USB bridge) |
 | Modbus | GPIO16 = RX, GPIO17 = TX | `Serial1` or `begin(baud, config, rx, tx)` |
 
+- The examples use GPIO18 = RX and GPIO17 = TX, because boards with PSRAM (WROVER,
+  ESP32-CAM) take GPIO16; both are `#ifndef MB_RX` / `MB_TX`, so they can be changed.
 - UART1 is free and can be routed to any GPIO.  GPIO16/17 is the usual pair and
   the one measured here.
 - Avoid GPIO6 to GPIO11 (flash), GPIO0 (boot), GPIO2, GPIO12 and GPIO15

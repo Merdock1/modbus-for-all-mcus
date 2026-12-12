@@ -208,4 +208,6 @@ status=$?
 
 # The same run also enforces the no-delay() rule, so CI covers it without a new step.
 "$ROOT/scripts/check_no_delay.sh" || status=1
+# And the code of the getting-started guide must be the code of its examples.
+"$ROOT/scripts/check_guide.sh" || status=1
 exit $status

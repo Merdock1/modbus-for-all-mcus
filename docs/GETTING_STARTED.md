@@ -1,0 +1,961 @@
+# Getting started: your first Modbus slave and master
+
+This guide takes you from nothing to two boards talking Modbus: one **slave** that keeps four
+registers and four coils, and one **master** that reads them and writes them.  Part A does it
+over a pair of wires (Modbus RTU on RS-485); part B does the same over WiFi (Modbus TCP).
+
+Every step shows the piece of code it adds.  The finished sketches are in the library's
+examples, so you can also open them from the Arduino IDE instead of copying:
+
+| | Slave | Master |
+|---|---|---|
+| Part A, RTU | `FirstRtuSlave` | `FirstRtuMaster` |
+| Part B, TCP | `FirstTcpSlave` | `FirstTcpMaster` |
+
+Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`, `es/PrimerEsclavoTcp`,
+`es/PrimerMaestroTcp`, and this guide in [docs/es/GETTING_STARTED.md](es/GETTING_STARTED.md).
+
+## 0. Before you start
+
+**What you need**
+
+- Part A: two boards (two Arduino Uno or Nano, or one of them and an ESP32), two RS-485
+  modules, two wires twisted together, and two 120 ohm resistors (many modules already have
+  one).
+- Part B: two ESP32 or ESP8266 boards and a WiFi network of 2.4 GHz.
+- The Arduino IDE 2, with the package of your boards installed (ESP32, ESP8266 or STM32 come
+  from *Tools → Board → Boards Manager*).
+
+**Install the library**
+
+1. On the library's GitHub page, *Code → Download ZIP*.
+2. In the Arduino IDE, *Sketch → Include Library → Add .ZIP Library…* and choose that file.
+3. Check: *File → Examples → Modbus for All MCUs* now lists `FirstRtuSlave` and the others.
+
+With PlatformIO, add `lib_deps = https://github.com/Merdock1/modbus-for-all-mcus.git` to
+`platformio.ini`.
+
+## 1. Five words
+
+| Word | Meaning |
+|---|---|
+| **master** (client) | the device that asks.  There is one master on an RS-485 bus. |
+| **slave** (server) | the device that answers.  It never speaks unless asked. |
+| **unit** | the slave's address on an RS-485 bus: a number from 1 to 247, different for each slave. |
+| **holding register** | a 16-bit number (0 to 65535) that the master can read and write. |
+| **coil** | one bit (0 or 1) that the master can read and write; usually an output. |
+
+Addresses start at 0 in this library, as they travel on the wire.  Many programs show the
+same holding register 0 as "40001" and coil 0 as "00001": it is the same register, written
+another way.
+
+## 2. The map
+
+Before writing code, decide what the slave offers.  The slave of this guide has this map:
+
+| Address | What it holds | Who writes it |
+|---|---|---|
+| holding register 0 | seconds since the slave started | the slave |
+| holding register 1 | how many times the master wrote registers | the slave |
+| holding register 2 | a value the master writes | the master |
+| holding register 3 | another value the master writes | the master |
+| coil 0 | the slave's on-board LED | the master |
+| coils 1 to 3 | free | the master |
+
+The master will read the four registers and the four coils, and write registers 2 and 3 and
+the four coils.  Coil 0 changes every second, so **the slave's LED blinks: that is the sign
+that everything works**.
+
+---
+
+# Part A — Modbus RTU over RS-485
+
+## A1. Wire the two boards
+
+Each board talks to its RS-485 module through a serial port, and the two modules talk to
+each other through two wires called **A** and **B**.
+
+| Board | Serial port of the bus | RX (to RO of the module) | TX (to DI of the module) |
+|---|---|---|---|
+| Uno, Nano | `Serial` | pin 0 | pin 1 |
+| ESP32, ESP32-S3 | `Serial1` | GPIO18 | GPIO17 |
+| ESP8266 (NodeMCU) | `Serial` | RX | TX |
+| STM32 Black Pill | `Serial1` | PA10 | PA9 |
+
+Then:
+
+- **A to A and B to B** between the two modules, with the two wires twisted together.
+- **GND to GND** between the two boards.
+- A 120 ohm resistor between A and B **at each end** of the pair (skip it if the module
+  already has it).
+- **The module's direction.**  A module with only RX, TX, VCC and GND changes direction by
+  itself: nothing to do.  A MAX485 module has two more pins, DE and RE: join them, connect
+  them to a free pin of the board (for example pin 2) and write that pin in `MB_DE_PIN`, in
+  the settings of both sketches.  With `-1` a MAX485 never transmits.
+- An ESP32 or an STM32 works at 3.3 V: give it a module that works at 3.3 V.  Never join a
+  5 V board and a 3.3 V board directly; between them go the RS-485 modules.
+
+On a Uno or a Nano, pins 0 and 1 are also the USB cable.  **Unplug the module's RO wire while
+you upload**, and plug it back afterwards.
+
+## A2. The slave, step by step
+
+**Step 1 — the library.**  The easy layer is enough for a slave and a master:
+
+```cpp
+#include <ModbusEasy.h>
+```
+
+**Step 2 — your settings.**  Everything you may need to change is in one block at the top.
+`MB_UNIT` is this slave's address; every slave on the bus needs a different one.  `MB_BAUD`
+must be the same on every device.  `MB_DE_PIN` stays `-1` unless your module is a MAX485
+(see A1).  `MB_LED` is the LED the slave lights with coil 0.  The block also picks the serial
+port of the table in A1, so the same sketch works on every board:
+
+```cpp
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // this slave's address on the bus, 1 to 247, one per device
+#endif
+#define MB_BAUD 9600         // the same on every device of the bus
+#define MB_DE_PIN -1         // -1: a module that turns its driver on by itself;
+                             // a MAX485: the pin wired to DE and RE together
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+
+#if defined(ESP32)
+  #define MB_SERIAL Serial1  // the USB console stays free
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 receives (to RO of the RS-485 module)
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 transmits (to DI of the RS-485 module)
+  #endif
+#elif defined(ARDUINO_ARCH_STM32)
+  #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
+#else
+  #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
+#endif
+// ------------------------------------------------------------------------------------
+```
+
+**Step 3 — where the registers live.**  The registers and the coils are two ordinary arrays
+of your program.  There is no function that "writes a register": `registros[0] = 7;` *is*
+writing holding register 0.  Coils are kept in `uint16_t` too, one per element, each 0 or 1.
+
+```cpp
+uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+```
+
+**Step 4 — the slave.**  One object: which serial port, which unit number, and the direction
+pin of A1.
+
+```cpp
+ModbusRtuSlave esclavo(MB_SERIAL, MB_UNIT, MB_DE_PIN);
+```
+
+**Step 5 — know when the master wrote (optional).**  The library calls this function after
+each write of the master.  Here it counts register writes in holding register 1, so the
+master can see that its writes arrive.
+
+```cpp
+void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
+    if (area == modbus::Area::Holding) registros[1]++;
+}
+```
+
+**Step 6 — `setup()`.**  Hand the two arrays to the slave (address of the first one, the
+array, how many), register the optional function, and open the port.  `SERIAL_8E1` is 8 data
+bits, **even parity**, 1 stop bit: the default of the Modbus serial specification.  An ESP32
+also needs its two pins here.
+
+```cpp
+void setup() {
+    pinMode(MB_LED, OUTPUT);
+
+    esclavo.holding(0, registros, 4);    // holding registers 0..3 are this array
+    esclavo.coils(0, bobinas, 4);        // coils 0..3 are this array
+    esclavo.onWrite(alEscribir);
+
+#if defined(ESP32)
+    esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+#else
+    esclavo.begin(MB_BAUD, SERIAL_8E1);
+#endif
+}
+```
+
+**Step 7 — `loop()`.**  `task()` answers the master: everything that travels on the wire
+happens inside it, so it must run on every pass and nothing may block `loop()` (no
+`delay()`).  The other two lines are your program: it **publishes** a value by assigning it,
+and **uses** what the master wrote by reading it.
+
+```cpp
+void loop() {
+    esclavo.task();                                      // answers the master; nothing else uses the bus
+
+    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
+    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+}
+```
+
+The complete slave, the same as *File → Examples → Modbus for All MCUs → FirstRtuSlave*:
+
+<details>
+<summary>FirstRtuSlave.ino</summary>
+
+<!-- sketch: examples/FirstRtuSlave/FirstRtuSlave.ino -->
+```cpp
+/*
+ * FirstRtuSlave -- the smallest useful RTU slave: four registers and four coils.
+ * Spanish version: examples/es/PrimerEsclavoRtu/
+ *
+ * This is the slave of docs/GETTING_STARTED.md, part A.  The guide builds it step by step
+ * and explains every line; this file is the finished result.
+ * Pair: examples/FirstRtuMaster/ asks it questions over the same RS-485 pair.
+ *
+ * THE MAP (what a master finds on this board)
+ *   holding register 0   seconds since this board started    this board writes it
+ *   holding register 1   how many times the master wrote     this board writes it
+ *                        registers
+ *   holding register 2   a value the master writes            the master writes it
+ *   holding register 3   another value the master writes      the master writes it
+ *   coil 0               the on-board LED                     the master writes it
+ *   coils 1 to 3         free; the master writes them         the master writes them
+ *
+ * USER SETTINGS: MB_UNIT, MB_BAUD and, on an ESP32, the two pins.
+ */
+#include <ModbusEasy.h>
+
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // this slave's address on the bus, 1 to 247, one per device
+#endif
+#define MB_BAUD 9600         // the same on every device of the bus
+#define MB_DE_PIN -1         // -1: a module that turns its driver on by itself;
+                             // a MAX485: the pin wired to DE and RE together
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+
+#if defined(ESP32)
+  #define MB_SERIAL Serial1  // the USB console stays free
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 receives (to RO of the RS-485 module)
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 transmits (to DI of the RS-485 module)
+  #endif
+#elif defined(ARDUINO_ARCH_STM32)
+  #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
+#else
+  #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
+#endif
+// ------------------------------------------------------------------------------------
+
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2      // some cores do not name the on-board LED
+#endif
+
+uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+
+ModbusRtuSlave esclavo(MB_SERIAL, MB_UNIT, MB_DE_PIN);
+
+// The library calls this after the master wrote.  Optional: delete it and its line in
+// setup() and the slave still works.
+void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
+    if (area == modbus::Area::Holding) registros[1]++;
+}
+
+void setup() {
+    pinMode(MB_LED, OUTPUT);
+
+    esclavo.holding(0, registros, 4);    // holding registers 0..3 are this array
+    esclavo.coils(0, bobinas, 4);        // coils 0..3 are this array
+    esclavo.onWrite(alEscribir);
+
+#if defined(ESP32)
+    esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+#else
+    esclavo.begin(MB_BAUD, SERIAL_8E1);
+#endif
+}
+
+void loop() {
+    esclavo.task();                                      // answers the master; nothing else uses the bus
+
+    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
+    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+}
+```
+
+</details>
+
+Upload it to the first board.  Alone it does nothing visible: a slave waits to be asked.
+
+## A3. The master, step by step
+
+**Step 1 — the same library, and the settings.**  `MB_UNIT` here is the unit of the slave
+to ask, so it must match the slave's.  `MB_PERIODO` is how often the master asks.
+
+```cpp
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // the slave to talk to; FirstRtuSlave uses 1
+#endif
+#define MB_BAUD 9600         // the same on every device of the bus
+#define MB_DE_PIN -1         // -1: a module that turns its driver on by itself;
+                             // a MAX485: the pin wired to DE and RE together
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+#define MB_PERIODO 1000      // milliseconds between two rounds of questions
+```
+
+**Step 2 — where the answers land, and what to send.**  Four arrays: two receive what the
+master reads, two hold what it writes.  On the master side coils are `bool`.
+
+```cpp
+uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+bool bobinasLeidas[4];       // coils 0..3 of the slave land here
+uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+bool bobinasAEscribir[4];    // these four go to coils 0..3
+```
+
+**Step 3 — the master.**  `MB_DE_PIN` is the setting of A1: `-1` for a module that changes
+direction by itself, the pin wired to DE and RE for a MAX485.
+
+```cpp
+ModbusRtuMaster maestro(MB_SERIAL, MB_DE_PIN);
+```
+
+**Step 4 — describe the questions once, in `setup()`.**  Each call adds a *line* to a table:
+which unit, which first address, how many, which array, and every how many milliseconds.
+Nothing is sent here.  The table holds four lines by default; to grow it see
+`MODBUS_EASY_POLLS` in [API.md](API.md).
+
+```cpp
+    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+```
+
+**Step 5 — `loop()`.**  `task()` sends the questions, one at a time, and stores each answer
+in its array.  To write a new value you only change the array: the next turn of its line
+takes it.  `ok(line)` says whether the last answer of that line arrived.  The console line is
+printed once a second with `millis()`, never with `delay()`.
+
+```cpp
+void loop() {
+    maestro.task();                                      // the only place the bus is used
+
+    const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
+    aEscribir[0] = segundos;                             // goes to holding register 2
+    aEscribir[1] = 1234;                                 // goes to holding register 3
+    bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
+    bobinasAEscribir[1] = true;
+    bobinasAEscribir[2] = false;
+    bobinasAEscribir[3] = true;
+
+    digitalWrite(MB_LED, maestro.ok(lineaLeer) ? HIGH : LOW);   // on while it answers
+
+    if (millis() - ultimoMostrar >= MB_PERIODO) {        // once a second, without delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+The complete master (*File → Examples → Modbus for All MCUs → FirstRtuMaster*):
+
+<details>
+<summary>FirstRtuMaster.ino</summary>
+
+<!-- sketch: examples/FirstRtuMaster/FirstRtuMaster.ino -->
+```cpp
+/*
+ * FirstRtuMaster -- the smallest useful RTU master: reads and writes registers and coils.
+ * Spanish version: examples/es/PrimerMaestroRtu/
+ *
+ * This is the master of docs/GETTING_STARTED.md, part A.  The guide builds it step by step
+ * and explains every line; this file is the finished result.
+ * Pair: examples/FirstRtuSlave/, on the other board of the same RS-485 pair.
+ *
+ * WHAT IT DOES, ONCE A SECOND
+ *   reads   holding registers 0..3 of the slave
+ *   reads   coils 0..3 of the slave
+ *   writes  holding registers 2..3: its own seconds and the number 1234
+ *   writes  coils 0..3: coil 0 changes every second, so the slave's LED blinks
+ * On an ESP32 it prints what it read on the USB console (115200 baud).  On a board whose
+ * only serial port is the bus (Uno, Nano, ESP8266) there is no console: the on-board LED
+ * is on while the slave answers.
+ *
+ * USER SETTINGS: MB_UNIT, MB_BAUD and, on an ESP32, the two pins.
+ */
+#include <ModbusEasy.h>
+
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef MB_UNIT
+  #define MB_UNIT 1          // the slave to talk to; FirstRtuSlave uses 1
+#endif
+#define MB_BAUD 9600         // the same on every device of the bus
+#define MB_DE_PIN -1         // -1: a module that turns its driver on by itself;
+                             // a MAX485: the pin wired to DE and RE together
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+#define MB_PERIODO 1000      // milliseconds between two rounds of questions
+
+#if defined(ESP32)
+  #define MB_SERIAL Serial1  // the USB console stays free
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 receives (to RO of the RS-485 module)
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 transmits (to DI of the RS-485 module)
+  #endif
+#elif defined(ARDUINO_ARCH_STM32)
+  #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
+#else
+  #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
+#endif
+// ------------------------------------------------------------------------------------
+
+// A console exists only where Serial is not the bus.
+#if defined(ESP32) || (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
+  #define HAY_CONSOLA 1
+#else
+  #define HAY_CONSOLA 0
+#endif
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2      // some cores do not name the on-board LED
+#endif
+
+uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+bool bobinasLeidas[4];       // coils 0..3 of the slave land here
+uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+bool bobinasAEscribir[4];    // these four go to coils 0..3
+
+int8_t lineaLeer = -1;       // the four "lines" of the table, one per question
+int8_t lineaLeerBobinas = -1;
+int8_t lineaEscribir = -1;
+int8_t lineaEscribirBobinas = -1;
+uint32_t ultimoMostrar = 0;
+
+ModbusRtuMaster maestro(MB_SERIAL, MB_DE_PIN);
+
+#if HAY_CONSOLA
+// Prints one line with everything the master knows about the slave.
+void mostrar() {
+    if (!maestro.ok(lineaLeer)) {
+        Serial.print("unit ");
+        Serial.print(MB_UNIT);
+        Serial.println(" does not answer");
+        return;
+    }
+    Serial.print("registers:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    Serial.print("   coils:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
+    Serial.print("   writes accepted: ");
+    Serial.println(maestro.ok(lineaEscribir) && maestro.ok(lineaEscribirBobinas) ? "yes" : "no");
+}
+#else
+void mostrar() {}            // no console on this board: the LED shows the result
+#endif
+
+void setup() {
+#if HAY_CONSOLA
+    Serial.begin(115200);
+#endif
+    pinMode(MB_LED, OUTPUT);
+
+#if defined(ESP32)
+    maestro.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+#else
+    maestro.begin(MB_BAUD, SERIAL_8E1);
+#endif
+
+    // Describe the questions once.  Nothing is sent here: task() sends them, one at a time.
+    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+}
+
+void loop() {
+    maestro.task();                                      // the only place the bus is used
+
+    const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
+    aEscribir[0] = segundos;                             // goes to holding register 2
+    aEscribir[1] = 1234;                                 // goes to holding register 3
+    bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
+    bobinasAEscribir[1] = true;
+    bobinasAEscribir[2] = false;
+    bobinasAEscribir[3] = true;
+
+    digitalWrite(MB_LED, maestro.ok(lineaLeer) ? HIGH : LOW);   // on while it answers
+
+    if (millis() - ultimoMostrar >= MB_PERIODO) {        // once a second, without delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+</details>
+
+Upload it to the second board.  A master on a board whose only serial port is the bus (Uno,
+Nano, ESP8266) has no console: there its on-board LED shows the result.
+
+## A4. Try it
+
+Power both boards.  What you should see:
+
+- **The slave's LED blinks once a second.**  The master writes coil 0, the slave turns it
+  into its LED.  On some boards the on-board LED is not a plain LED (on an ESP32-S3 DevKit it
+  is an RGB LED that may not respond): if yours does not blink, put an LED with a 330 ohm
+  resistor between a free pin and GND, and write that pin in the slave's `MB_LED`.
+- **On the master**, with an ESP32 and the serial monitor at 115200 baud, one line per
+  second:
+
+  ```
+  registers: 25 24 25 1234   coils: 0 1 0 1   writes accepted: yes
+  ```
+
+  The first number is the slave's seconds and grows about one per line.  The second counts
+  the master's writes and grows too.  The third is what the master wrote in register 2 (its
+  own seconds), the fourth is the 1234 it wrote in register 3.  The coils are the ones the
+  master wrote: the first one changes between 0 and 1 every second.  The master prints at its
+  own pace, not at the pace of the answers, so now and then a number repeats or jumps by two.
+- **On a master without console**, its on-board LED stays on while the slave answers.
+
+## A5. If it does not work
+
+Go down this list in order; most problems are in the first three lines.
+
+| You see | Check |
+|---|---|
+| `unit 1 does not answer` | GND joined between the boards; A to A and B to B (try swapping them: it is the most common mistake); the module powered. |
+| still no answer | The same `MB_BAUD` and the same `SERIAL_8E1` on both; the master's `MB_UNIT` equal to the slave's. |
+| works with the USB cable out, not with it in | On a Uno or a Nano, pins 0 and 1 are shared with USB: the serial monitor must stay closed and the module's RO wire out while uploading. |
+| answers sometimes | The 120 ohm resistors at the two ends; a long pair twisted; only one master on the bus. |
+| reads work, `writes accepted: no` | The master writes an address the slave does not have (the slave of this guide has registers and coils 0 to 3 only). |
+| nothing on the ESP32 console | The serial monitor at 115200 baud, on the port of the USB cable. |
+| the master's line is right, the slave's LED does not blink | The board's LED may not be a plain LED: an LED and a 330 ohm resistor on a free pin, and that pin in `MB_LED`. |
+
+## A6. Make it yours
+
+- **More registers:** make the array bigger and give the same number to `holding()`, for
+  example `uint16_t registros[10];` and `esclavo.holding(0, registros, 10);`.  On the master,
+  ask for the same count.
+- **Other kinds of data:** `esclavo.inputs()` for input registers (the master can only read
+  them) and `esclavo.discretes()` for discrete inputs (bits the master can only read).
+- **Next examples:** `SlaveReadWrite` and `MasterReadWrite` do the same with real inputs and
+  outputs, two slaves and a button; [FUNCTION_CODES.md](FUNCTION_CODES.md) explains every
+  Modbus function, with the bytes that travel.
+
+---
+
+# Part B — Modbus TCP over WiFi
+
+## B1. What changes
+
+- **No wiring.**  Both boards join the same WiFi network.
+- **An IP address instead of a unit.**  The master opens a connection to the slave's IP
+  address, port **502**, the Modbus TCP port.  The unit number still travels; when the
+  master talks straight to the device the specification recommends 255, and the slave of
+  this guide answers any.
+- **The WiFi takes a few seconds to connect.**  The sketches do not wait for it in `setup()`:
+  `loop()` returns at once until it is up, so nothing blocks.
+
+## B2. The slave
+
+The map, the arrays, the optional function and the two lines of your program are those of
+part A.  What changes is the beginning: your WiFi network, and three objects instead of one
+— the port that listens on 502, the map (`RegisterBank`, with one block per kind of data),
+and the slave.  Unit `0` makes it answer any unit number.
+
+```cpp
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"          // your network; never publish the real one
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
+#define TCP_PORT 502                     // the Modbus TCP port
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+// ------------------------------------------------------------------------------------
+```
+
+```cpp
+modbus::TcpServer puerto(TCP_PORT);
+modbus::RegisterBank::Block bloques[2];      // one block per area: registers and coils
+modbus::RegisterBank banco(bloques);
+modbus::Server esclavo(puerto, banco, 0);    // 0: answers any unit number
+```
+
+In `setup()` the arrays go to the map with `addHolding()` and `addCoils()`, and the WiFi
+starts without waiting:
+
+```cpp
+void setup() {
+    Serial.begin(115200);
+    pinMode(MB_LED, OUTPUT);
+
+    banco.addHolding(0, registros, 4);   // holding registers 0..3 are this array
+    banco.addCoils(0, bobinas, 4);       // coils 0..3 are this array
+    esclavo.onWrite(alEscribir);
+
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // no waiting here: loop() goes on when it is up
+}
+```
+
+In `loop()`, nothing happens until the WiFi is up.  The first time it is, the slave starts
+listening and **prints its IP address**: write it down, the master needs it.
+
+```cpp
+void loop() {
+    if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to serve
+    if (!arrancado) {                                    // first pass with WiFi: start once
+        esclavo.begin();
+        arrancado = true;
+        Serial.print("slave ready at ");
+        Serial.print(WiFi.localIP());
+        Serial.print(", port ");
+        Serial.println(TCP_PORT);
+    }
+
+    esclavo.task();                                      // answers the master
+
+    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
+    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+}
+```
+
+Never publish a sketch with your real network name and password in it.
+
+<details>
+<summary>FirstTcpSlave.ino</summary>
+
+<!-- sketch: examples/FirstTcpSlave/FirstTcpSlave.ino -->
+```cpp
+/*
+ * FirstTcpSlave -- the same slave as FirstRtuSlave, reached over WiFi (Modbus TCP).
+ * Spanish version: examples/es/PrimerEsclavoTcp/
+ *
+ * This is the slave of docs/GETTING_STARTED.md, part B.  The guide builds it step by step
+ * and explains every line; this file is the finished result.
+ * Pair: examples/FirstTcpMaster/, on another board of the same WiFi network.
+ * Boards: ESP32 family and ESP8266.
+ *
+ * THE MAP (the same as FirstRtuSlave)
+ *   holding register 0   seconds since this board started    this board writes it
+ *   holding register 1   how many times a master wrote        this board writes it
+ *                        registers
+ *   holding register 2   a value the master writes            the master writes it
+ *   holding register 3   another value the master writes      the master writes it
+ *   coil 0               the on-board LED                     the master writes it
+ *   coils 1 to 3         free; the master writes them         the master writes them
+ *
+ * When the WiFi is up it prints its address on the USB console (115200 baud):
+ *     slave ready at 192.168.1.50, port 502
+ * That address goes into the master.
+ *
+ * USER SETTINGS: the WiFi network and its password.
+ */
+#include <modbus/Modbus.h>
+#include <modbus/TcpPort.h>
+
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"          // your network; never publish the real one
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
+#define TCP_PORT 502                     // the Modbus TCP port
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+// ------------------------------------------------------------------------------------
+
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2      // some cores do not name the on-board LED
+#endif
+
+uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+
+// Three objects instead of the one of the RTU slave: the port, the map and the slave.
+modbus::TcpServer puerto(TCP_PORT);
+modbus::RegisterBank::Block bloques[2];      // one block per area: registers and coils
+modbus::RegisterBank banco(bloques);
+modbus::Server esclavo(puerto, banco, 0);    // 0: answers any unit number
+
+bool arrancado = false;      // the slave starts listening once the WiFi is up
+
+// The library calls this after a master wrote.  Optional.
+void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
+    if (area == modbus::Area::Holding) registros[1]++;
+}
+
+void setup() {
+    Serial.begin(115200);
+    pinMode(MB_LED, OUTPUT);
+
+    banco.addHolding(0, registros, 4);   // holding registers 0..3 are this array
+    banco.addCoils(0, bobinas, 4);       // coils 0..3 are this array
+    esclavo.onWrite(alEscribir);
+
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // no waiting here: loop() goes on when it is up
+}
+
+void loop() {
+    if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to serve
+    if (!arrancado) {                                    // first pass with WiFi: start once
+        esclavo.begin();
+        arrancado = true;
+        Serial.print("slave ready at ");
+        Serial.print(WiFi.localIP());
+        Serial.print(", port ");
+        Serial.println(TCP_PORT);
+    }
+
+    esclavo.task();                                      // answers the master
+
+    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
+    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+}
+```
+
+</details>
+
+Upload it, open the serial monitor at 115200 baud and wait for the line
+`slave ready at …, port 502`.
+
+## B3. The master
+
+The arrays, the four lines of the table and the values it writes are those of part A.  In
+the settings, besides the network, write **the address the slave printed** in `SLAVE_IP`,
+with commas instead of dots:
+
+```cpp
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"          // the same network as the slave
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
+#ifndef SLAVE_IP
+  #define SLAVE_IP IPAddress(192, 168, 1, 50)   // the address the slave printed
+#endif
+#define TCP_PORT 502         // the Modbus TCP port
+#define MB_UNIT 255          // on TCP straight to the device, 255 (the slave answers any)
+#define MB_PERIODO 1000      // milliseconds between two rounds of questions
+#define REINTENTO_MS 2000    // milliseconds between two connection attempts
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+// ------------------------------------------------------------------------------------
+```
+
+Three objects: the TCP connection, the client that waits for each answer (1000 ms at most),
+and the table of questions:
+
+```cpp
+modbus::TcpClient puerto;
+modbus::Client cliente(puerto, millis, 1000);   // 1000 ms to wait for each answer
+modbus::PollTable maestro(cliente);
+```
+
+In `loop()` the new part is the connection: when it is down, the master tries again every two
+seconds, not on every pass, because one attempt can take seconds.  The rest is the `loop()` of
+part A.
+
+```cpp
+void loop() {
+    if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to ask
+    if (!arrancado) { cliente.begin(); arrancado = true; }
+
+    if (!puerto.connected() && millis() - ultimoIntento >= REINTENTO_MS) {
+        ultimoIntento = millis();                        // not on every pass: it can take seconds
+        puerto.connect(SLAVE_IP, TCP_PORT);
+    }
+    maestro.task();                                      // sends the questions, one at a time
+
+    const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
+    aEscribir[0] = segundos;                             // goes to holding register 2
+    aEscribir[1] = 1234;                                 // goes to holding register 3
+    bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
+    bobinasAEscribir[1] = true;
+    bobinasAEscribir[2] = false;
+    bobinasAEscribir[3] = true;
+
+    digitalWrite(MB_LED, maestro.ok(lineaLeer) ? HIGH : LOW);   // on while it answers
+    if (millis() - ultimoMostrar >= MB_PERIODO) {        // once a second, without delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+<details>
+<summary>FirstTcpMaster.ino</summary>
+
+<!-- sketch: examples/FirstTcpMaster/FirstTcpMaster.ino -->
+```cpp
+/*
+ * FirstTcpMaster -- the same master as FirstRtuMaster, talking over WiFi (Modbus TCP).
+ * Spanish version: examples/es/PrimerMaestroTcp/
+ *
+ * This is the master of docs/GETTING_STARTED.md, part B.  The guide builds it step by step
+ * and explains every line; this file is the finished result.
+ * Pair: examples/FirstTcpSlave/, on another board of the same WiFi network.
+ * Boards: ESP32 family and ESP8266.
+ *
+ * WHAT IT DOES, ONCE A SECOND
+ *   reads   holding registers 0..3 of the slave
+ *   reads   coils 0..3 of the slave
+ *   writes  holding registers 2..3: its own seconds and the number 1234
+ *   writes  coils 0..3: coil 0 changes every second, so the slave's LED blinks
+ * It prints what it read on the USB console (115200 baud).  If the connection drops it
+ * tries again every two seconds.
+ *
+ * USER SETTINGS: the WiFi network and its password, and the address the slave printed.
+ */
+#include <modbus/Modbus.h>
+#include <modbus/TcpPort.h>
+
+// ---- USER SETTINGS ---------------------------------------------------------------
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"          // the same network as the slave
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
+#ifndef SLAVE_IP
+  #define SLAVE_IP IPAddress(192, 168, 1, 50)   // the address the slave printed
+#endif
+#define TCP_PORT 502         // the Modbus TCP port
+#define MB_UNIT 255          // on TCP straight to the device, 255 (the slave answers any)
+#define MB_PERIODO 1000      // milliseconds between two rounds of questions
+#define REINTENTO_MS 2000    // milliseconds between two connection attempts
+#define MB_LED LED_BUILTIN   // the LED that shows the result; if the board's own LED
+                             // does not light, an LED and a 330 ohm resistor on a free pin
+// ------------------------------------------------------------------------------------
+
+#ifndef LED_BUILTIN
+  #define LED_BUILTIN 2      // some cores do not name the on-board LED
+#endif
+
+uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+bool bobinasLeidas[4];       // coils 0..3 of the slave land here
+uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+bool bobinasAEscribir[4];    // these four go to coils 0..3
+
+int8_t lineaLeer = -1;       // the four "lines" of the table, one per question
+int8_t lineaLeerBobinas = -1;
+int8_t lineaEscribir = -1;
+int8_t lineaEscribirBobinas = -1;
+uint32_t ultimoMostrar = 0;
+uint32_t ultimoIntento = 0;
+bool arrancado = false;      // the master starts once the WiFi is up
+
+// Three objects instead of the one of the RTU master: the connection, the client and
+// the table of questions.
+modbus::TcpClient puerto;
+modbus::Client cliente(puerto, millis, 1000);   // 1000 ms to wait for each answer
+modbus::PollTable maestro(cliente);
+
+// Prints one line with everything the master knows about the slave.
+void mostrar() {
+    if (!maestro.ok(lineaLeer)) {
+        Serial.println(puerto.connected() ? "the slave does not answer" : "not connected");
+        return;
+    }
+    Serial.print("registers:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    Serial.print("   coils:");
+    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
+    Serial.print("   writes accepted: ");
+    Serial.println(maestro.ok(lineaEscribir) && maestro.ok(lineaEscribirBobinas) ? "yes" : "no");
+}
+
+void setup() {
+    Serial.begin(115200);
+    pinMode(MB_LED, OUTPUT);
+
+    // Describe the questions once.  Nothing is sent here: task() sends them, one at a time.
+    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // no waiting here: loop() goes on when it is up
+}
+
+void loop() {
+    if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to ask
+    if (!arrancado) { cliente.begin(); arrancado = true; }
+
+    if (!puerto.connected() && millis() - ultimoIntento >= REINTENTO_MS) {
+        ultimoIntento = millis();                        // not on every pass: it can take seconds
+        puerto.connect(SLAVE_IP, TCP_PORT);
+    }
+    maestro.task();                                      // sends the questions, one at a time
+
+    const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
+    aEscribir[0] = segundos;                             // goes to holding register 2
+    aEscribir[1] = 1234;                                 // goes to holding register 3
+    bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
+    bobinasAEscribir[1] = true;
+    bobinasAEscribir[2] = false;
+    bobinasAEscribir[3] = true;
+
+    digitalWrite(MB_LED, maestro.ok(lineaLeer) ? HIGH : LOW);   // on while it answers
+    if (millis() - ultimoMostrar >= MB_PERIODO) {        // once a second, without delay()
+        ultimoMostrar = millis();
+        mostrar();
+    }
+}
+```
+
+</details>
+
+## B4. Try it
+
+With the slave running, upload the master and open its serial monitor at 115200 baud.  The
+same line as in part A appears once a second:
+
+```
+registers: 41 40 41 1234   coils: 1 1 0 1   writes accepted: yes
+```
+
+and the slave's LED blinks once a second.  The first lines may say `not connected` while the
+connection opens, and, as in part A, a number may repeat or jump by two now and then.
+
+## B5. If it does not work
+
+| You see | Check |
+|---|---|
+| the slave never prints its address | Network name and password; the network must be 2.4 GHz. |
+| `not connected` | `SLAVE_IP` is the address the slave printed, with commas; both boards on the same network.  Guest networks often forbid one device to reach another. |
+| `the slave does not answer` | The slave was restarted and got another address: look at its console again. |
+| reads work, `writes accepted: no` | The master writes an address the slave does not have. |
+
+## B6. Ask the slave from a computer (optional)
+
+Any Modbus master program can talk to these slaves.  With
+[mbpoll](https://github.com/epsilonrt/mbpoll), for example, `-0` means "addresses start at
+0", `-t 4` holding registers, `-t 0` coils:
+
+```
+mbpoll -m tcp -a 255 -0 -t 4 -r 0 -c 4 -1 192.168.1.50                       # TCP slave
+mbpoll -m rtu -a 1 -b 9600 -P even -0 -t 4 -r 0 -c 4 -1 /dev/ttyUSB0       # RTU slave, through a USB to RS-485 adapter
+mbpoll -m tcp -a 255 -0 -t 0 -r 0 -1 192.168.1.50 1                          # write 1 to coil 0
+```
+
+On an RS-485 bus there must be only one master: unplug the master board while the computer
+asks.

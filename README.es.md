@@ -31,6 +31,10 @@ Están implementados todos los códigos de función públicos de la especificaci
 (*MODBUS Application Protocol V1.1b3*, sección 5.1), como esclavo y como maestro.  El único
 que queda afuera es 43/13 (CANopen), que responde excepción 01.
 
+**¿Primera vez?**  [docs/es/GETTING_STARTED.md](docs/es/GETTING_STARTED.md) arma un esclavo y
+un maestro paso a paso, por RS-485 y por WiFi, y los cuatro sketches terminados están entre
+los ejemplos.
+
 ¿Recién llegás a Modbus?  [docs/es/FUNCTION_CODES.md](docs/es/FUNCTION_CODES.md) recorre las
 funciones una por una, con los bytes de cada ejemplo de la especificación.
 [docs/es/CONFORMANCE.md](docs/es/CONFORMANCE.md) tiene la corrida de las comprobaciones

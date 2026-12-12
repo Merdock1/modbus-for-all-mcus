@@ -99,5 +99,28 @@ for ex in ClientAllFunctions es/ClienteTodasLasFunciones; do
     done
 done
 
+# The four sketches of docs/GETTING_STARTED.md.  RTU: the boards a beginner is most likely
+# to have, with a RAM cap on the 2 KB ones (708 B and 1085 B measured on an Uno).
+for ex in FirstRtuSlave es/PrimerEsclavoRtu; do
+    compile "$ex" uno 900
+    compile "$ex" nanoatmega328new 900
+    for board in nodemcuv2 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
+        compile "$ex" "$board"
+    done
+done
+for ex in FirstRtuMaster es/PrimerMaestroRtu; do
+    compile "$ex" uno 1300
+    compile "$ex" nanoatmega328new 1300
+    for board in nodemcuv2 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
+        compile "$ex" "$board"
+    done
+done
+# TCP: the boards with WiFi.
+for ex in FirstTcpSlave es/PrimerEsclavoTcp FirstTcpMaster es/PrimerMaestroTcp; do
+    for board in nodemcuv2 esp32dev esp32-s3-devkitc-1; do
+        compile "$ex" "$board"
+    done
+done
+
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi

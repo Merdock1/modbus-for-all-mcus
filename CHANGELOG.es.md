@@ -2,6 +2,20 @@
 
 ## [Sin publicar]
 
+- **Guía nueva `docs/es/GETTING_STARTED.md`** (inglés: `docs/GETTING_STARTED.md`): un esclavo
+  con cuatro registros y cuatro bobinas y un maestro que los lee y los escribe, paso a paso,
+  por RS-485 (parte A) y por WiFi (parte B), con qué tenés que ver y qué revisar si no
+  funciona.  Cuatro pares de ejemplos nuevos son los sketches terminados: `FirstRtuSlave`,
+  `FirstRtuMaster`, `FirstTcpSlave`, `FirstTcpMaster` (en español: `es/PrimerEsclavoRtu`,
+  `es/PrimerMaestroRtu`, `es/PrimerEsclavoTcp`, `es/PrimerMaestroTcp`).  Antes no había un
+  maestro TCP en la familia de lectura y escritura.  Los sketches RTU tienen `MB_DE_PIN` para
+  un módulo MAX485, y los cuatro `MB_LED` para placas cuyo LED no es un LED común.  `scripts/check_guide.sh`, que corre
+  dentro de `check_examples.sh`, falla cuando el código de la guía deja de ser el de los
+  ejemplos.  La matriz compila 36 más (163).
+- **Corregido: `SlaveReadWrite` y `SlaveReadWriteCore` no le daban los pines al ESP32.**
+  Abrían `Serial1` sin ellos, así que en un ESP32 el bus quedaba en los pines por defecto del
+  núcleo, no en GPIO18/17 como los demás ejemplos.  Lo mismo en los pares en español.
+
 - **Página nueva `docs/es/CONFORMANCE.md`** (inglés: `docs/CONFORMANCE.md`): las
   comprobaciones de la MODBUS TCP Conformance Test Specification V3.0 corridas en una
   ESP32-S3 por TCP y, con los mismos criterios, en una STM32F411 por RTU.  72 de 72 casos

@@ -3,6 +3,9 @@
 Every example has a `USER SETTINGS` block at the top: serial pins, baud rate,
 unit id, Wi-Fi credentials and upstream IP. Change those values only.
 
+First time?  Start with [../docs/GETTING_STARTED.md](../docs/GETTING_STARTED.md): it builds
+`FirstRtuSlave`, `FirstRtuMaster`, `FirstTcpSlave` and `FirstTcpMaster` step by step.
+
 Coming from another library?  [../docs/MIGRATION.md](../docs/MIGRATION.md) has the
 side-by-side table, and each row names the example it comes from.
 
@@ -10,6 +13,10 @@ side-by-side table, and each row names the example it comes from.
 
 | Example | AVR | ESP32 | STM32 | Notes |
 |---|---|---|---|---|
+| `FirstRtuSlave` | yes | yes | yes | the guide's RTU slave: four registers, four coils |
+| `FirstRtuMaster` | yes | yes | yes | the guide's RTU master: reads and writes them |
+| `FirstTcpSlave` | no | yes | no | the same slave over WiFi (ESP32, ESP8266) |
+| `FirstTcpMaster` | no | yes | no | the same master over WiFi (ESP32, ESP8266) |
 | `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
 | `RtuServerOnWrite` | yes | yes | yes | one UART; notification after a master write |
 | `EasyRtuSlave` | yes | yes | yes | easy layer: slave in one object |

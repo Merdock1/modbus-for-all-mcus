@@ -3,6 +3,10 @@
 Cada ejemplo tiene arriba un bloque `USER SETTINGS`: pines serie, velocidad, número de
 unidad, credenciales de WiFi y la IP del equipo de arriba. Cambiá sólo esos valores.
 
+¿Primera vez?  Empezá por [../../docs/es/GETTING_STARTED.md](../../docs/es/GETTING_STARTED.md):
+arma `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`, `es/PrimerEsclavoTcp` y `es/PrimerMaestroTcp`
+paso a paso.
+
 ¿Venís de otra librería?  La tabla de equivalencias está en
 [../../docs/es/MIGRATION.md](../../docs/es/MIGRATION.md), y cada fila nombra el ejemplo del
 que sale.
@@ -11,6 +15,10 @@ que sale.
 
 | Ejemplo | AVR | ESP32 | STM32 | Notas |
 |---|---|---|---|---|
+| `es/PrimerEsclavoRtu` | sí | sí | sí | el esclavo RTU de la guía: cuatro registros, cuatro bobinas |
+| `es/PrimerMaestroRtu` | sí | sí | sí | el maestro RTU de la guía: los lee y los escribe |
+| `es/PrimerEsclavoTcp` | no | sí | no | el mismo esclavo por WiFi (ESP32, ESP8266) |
+| `es/PrimerMaestroTcp` | no | sí | no | el mismo maestro por WiFi (ESP32, ESP8266) |
 | `RtuServer` | sí | sí | sí | un UART; la RAM del Nano está en `docs/AVR.md` |
 | `RtuServerOnWrite` | sí | sí | sí | aviso después de una escritura del maestro |
 | `EasyRtuSlave` | sí | sí | sí | capa fácil: el esclavo en un objeto |

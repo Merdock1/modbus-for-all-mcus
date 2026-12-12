@@ -40,6 +40,10 @@ Every public function code of the Modbus specification (*MODBUS Application Prot
 section 5.1) is implemented, as a slave and as a master.  The only one left out is 43/13
 (CANopen), which answers exception 01.
 
+**First time?**  [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) builds a slave and a
+master step by step, over RS-485 and over WiFi, with the four finished sketches among the
+examples.
+
 New to Modbus?  [docs/FUNCTION_CODES.md](docs/FUNCTION_CODES.md) goes through the functions one
 by one, with the bytes of each example in the specification.
 [docs/CONFORMANCE.md](docs/CONFORMANCE.md) has the run of the official conformance checks on

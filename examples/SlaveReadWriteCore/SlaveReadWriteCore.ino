@@ -63,6 +63,12 @@
   #define MB_SERIAL Serial1
 #elif defined(ESP32)
   #define MB_SERIAL Serial1
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 = U1RXD; an ESP32 needs the pins in begin()
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 = U1TXD
+  #endif
 #else
   #define MB_SERIAL Serial
 #endif
@@ -119,7 +125,11 @@ void setup() {
     banco.addDiscretes(0, entradas, DI_COUNT);
     esclavo.onWrite(alEscribir);          // optional, delete this line to remove it
 
-    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);    // the UART is the sketch's job here
+#if defined(ESP32)
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);    // the UART is the sketch's job here
+#else
+    MB_SERIAL.begin(MB_BAUD, SERIAL_8E1);
+#endif
     esclavo.begin();
 }
 

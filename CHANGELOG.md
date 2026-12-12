@@ -6,6 +6,20 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **New guide `docs/GETTING_STARTED.md`** (Spanish: `docs/es/GETTING_STARTED.md`): a slave
+  with four registers and four coils and a master that reads and writes them, step by step,
+  over RS-485 (part A) and over WiFi (part B), with what to expect and what to check when it
+  does not work.  Four new example pairs are the finished sketches: `FirstRtuSlave`,
+  `FirstRtuMaster`, `FirstTcpSlave`, `FirstTcpMaster` (Spanish: `es/PrimerEsclavoRtu`,
+  `es/PrimerMaestroRtu`, `es/PrimerEsclavoTcp`, `es/PrimerMaestroTcp`).  There was no TCP
+  master in the read/write family before.  The RTU sketches have `MB_DE_PIN` for a MAX485
+  module, and all four `MB_LED` for boards whose own LED is not a plain LED.  `scripts/check_guide.sh`, run by
+  `check_examples.sh`, fails when the code in the guide stops being the code of the examples.
+  The matrix builds 36 more (163).
+- **Fixed: `SlaveReadWrite` and `SlaveReadWriteCore` did not give the ESP32 its pins.**  They
+  opened `Serial1` without them, so on an ESP32 the bus was on the core's default pins, not
+  on GPIO18/17 as the other examples.  Same fix in the Spanish pairs.
+
 - **New page `docs/CONFORMANCE.md`** (Spanish: `docs/es/CONFORMANCE.md`): the checks of the
   MODBUS TCP Conformance Test Specification V3.0 run on an ESP32-S3 over TCP and, with the
   same criteria, on an STM32F411 over RTU.  72 of 72 cases on each.  It is a run by the

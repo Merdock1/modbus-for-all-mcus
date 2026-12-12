@@ -47,6 +47,9 @@ STM32.
 | Consola / logs | GPIO1 = TX0, GPIO3 = RX0 | `Serial` (puente USB) |
 | Modbus | GPIO16 = RX, GPIO17 = TX | `Serial1` o `begin(baud, config, rx, tx)` |
 
+- Los ejemplos usan GPIO18 = RX y GPIO17 = TX, porque las placas con PSRAM (WROVER,
+  ESP32-CAM) ocupan el GPIO16; los dos son `#ifndef MB_RX` / `MB_TX`, así que se pueden
+  cambiar.
 - La UART1 está libre y se puede enrutar a cualquier GPIO. GPIO16/17 es el par
   habitual y el que se midió aquí.
 - Evita GPIO6 a GPIO11 (flash), GPIO0 (boot), GPIO2, GPIO12 y GPIO15
