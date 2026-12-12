@@ -2718,12 +2718,28 @@ static void test_poll_coils_and_discretes() {
     TEST_ASSERT_EQUAL_UINT8(0x05, last.pdu[6]);   // coils 0 and 2 on
 }
 
+// bank(blocks) takes the capacity from the array, so the two numbers cannot
+// disagree.  Found on the bench: blocks[4] with bank(blocks, 5) crashed an
+// ESP32-S3 at begin().
+static void test_bank_capacity_comes_from_the_array() {
+    uint16_t a = 1, b = 2, c = 3, d = 4;
+    RegisterBank::Block blocks[3];
+    RegisterBank bank(blocks);
+    TEST_ASSERT_TRUE(bank.addHolding(0, &a, 1));
+    TEST_ASSERT_TRUE(bank.addHolding(10, &b, 1));
+    TEST_ASSERT_TRUE(bank.addHolding(20, &c, 1));
+    TEST_ASSERT_FALSE(bank.addHolding(30, &d, 1));   // the array is full: refused, not overrun
+    RegisterBank empty;
+    TEST_ASSERT_FALSE(empty.addHolding(0, &a, 1));
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
 #else
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_bank_capacity_comes_from_the_array);
     RUN_TEST(test_server_read_holding);
     RUN_TEST(test_server_set_unit_validation);
     RUN_TEST(test_server_write_single);

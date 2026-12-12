@@ -157,7 +157,9 @@ class RegisterBank {
   struct Block { Area area; uint16_t start; uint16_t* values;
                  uint16_t count; BlockAccess access; };
 
-  RegisterBank(Block* blocks = nullptr, uint8_t capacity = 0);
+  RegisterBank();                                   // empty, nothing can be mapped
+  template <size_t N> RegisterBank(Block (&blocks)[N]);   // capacity = N, taken from the array
+  RegisterBank(Block* blocks, uint8_t capacity);    // storage that is not an array
 
   bool addHolding(uint16_t first, uint16_t* values, uint16_t count,
                   BlockAccess = BlockAccess::ReadWrite);
@@ -489,7 +491,7 @@ timeout is checked later, on the following `task()` calls.
 ```cpp
 TcpServerPort<SERVER, CLIENT, bool SECURE = false>(
     uint16_t port, uint32_t frameTimeoutMs = 1000, uint32_t idleTimeoutMs = 0,
-    uint32_t evictIdleMs = 30000);
+    uint32_t evictIdleMs = 0);
 TcpClientPort<CLIENT>(uint32_t frameTimeoutMs = 1000);
 bool connect(IPAddress, uint16_t port);
 void disconnect();
@@ -509,9 +511,14 @@ from 50.1 ms to 5.4 ms, and on an ESP32-S3 client from about 312 ms to 46 ms.
 
 MBAP length 2..254, protocol id 0; partial frames are buffered and idle/partial
 timeouts close the connection.  `task()` accepts at most `kMaxTcpClients` new
-connections per call.  When every slot is busy, a new connection is refused
-instead of evicting a live one; only a connection idle longer than
-`evictIdleMs` (default 30 s, 0 disables eviction) may be replaced.  TCP uses
+connections per call.  When every slot is busy and one more client connects,
+the oldest unused connection is closed to make room, as the Messaging
+Implementation Guide recommends (V1.0b, 4.3.2).  "Unused" means not in the
+middle of a request and silent for at least `evictIdleMs`; the default 0 means
+any connection that is not mid-request.  `setEvictIdleMs(30000)` keeps the slot
+of a client that talked in the last 30 s and refuses the new one instead;
+`setEvictIdleMs(kNeverEvict)` refuses every extra connection.  `evictions()`
+counts the closes, `stats().overrunErrors` the refusals.  TCP uses
 transaction ids and allows several pending requests.  `peerInfo` returns
 the remote IPv4/port/slot; `onAccept`/`setPeerRole` let a TLS server bind a role
 to the connection before the first request.

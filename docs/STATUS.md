@@ -8,7 +8,7 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **159** reported (117 core/services + 42 transport), ASan/UBSan; 156 distinct, because 3 configuration tests run in both environments |
+| Host tests | **167** reported (118 core/services + 49 transport), ASan/UBSan; 164 distinct, because 3 configuration tests run in both environments |
 | Example builds | **26/26** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR budget | RTU server 668 B; RTU client 983 B; ASCII server 679 B; ASCII client 994 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
@@ -131,8 +131,10 @@ and the evaluation belong to the bench and are not published.
 - **G7-3** `Server::setUnit()` applies the serial rule of `begin()` (1..247)
   and returns `bool`; `setUnit(0)` no longer makes a serial server a wildcard.
 - **G7-4** `Aggregator::addHolding()` rejects an address wrap.
-- **G7-5** TCP accept is bounded per `task()`; a full table refuses new
-  connections and only evicts a client idle for `evictIdleMs` (MF-32 closed).
+- **G7-5** TCP accept is bounded per `task()`; a full table closes the
+  oldest unused connection, as the Messaging Implementation Guide recommends;
+  `setEvictIdleMs()` sets how long a connection must be silent to count as unused
+  (MF-32, revised 2026-12-12).
 - **G7-6** `PollTable` keeps its own clock (constructor argument); the shared
   static `setClock()` is gone.
 - **G7-7/8/9** the "never blocks" claim is corrected for the serial case and the

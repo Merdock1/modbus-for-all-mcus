@@ -77,8 +77,12 @@
   #define MB_SERIAL Serial1
 #elif defined(ESP32)
   #define MB_SERIAL Serial1
-  #define MB_RX 18         // GPIO18 = U1RXD
-  #define MB_TX 17         // GPIO17 = U1TXD
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 = U1RXD
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 = U1TXD
+  #endif
 #else
   #define MB_SERIAL Serial
 #endif

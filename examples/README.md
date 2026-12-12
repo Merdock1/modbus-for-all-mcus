@@ -41,7 +41,7 @@ keep the RTU examples. TLS is experimental and requires a 32-bit target.
 ## RTU wiring
 
 - AVR: `Serial` on pins 0 (RX) / 1 (TX), or a `SoftwareSerial`/`AltSoftSerial`.
-- ESP32: `Serial1` on 16 (RX) / 17 (TX); change `MB_RX`/`MB_TX`.
+- ESP32: `Serial1` on GPIO18 (RX) / GPIO17 (TX).  Both are `#ifndef`, so they can be changed in the sketch or from the build (`-DMB_RX=4 -DMB_TX=5`).  Boards with PSRAM (ESP32-CAM, WROVER) use GPIO16/17 for it: pick free pins there.  An ESP32 needs the pins in `begin()`; without them `Serial1` is not routed to any pin.
 - STM32: `Serial1`; use the board's default UART pins.
 - **Auto-direction module** (only TX/RX/VCC/GND): leave `MB_DE_PIN = -1`.
 - **MAX485**: connect DE and /RE together to a GPIO and set `MB_DE_PIN` to that

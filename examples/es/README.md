@@ -36,7 +36,7 @@ ejemplos RTU.
 ## Cableado RTU
 
 - AVR: `Serial` en los pines 0 (RX) / 1 (TX), o un `SoftwareSerial`/`AltSoftSerial`.
-- ESP32: `Serial1` en 16 (RX) / 17 (TX); cambiá `MB_RX`/`MB_TX`.
+- ESP32: `Serial1` en GPIO18 (RX) / GPIO17 (TX).  Los dos están con `#ifndef`, así que se cambian en el sketch o desde la compilación (`-DMB_RX=4 -DMB_TX=5`).  Las placas con PSRAM (ESP32-CAM, WROVER) usan GPIO16/17 para eso: ahí elegí pines libres.  Un ESP32 necesita los pines en `begin()`; sin ellos `Serial1` no sale por ningún pin.
 - STM32: `Serial1` en PA10/PA9 en una Black Pill; es también `Serial` salvo que la placa tenga activado el USB CDC.
 - **Módulo de auto-dirección** (sólo TX/RX/VCC/GND): dejá `MB_DE_PIN = -1`.
 - **MAX485**: uní DE y /RE a un GPIO y poné ese pin en `MB_DE_PIN`.

@@ -54,8 +54,12 @@
 #endif
 
 // Put your own network here.  Placeholders on purpose: never commit real credentials.
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 #define TCP_PORT 502
 
 #define MB_BAUD 9600
@@ -71,8 +75,12 @@
 // This example needs WiFi, so it runs on ESP8266 and ESP32 only.
 #if defined(ESP32)
   #define MB_SERIAL Serial1
-  #define MB_RX 18         // GPIO18 = U1RXD
-  #define MB_TX 17         // GPIO17 = U1TXD
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 = U1RXD
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 = U1TXD
+  #endif
 #else
   #define MB_SERIAL Serial
 #endif
@@ -91,7 +99,7 @@ modbus::PollTable maestro(cliente, millis);
 // The TCP side: a server publishing the same array.
 modbus::TcpServer puertoTcp(TCP_PORT);
 modbus::RegisterBank::Block bloques[1];
-modbus::RegisterBank banco(bloques, 1);
+modbus::RegisterBank banco(bloques);
 modbus::Server esclavoTcp(puertoTcp, banco, 0);
 
 int8_t lineaA = -1;

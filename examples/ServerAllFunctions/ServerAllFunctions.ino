@@ -92,8 +92,12 @@
   #define NOMBRE_PLACA "STM32"
 #elif defined(ESP32)
   #define MB_SERIAL Serial1
-  #define MB_RX 18         // GPIO18 = U1RXD
-  #define MB_TX 17         // GPIO17 = U1TXD
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 = U1RXD
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17         // GPIO17 = U1TXD
+  #endif
   #define NOMBRE_PLACA "ESP32"
 #elif defined(ESP8266)
   #define MB_SERIAL Serial
@@ -204,7 +208,7 @@ class Ganchos : public modbus::DeviceHooks {
 Ganchos ganchos;
 modbus::RtuPort puerto(MB_SERIAL, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::RegisterBank::Block bloques[4];
-modbus::RegisterBank banco(bloques, 4);
+modbus::RegisterBank banco(bloques);
 modbus::Server esclavo(puerto, banco, MB_UNIT, &ganchos);   // nullptr here = no hooks
 
 void setup() {

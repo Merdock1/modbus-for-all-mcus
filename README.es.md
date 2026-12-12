@@ -72,7 +72,7 @@ el esclavo con cada código, campo por campo, está en [docs/es/PROTOCOL.md](doc
 
 uint16_t holding[32] = {0};
 modbus::RegisterBank::Block blocks[1];
-modbus::RegisterBank bank(blocks, 1);
+modbus::RegisterBank bank(blocks);
 modbus::RtuPort port(Serial, -1);
 modbus::Server server(port, bank, 1);
 

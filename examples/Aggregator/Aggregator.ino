@@ -20,7 +20,7 @@
 modbus::TcpServer tcpServer(502);       // SCADA reads this map
 uint16_t localValues[2] = {0};
 modbus::RegisterBank::Block blocks[1];
-modbus::RegisterBank bank(blocks, 1);
+modbus::RegisterBank bank(blocks);
 modbus::Server local(tcpServer, bank, 0);
 
 modbus::RtuPort rtu(Serial1, MB_DE_PIN, true, 9600);

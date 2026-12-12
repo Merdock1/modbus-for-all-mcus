@@ -158,7 +158,9 @@ class RegisterBank {
   struct Block { Area area; uint16_t start; uint16_t* values;
                  uint16_t count; BlockAccess access; };
 
-  RegisterBank(Block* blocks = nullptr, uint8_t capacity = 0);
+  RegisterBank();                                   // vacío, no se puede mapear nada
+  template <size_t N> RegisterBank(Block (&blocks)[N]);   // capacidad = N, sale del arreglo
+  RegisterBank(Block* blocks, uint8_t capacity);    // almacenamiento que no es un arreglo
 
   bool addBlock(Area, uint16_t start, uint16_t* values, uint16_t count);
   bool addBlock(Area, uint16_t start, uint16_t* values, uint16_t count,
@@ -458,7 +460,7 @@ respuesta; el timeout se comprueba después, en las siguientes llamadas a
 ```cpp
 TcpServerPort<SERVER, CLIENT, bool SECURE = false>(
     uint16_t port, uint32_t frameTimeoutMs = 1000, uint32_t idleTimeoutMs = 0,
-    uint32_t evictIdleMs = 30000);
+    uint32_t evictIdleMs = 0);
 TcpClientPort<CLIENT>(uint32_t frameTimeoutMs = 1000);
 bool connect(IPAddress, uint16_t port);
 void disconnect();
@@ -480,9 +482,14 @@ ESP32-S3 de unos 312 ms a 46 ms.
 MBAP longitud 2..254, protocol id 0; las tramas parciales se almacenan y los
 timeouts de inactividad/trama parcial cierran la conexión. `task()` acepta como
 mucho `kMaxTcpClients` conexiones nuevas por llamada. Si todos los slots están
-ocupados, la conexión nueva se rechaza en vez de desalojar una activa; solo se
-reemplaza una que lleve inactiva más de `evictIdleMs` (30 s por defecto, 0
-desactiva el desalojo). TCP usa transaction ids y permite varias peticiones
+ocupados y se conecta un cliente más, se cierra la conexión más vieja sin uso
+para hacerle lugar, como recomienda la Guía de Implementación de Mensajería
+(V1.0b, 4.3.2). "Sin uso" es que no está en medio de una petición y lleva
+callada al menos `evictIdleMs`; el valor por defecto, 0, es cualquier conexión
+que no esté en medio de una petición. `setEvictIdleMs(30000)` conserva el slot
+de un cliente que habló en los últimos 30 s y rechaza al nuevo;
+`setEvictIdleMs(kNeverEvict)` rechaza toda conexión de más. `evictions()`
+cuenta los cierres y `stats().overrunErrors` los rechazos. TCP usa transaction ids y permite varias peticiones
 pendientes. `peerInfo` devuelve IPv4/puerto/slot remotos; `onAccept` y
 `setPeerRole` permiten que un servidor TLS vincule un rol a la conexión antes de
 la primera petición.

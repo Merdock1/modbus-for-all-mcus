@@ -21,8 +21,12 @@
 #endif
 
 // USER SETTINGS: edit the following values
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 #define TLS_HOST "modbus.example.local"
 #define TLS_PORT 802
 #define TLS_UNIT 1

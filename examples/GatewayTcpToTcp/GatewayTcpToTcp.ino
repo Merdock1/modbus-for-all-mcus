@@ -13,8 +13,12 @@
 #include <modbus/TcpPort.h>
 
 // USER SETTINGS: edit the following values
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 #define UPSTREAM_IP IPAddress(192, 168, 1, 10)
 #define UPSTREAM_PORT 502
 

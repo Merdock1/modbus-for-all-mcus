@@ -58,8 +58,12 @@
 #endif
 
 // Put your own network here.  Placeholders on purpose: never commit real credentials.
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 #define TCP_PORT 502
 
 #define PIN_RELE 12          // coil 0 drives this output
@@ -85,7 +89,7 @@ modbus::Coil rele(bobinas[COIL_RELE]);       // behaves like a bool, same memory
 // Copy this block as it is: it is the only thing a TCP slave needs on top of a serial one.
 modbus::TcpServer puerto(TCP_PORT);          // listens on 502
 modbus::RegisterBank::Block bloques[3];
-modbus::RegisterBank banco(bloques, 3);
+modbus::RegisterBank banco(bloques);
 modbus::Server esclavo(puerto, banco, 0);    // unit 0: TCP has no unit, the socket is it
 // -------------------------------------------------------------------------------------
 

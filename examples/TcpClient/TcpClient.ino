@@ -17,8 +17,12 @@
 #endif
 
 // USER SETTINGS: edit the following values
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 #define SERVER_IP IPAddress(192, 168, 1, 10)
 #define SERVER_PORT 502
 #define SERVER_UNIT 1

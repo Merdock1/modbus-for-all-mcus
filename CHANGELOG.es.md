@@ -2,6 +2,47 @@
 
 ## [Sin publicar]
 
+- **Corregido: una conexión cortada con reset podía dejar mudo a un servidor TCP en ESP32.**
+  `connected()` en Arduino-ESP32 responde mirando `errno`, y una llamada que falla en un socket
+  deja su error ahí para la próxima pregunta sobre cualquier otro.  Después de un reset, el
+  servidor podía tomar por cerrada una conexión recién aceptada (el cliente recibía un reset),
+  darle a una nueva el lugar de un cliente vivo, o leer un pedido y no contestarlo.  Ahora el
+  servidor limpia `errno` antes de preguntar, y un lugar está libre solo cuando la librería lo
+  liberó.  Con el pool lleno, primero cede su lugar un cliente que ya se fue, contado en
+  `disconnects()`, antes de cualquier desalojo.  Tres pruebas en host lo reproducen; fallan con
+  el código anterior.
+
+- **Cambio: un servidor TCP lleno cierra la conexión más vieja sin uso**, como recomienda la
+  Guía de Implementación de Mensajería MODBUS sobre TCP/IP (V1.0b, 4.3.2: "se cierra la
+  conexión más vieja sin uso").  Antes, a un quinto cliente se lo rechazaba salvo que alguna
+  conexión llevara 30 s inactiva; en el banco, a clientes que conectan, preguntan y se van en
+  ráfaga se los rechazaba más o menos una vez de cada diez (32 de 300), porque el servidor
+  todavía no había notado que los anteriores ya no estaban.  Una conexión en medio de una
+  petición nunca es la que se cierra.  `evictIdleMs` conserva su lugar en el constructor pero
+  su valor por defecto ahora es 0 (cualquier conexión que no esté en medio de una petición
+  cuenta como sin uso) y **0 ya no significa "nunca"**: para eso está
+  `setEvictIdleMs(kNeverEvict)`, y `setEvictIdleMs(30000)` da el comportamiento anterior.
+  Contador nuevo `evictions()`.
+
+- **Una respuesta TCP sale en una sola escritura.**  La cabecera MBAP y el PDU eran dos
+  llamadas a `write()`; con Nagle apagado son dos segmentos, y un cliente que lee una vez veía 7
+  bytes y daba la respuesta por incompleta (medido en una ESP32-S3).  Servidor y cliente mandan
+  ahora la ADU entera en una llamada.  Las placas con 2 KB de RAM conservan las dos escrituras,
+  para ahorrar 260 bytes de pila.  Un cliente correcto igual tiene que leer hasta completar el
+  largo que anuncia la cabecera.
+- **`RegisterBank bank(blocks);`** — la capacidad sale del arreglo.  Escribirla dos veces
+  permitía declarar `blocks[4]` y `bank(blocks, 5)`; el banco escribía fuera del arreglo y una
+  ESP32-S3 se colgaba en `begin()`.  Los ejemplos y la documentación usan la forma nueva.  El
+  constructor de dos argumentos queda para almacenamiento que no es un arreglo, sin argumentos
+  por defecto; `RegisterBank()` es el banco vacío.  Sin cambio de RAM en AVR.
+- **Ejemplos: la clave del WiFi y los pines del UART se pueden fijar desde la compilación.**
+  `WIFI_SSID`, `WIFI_PASSWORD`, `MB_RX` y `MB_TX` están ahora con `#ifndef`, en 23 ejemplos
+  (`-DMB_RX=4 -DMB_TX=5`).  En ESP32 el valor por defecto es GPIO18/17 en todos; los ejemplos de
+  pasarela usaban GPIO16/17, que en una ESP32-CAM o una WROVER son de la PSRAM, y el README de
+  los ejemplos lo dice.
+- `docs/es/AVR.md`: SoftwareSerial medido en un Nano: sin errores hasta 57600 baudios, 6 fallos
+  en 200 consultas a 115200.
+
 - **Corregido: un cliente que mandaba parte de la cabecera MBAP y se iba se quedaba con su
   ranura TCP.**  El PDU ya tenía plazo (`frameTimeoutMs`, 1 s); la cabecera de 7 bytes no tenía
   ninguno.  Cuatro clientes así llenaban las cuatro ranuras y el servidor rechazaba toda conexión

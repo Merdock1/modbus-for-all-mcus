@@ -59,8 +59,12 @@
 #endif
 
 // Poné tu red acá.  Relleno a propósito: nunca se suben credenciales reales.
-#define WIFI_SSID "TU_WIFI"
-#define WIFI_PASSWORD "TU_CLAVE"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "TU_WIFI"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "TU_CLAVE"
+#endif
 #define TCP_PORT 502
 
 #define PIN_RELE 12          // la bobina 0 mueve esta salida
@@ -86,7 +90,7 @@ modbus::Coil rele(bobinas[COIL_RELE]);       // se comporta como un bool, misma 
 // Copiá este bloque tal cual: es lo único que un esclavo TCP necesita de más.
 modbus::TcpServer puerto(TCP_PORT);          // escucha en 502
 modbus::RegisterBank::Block bloques[3];
-modbus::RegisterBank banco(bloques, 3);
+modbus::RegisterBank banco(bloques);
 modbus::Server esclavo(puerto, banco, 0);    // unidad 0: en TCP no hay unidad, la conexión lo es
 // -------------------------------------------------------------------------------------
 

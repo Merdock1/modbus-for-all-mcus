@@ -96,7 +96,7 @@ modbus::Coil rele(bobinas[COIL_RELE]);       // se comporta como un bool, misma 
 // Las tres piezas que la capa fácil esconde.
 modbus::RtuPort puerto(MB_SERIAL, -1, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::RegisterBank::Block bloques[3];
-modbus::RegisterBank banco(bloques, 3);
+modbus::RegisterBank banco(bloques);
 modbus::Server esclavo(puerto, banco, MB_UNIT);
 
 // Opcional: te avisa que el maestro escribió, sin comparar valores.

@@ -154,6 +154,13 @@ In the Arduino IDE, edit `src/modbus/Config.h` and set the default to 0 (or use
 a `build_opt.h` next to the sketch with `-DMODBUS_ENABLE_ON_WRITE=0`).  The
 `scripts/avr_budget.sh` also builds a server with the switch at 0.
 
+## How fast SoftwareSerial can go (measured 2026-12-12)
+
+A Nano with the RS-485 module on SoftwareSerial, FC03 requests one after another, 200 at each
+speed: no errors at 9600, 19200, 38400 and 57600 baud; at 115200, 6 of the 200 failed.  Use
+57600 as the ceiling for a bus on SoftwareSerial.  The hardware UART has no such limit: the
+same test on an STM32F411 and an ESP32-S3 gave 200 of 200 up to 115200.
+
 ## The whole function table on a real Nano (measured 2026-12-11)
 
 The `ServerAllFunctions` example, on a Nano with an RS-485 module on SoftwareSerial, answered a

@@ -6,6 +6,43 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: one reset connection could silence a TCP server on ESP32.**  `connected()` on
+  Arduino-ESP32 answers from `errno`, and a call that fails on one socket leaves its error there
+  for the next question about any other.  After a client was reset, the server could take a
+  connection it had just accepted for a closed one (the client received a reset), hand the slot
+  of a live client to a new one, or read a request and not answer it.  The server now clears
+  `errno` before it asks, and a slot is free only when the library freed it.  When the pool is
+  full, a client that already left gives its slot first, counted in `disconnects()`, before any
+  eviction.  Three host tests reproduce it; they fail on the previous code.
+
+- **Changed: a full TCP server closes the oldest unused connection**, as the MODBUS Messaging
+  on TCP/IP Implementation Guide recommends (V1.0b, 4.3.2: "the oldest unused connection is
+  closed").  Before, a fifth client was refused unless some connection had been idle for 30 s;
+  on the bench, clients that connect, ask and leave in a burst were refused about one time in
+  ten (32 of 300), because the server had not yet noticed the earlier ones were gone.  A
+  connection in the middle of a request is never the one closed.  `evictIdleMs` keeps its place
+  in the constructor but its default is now 0 (any connection not mid-request counts as
+  unused) and **0 no longer means "never"**: use `setEvictIdleMs(kNeverEvict)` for that, or
+  `setEvictIdleMs(30000)` for the old behaviour.  New counter `evictions()`.
+
+- **A TCP answer leaves in one write.**  The MBAP header and the PDU were two `write()` calls;
+  with Nagle off that is two segments, and a client that reads once saw 7 bytes and took the
+  answer for incomplete (measured on an ESP32-S3).  Server and client now send the whole ADU in
+  one call.  Boards with 2 KB of RAM keep the two writes, to save 260 bytes of stack.  A correct
+  client still has to read until it has the length announced in the header.
+- **`RegisterBank bank(blocks);`** — the capacity comes from the array.  Writing it twice let a
+  sketch declare `blocks[4]` and `bank(blocks, 5)`; the bank wrote past the array and an
+  ESP32-S3 crashed in `begin()`.  The examples and the documentation use the new form.  The
+  two-argument constructor stays for storage that is not an array, without default arguments;
+  `RegisterBank()` is the empty bank.  No change in RAM on AVR.
+- **Examples: WiFi credentials and UART pins can be set from the build.**  `WIFI_SSID`,
+  `WIFI_PASSWORD`, `MB_RX` and `MB_TX` are now `#ifndef`, in 23 examples
+  (`-DMB_RX=4 -DMB_TX=5`).  The ESP32 default is GPIO18/17 everywhere; the gateway examples
+  used GPIO16/17, which belong to the PSRAM on an ESP32-CAM or a WROVER, and the examples
+  README says so.
+- `docs/AVR.md`: SoftwareSerial measured on a Nano: no errors up to 57600 baud, 6 failures in
+  200 requests at 115200.
+
 - **Fixed: a client that sent part of the MBAP header and went away kept its TCP slot.**  The
   PDU already had a deadline (`frameTimeoutMs`, 1 s); the 7-byte header had none.  Four such
   clients filled the four slots and the server refused every new connection until the 30-second

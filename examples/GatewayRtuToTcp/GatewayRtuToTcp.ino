@@ -15,15 +15,23 @@
 #include <modbus/TcpPort.h>
 
 // USER SETTINGS: edit the following values
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 #define UPSTREAM_IP IPAddress(192, 168, 1, 10)
 #define UPSTREAM_PORT 502
 
 #if defined(ESP32)
   #define MB_SERIAL Serial1
-  #define MB_RX 16
-  #define MB_TX 17
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 = U1RXD.  On boards with PSRAM (ESP32-CAM, WROVER) GPIO16/17 are taken: choose free pins
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17
+  #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1
 #else

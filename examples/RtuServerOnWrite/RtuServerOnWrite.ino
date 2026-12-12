@@ -27,8 +27,12 @@
 
 #if defined(ESP32)
   #define MB_SERIAL Serial1
-  #define MB_RX 16
-  #define MB_TX 17
+  #ifndef MB_RX
+    #define MB_RX 18         // GPIO18 = U1RXD.  On boards with PSRAM (ESP32-CAM, WROVER) GPIO16/17 are taken: choose free pins
+  #endif
+  #ifndef MB_TX
+    #define MB_TX 17
+  #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1
 #else
@@ -57,7 +61,7 @@ uint16_t& setpoint = holdingValues[HR_SETPOINT];    // written by the master
 modbus::Coil output(coilValues[COIL_OUTPUT]);       // output state
 
 modbus::RegisterBank::Block blocks[2];
-modbus::RegisterBank bank(blocks, 2);
+modbus::RegisterBank bank(blocks);
 modbus::RtuPort port(MB_SERIAL, MB_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Server server(port, bank, MB_UNIT);
 

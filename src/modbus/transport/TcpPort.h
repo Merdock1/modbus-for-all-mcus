@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include <stdint.h>
+#include <errno.h>
 #if defined(ESP8266)
   #include <ESP8266WiFi.h>
 #elif defined(ESP32)
@@ -57,19 +58,79 @@ template <class CLIENT>
 inline bool peerIpOf(const CLIENT&, IPAddress&, long) {
     return false;
 }
+// Asks a client whether its connection is still open, without inheriting an error
+// that belongs to somebody else.
+//
+// On Arduino-ESP32, connected() does a zero-length recv() and then reads errno.
+// When that recv() returns 0 it does not set errno, so the value read is whatever
+// the last failed socket call left there: after another connection was reset,
+// every healthy connection could be reported as closed.  Seen on an ESP32-S3:
+// once a burst of connections ended in resets, new connections were accepted,
+// their request was read, and the answer was never sent.  Clearing errno first
+// makes the question about this socket only; a real close still sets it.
+template <typename CLIENT>
+inline bool stillConnected(CLIENT& client) {
+    errno = 0;
+    return client.connected();
+}
+// Writes one Modbus/TCP ADU: the 7-byte MBAP header and the PDU.
+//
+// Both go out in ONE write() so they travel in one TCP segment.  With Nagle off
+// (see setNoDelayIfSupported) two writes are two segments, and a simple client
+// that calls recv() once sees only the header and takes the answer for
+// incomplete.  Measured on an ESP32-S3: the answer to FC03 arrived as 7 bytes
+// and then the rest.  A stream is allowed to split data anywhere, so a correct
+// client must loop until it has the length announced in the header; this just
+// stops the library from splitting where it does not have to.
+//
+// The copy needs 7 + PDU bytes of stack (260 at most).  A board with 2 KB of RAM
+// keeps the two writes: there the stack matters more than the segment count.
+template <typename CLIENT>
+inline bool writeTcpAdu(CLIENT& client, const Frame& frame) {
+#if MODBUS_SMALL_RAM
+    uint8_t header[7];
+    writeU16(header, frame.transactionId);
+    writeU16(header + 2, 0);
+    writeU16(header + 4, static_cast<uint16_t>(frame.size + 1));
+    header[6] = frame.unit;
+    if (client.write(header, 7) != 7) return false;
+    return client.write(frame.pdu, frame.size) == frame.size;
+#else
+    uint8_t adu[7 + kMaxPdu];
+    writeU16(adu, frame.transactionId);
+    writeU16(adu + 2, 0);
+    writeU16(adu + 4, static_cast<uint16_t>(frame.size + 1));
+    adu[6] = frame.unit;
+    memcpy(adu + 7, frame.pdu, frame.size);
+    const size_t total = static_cast<size_t>(frame.size) + 7U;
+    return client.write(adu, total) == total;
+#endif
+}
+
 template <class SERVER, class CLIENT, bool SECURE = false>
 class TcpServerPort : public Port {
   public:
     explicit TcpServerPort(uint16_t port, uint32_t frameTimeoutMs = 1000,
-                           uint32_t idleTimeoutMs = 0, uint32_t evictIdleMs = 30000)
+                           uint32_t idleTimeoutMs = 0, uint32_t evictIdleMs = 0)
         : server_(port), frameTimeoutMs_(frameTimeoutMs), idleTimeoutMs_(idleTimeoutMs),
           evictIdleMs_(evictIdleMs) {}
     /**
-     * How long a connection must have been idle before a new one may take its
-     * slot when all are busy.  0 disables eviction: excess connections are
-     * refused instead.  Default 30 s.
+     * What happens when every slot is taken and one more client connects.
+     *
+     * The MODBUS Messaging on TCP/IP Implementation Guide (V1.0b, section 4.3.2)
+     * says: "If the number of client and server connections is greater than the
+     * number of authorized connections the oldest unused connection is closed."
+     * That is the default here: the connection that has been silent the longest
+     * and is not in the middle of a request gives its slot to the new one.
+     *
+     * `ms` is how long a connection must have been silent to count as unused.
+     * 0, the default, means any connection that is not mid-request.  A larger
+     * value protects slow pollers: with 30000, a client that asked something in
+     * the last 30 s keeps its slot and the new connection is refused instead.
+     * kNeverEvict refuses every extra connection.
      */
     void setEvictIdleMs(uint32_t ms) { evictIdleMs_ = ms; }
+    static constexpr uint32_t kNeverEvict = 0xFFFFFFFFUL;
     /**
      * Connections this server saw closed without the library asking for it.  A
      * close arriving while bytes are still pending was the A9-2 defect; this
@@ -78,6 +139,8 @@ class TcpServerPort : public Port {
      * on an ATmega328P every byte of the serial servers counts (audit A10-1).
      */
     uint32_t disconnects() const { return disconnects_; }
+    /** Connections closed by this server to make room for a new one. */
+    uint32_t evictions() const { return evictions_; }
     SERVER& server() { return server_; }
     typedef void (*AcceptCallback)(void* context, uint8_t slot, CLIENT& client);
     /** Called after a connection occupies a slot, before any frame is served. */
@@ -124,7 +187,7 @@ class TcpServerPort : public Port {
             // socket with pending bytes can be reported as closed because of an
             // error that belongs to another connection.  Audit A9-2.
             const int wanted = (state_[i] != 1) ? 7 : static_cast<int>(need_[i]);
-            if (clients_[i].available() < wanted && !clients_[i].connected()) {
+            if (clients_[i].available() < wanted && !stillConnected(clients_[i])) {
                 ++disconnects_;   // a close nobody in the library asked for
                 drop(i, false);
                 continue;
@@ -204,14 +267,9 @@ class TcpServerPort : public Port {
         CLIENT* client = find(frame.peer);
         if (!client) return false;
         const uint8_t slot = static_cast<uint8_t>(frame.peer & 0xFFU);
-        uint8_t header[7];
-        writeU16(header, frame.transactionId);
-        writeU16(header + 2, 0);
-        writeU16(header + 4, static_cast<uint16_t>(frame.size + 1));
-        header[6] = frame.unit;
-        bool ok = client->write(header, 7) == 7;
-        if (ok) ok = client->write(frame.pdu, frame.size) == frame.size;
+        const bool ok = writeTcpAdu(*client, frame);
         if (ok) {
+            lastActivity_[slot] = millis();   // an answered client is a client in use
             ++stats_.txFrames;
             stats_.txBytes += static_cast<uint32_t>(frame.size) + 7U;
         } else {
@@ -243,31 +301,54 @@ class TcpServerPort : public Port {
         // sketch inside accept() (watchdog reset on ESP8266/ESP32).
         for (uint8_t accepted = 0; accepted < kMaxTcpClients; ++accepted) {
             CLIENT incoming = server_.accept();
-            if (!incoming) return;
+            // Not "if (!incoming)": on ESP32 that is connected() again, and with
+            // a stale errno a connection that has just been accepted looked
+            // closed, was thrown away and its client received a reset.
+            if (!stillConnected(incoming)) return;
             int8_t slot = -1;
+            // A slot is free when the library says so (used_), never because the
+            // client object looks closed: taking the slot of a connection that
+            // only looked closed would cut a live client without counting it.
             for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-                if (!clients_[i]) { slot = static_cast<int8_t>(i); break; }
+                if (!used_[i]) { slot = static_cast<int8_t>(i); break; }
             }
             if (slot < 0) {
-                // Every slot is busy.  Only a connection that has been idle for
-                // evictIdleMs_ may be evicted; otherwise the new one is refused,
-                // so a burst of connections cannot push out live SCADA clients.
-                uint8_t oldest = 0;
-                int32_t oldestAge = static_cast<int32_t>(millis() - lastActivity_[0]);
-                for (uint8_t i = 1; i < kMaxTcpClients; ++i) {
-                    const int32_t age = static_cast<int32_t>(millis() - lastActivity_[i]);
-                    if (age > oldestAge) {
-                        oldestAge = age;
-                        oldest = i;
+                // No free slot: first collect one whose client already left and
+                // has nothing more to say.  That is a close, not an eviction.
+                for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+                    if (clients_[i].available() == 0 && !stillConnected(clients_[i])) {
+                        ++disconnects_;
+                        drop(i, false);
+                        slot = static_cast<int8_t>(i);
+                        break;
                     }
                 }
-                if (evictIdleMs_ == 0 || oldestAge < static_cast<int32_t>(evictIdleMs_)) {
-                    ++stats_.overrunErrors;  // no free slot and nothing idle to evict
+            }
+            if (slot < 0) {
+                // Every slot is busy: close the oldest unused connection, as the
+                // Messaging Implementation Guide recommends (see setEvictIdleMs).
+                // "Unused" = not in the middle of a request (state 0) and silent
+                // for at least evictIdleMs_.  When no connection qualifies, the
+                // new one is refused and counted.
+                int8_t oldest = -1;
+                uint32_t oldestAge = 0;
+                const uint32_t now = millis();
+                for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+                    if (state_[i] != 0) continue;
+                    const uint32_t age = static_cast<uint32_t>(now - lastActivity_[i]);
+                    if (oldest < 0 || age > oldestAge) {
+                        oldestAge = age;
+                        oldest = static_cast<int8_t>(i);
+                    }
+                }
+                if (oldest < 0 || evictIdleMs_ == kNeverEvict || oldestAge < evictIdleMs_) {
+                    ++stats_.overrunErrors;  // nothing unused to give up: refused
                     incoming.stop();
                     return;
                 }
-                drop(oldest, false);
-                slot = static_cast<int8_t>(oldest);
+                ++evictions_;
+                drop(static_cast<uint8_t>(oldest), false);
+                slot = oldest;
             }
             setNoDelayIfSupported(incoming, 0);
             clients_[slot] = incoming;
@@ -285,7 +366,7 @@ class TcpServerPort : public Port {
         if (peer == 0) return nullptr;  // no implicit "first connected client"
         const uint8_t slot = static_cast<uint8_t>(peer & 0xFFU);
         const uint16_t generation = static_cast<uint16_t>(peer >> 8);
-        if (slot < kMaxTcpClients && used_[slot] && clients_[slot].connected() &&
+        if (slot < kMaxTcpClients && used_[slot] && stillConnected(clients_[slot]) &&
             generation_[slot] == generation) {
             return &clients_[slot];
         }
@@ -315,6 +396,7 @@ class TcpServerPort : public Port {
     uint32_t idleTimeoutMs_;
     uint32_t evictIdleMs_;
     uint32_t disconnects_ = 0;
+    uint32_t evictions_ = 0;
     Frame pending_;
     bool hasPending_ = false;
     PortStats stats_;
@@ -341,10 +423,11 @@ class TcpClientPort : public Port {
         lastActivity_ = millis();
         return true;
     }
-    bool connected() override { return client_.connected(); }
+    bool connected() override { return stillConnected(client_); }
     void disconnect() { client_.stop(); }
     void task() override {
-        if (!client_.connected() || hasPending_) return;
+        if (hasPending_) return;
+        if (client_.available() == 0 && !stillConnected(client_)) return;
         if (state_ == 0) {
             if (client_.available() < 7) return;
             if (client_.read(header_, 7) != 7) { client_.stop(); ++stats_.framingErrors; return; }
@@ -392,14 +475,8 @@ class TcpClientPort : public Port {
         return &pending_;
     }
     bool send(const Frame& frame) override {
-        if (!client_.connected() || frame.size < 1 || frame.size > kMaxPdu) return false;
-        uint8_t header[7];
-        writeU16(header, frame.transactionId);
-        writeU16(header + 2, 0);
-        writeU16(header + 4, static_cast<uint16_t>(frame.size + 1));
-        header[6] = frame.unit;
-        bool ok = client_.write(header, 7) == 7;
-        if (ok) ok = client_.write(frame.pdu, frame.size) == frame.size;
+        if (!stillConnected(client_) || frame.size < 1 || frame.size > kMaxPdu) return false;
+        const bool ok = writeTcpAdu(client_, frame);
         if (ok) {
             ++stats_.txFrames;
             stats_.txBytes += static_cast<uint32_t>(frame.size) + 7U;

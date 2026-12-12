@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <unity.h>
 #include <cstdio>
 #include <stdint.h>
@@ -14,6 +15,8 @@ extern unsigned long g_modbusMicros;
 struct Link;
 static std::deque<std::shared_ptr<Link>>& pendingLinks();
 
+static bool g_esp32Errno = false;
+
 struct Link {
     std::vector<uint8_t> c2s;
     std::vector<uint8_t> s2c;
@@ -22,6 +25,7 @@ struct Link {
     IPAddress ip;
     bool connected = true;
     long writeBudget = -1;
+    unsigned writeCalls = 0;   // block writes seen on this link, either direction
     std::vector<uint8_t>& in(bool server) { return server ? c2s : s2c; }
     std::vector<uint8_t>& out(bool server) { return server ? s2c : c2s; }
     size_t& pos(bool server) { return server ? cpos : spos; }
@@ -32,7 +36,16 @@ class FakeClient {
     FakeClient() = default;
     explicit FakeClient(std::shared_ptr<Link> link, bool server = false)
         : link_(link), server_(server) {}
-    bool connected() const { return link_ && link_->connected; }
+    // With g_esp32Errno the answer is built the way Arduino-ESP32 builds it: a
+    // zero-length recv() followed by a look at errno.  That recv() sets errno
+    // only when the socket really failed; otherwise errno still holds whatever
+    // the last failed call on ANY socket left there.
+    bool connected() const {
+        if (!link_) return false;
+        if (!g_esp32Errno) return link_->connected;
+        if (!link_->connected && available() == 0) { errno = ECONNRESET; return false; }
+        return errno != ECONNRESET;
+    }
     int available() const {
         if (!link_) return 0;
         return static_cast<int>(link_->in(server_).size() - link_->pos(server_));
@@ -58,6 +71,7 @@ class FakeClient {
     }
     size_t write(const uint8_t* data, size_t size) {
         if (!link_) return 0;
+        ++link_->writeCalls;
         size_t accepted = size;
         if (link_->writeBudget >= 0 && static_cast<size_t>(link_->writeBudget) < accepted) {
             accepted = static_cast<size_t>(link_->writeBudget);
@@ -86,7 +100,7 @@ class FakeServer {
     explicit FakeServer(uint16_t) {}
     void begin() {}
     FakeClient accept() {
-        if (pendingLinks().empty()) return FakeClient();
+        if (pendingLinks().empty()) { errno = EAGAIN; return FakeClient(); }
         std::shared_ptr<Link> link = pendingLinks().front();
         pendingLinks().pop_front();
         return FakeClient(link, true);
@@ -120,6 +134,8 @@ void setUp() {
     g_result = Result::Ok;
     g_accepted = false;
     g_acceptCount = 0;
+    g_esp32Errno = false;
+    errno = 0;
     pendingLinks().clear();
 }
 void tearDown() {}
@@ -206,54 +222,149 @@ static void test_tcp_accept_is_bounded_per_task() {
     TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(20 - kMaxTcpClients), pendingLinks().size());
 }
 
-static void test_tcp_full_refuses_active_clients() {
-    TestTcpServer serverPort(502);
-    serverPort.onAccept(&onAcceptCount);
-    StaticBank<128, 32> bank;
-    Server server(serverPort, bank, 1);
-    TEST_ASSERT_TRUE(server.begin());
+// Helpers for the full-pool tests: fill every slot and keep the links.
+static std::vector<std::shared_ptr<Link>> fillAllSlots(uint8_t firstHost) {
+    std::vector<std::shared_ptr<Link>> links;
     for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
         TestTcpClient client;
         client.begin();
-        TEST_ASSERT_TRUE(client.connect(IPAddress(127, 0, 0, static_cast<uint8_t>(20 + i)), 502));
+        TEST_ASSERT_TRUE(client.connect(IPAddress(127, 0, 0, static_cast<uint8_t>(firstHost + i)), 502));
+        links.push_back(pendingLinks().back());
     }
+    return links;
+}
+
+// MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 4.3.2: when there are
+// more connections than authorized, "the oldest unused connection is closed".
+static void test_tcp_full_closes_the_oldest_unused_connection() {
+    TestTcpServer serverPort(502);
+    serverPort.onAccept(&onAcceptCount);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::vector<std::shared_ptr<Link>> links = fillAllSlots(20);
     server.task();
     TEST_ASSERT_EQUAL_UINT8(kMaxTcpClients, g_acceptCount);
-    TEST_ASSERT_EQUAL_UINT32(0, pendingLinks().size());
-    // A fifth connection while the four slots are active is refused instead of
-    // pushing out a client that is talking to us.
+    // Every client but the second one talks, 10 ms apart; the second stays silent,
+    // so it is the oldest unused connection.
+    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+        g_modbusMicros += 10UL * 1000UL;
+        if (i == 1) continue;
+        links[i]->c2s.insert(links[i]->c2s.end(), request, request + sizeof(request));
+        server.task();
+        TEST_ASSERT_FALSE(links[i]->s2c.empty());
+    }
     TestTcpClient extra;
     extra.begin();
     TEST_ASSERT_TRUE(extra.connect(IPAddress(127, 0, 0, 40), 502));
     std::shared_ptr<Link> extraLink = pendingLinks().front();
+    extraLink->c2s.insert(extraLink->c2s.end(), request, request + sizeof(request));
     server.task();
-    TEST_ASSERT_EQUAL_UINT8(kMaxTcpClients, g_acceptCount);
-    TEST_ASSERT_FALSE(extraLink->connected);
-    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().overrunErrors);
+    TEST_ASSERT_TRUE(extraLink->connected);
+    TEST_ASSERT_FALSE(extraLink->s2c.empty());           // the new client is served
+    TEST_ASSERT_FALSE(links[1]->connected);              // the silent one gave its slot
+    for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
+        if (i != 1) TEST_ASSERT_TRUE(links[i]->connected);
+    }
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.stats().overrunErrors);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.evictions());
 }
 
-static void test_tcp_full_evicts_idle_client() {
+// A connection in the middle of a request is in use: it is never the one closed.
+static void test_tcp_full_never_closes_a_connection_mid_request() {
     TestTcpServer serverPort(502);
-    serverPort.onAccept(&onAcceptCount);
     StaticBank<128, 32> bank;
     Server server(serverPort, bank, 1);
     TEST_ASSERT_TRUE(server.begin());
-    for (uint8_t i = 0; i < kMaxTcpClients; ++i) {
-        TestTcpClient client;
-        client.begin();
-        TEST_ASSERT_TRUE(client.connect(IPAddress(127, 0, 0, static_cast<uint8_t>(20 + i)), 502));
-    }
+    std::vector<std::shared_ptr<Link>> links = fillAllSlots(30);
     server.task();
-    TEST_ASSERT_EQUAL_UINT8(kMaxTcpClients, g_acceptCount);
-    // After the eviction window a new connection may reclaim the oldest slot.
-    g_modbusMicros += 40000UL * 1000UL;
+    // The first client (the oldest) has sent a complete header and half a PDU.
+    const uint8_t half[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00};
+    links[0]->c2s.insert(links[0]->c2s.end(), half, half + sizeof(half));
+    server.task();
+    g_modbusMicros += 5UL * 1000UL;
     TestTcpClient extra;
     extra.begin();
-    TEST_ASSERT_TRUE(extra.connect(IPAddress(127, 0, 0, 41), 502));
+    TEST_ASSERT_TRUE(extra.connect(IPAddress(127, 0, 0, 50), 502));
+    std::shared_ptr<Link> extraLink = pendingLinks().front();
     server.task();
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(kMaxTcpClients + 1), g_acceptCount);
-    TEST_ASSERT_EQUAL_UINT32(0, pendingLinks().size());
-    TEST_ASSERT_EQUAL_UINT32(0, serverPort.stats().overrunErrors);
+    TEST_ASSERT_TRUE(links[0]->connected);
+    TEST_ASSERT_TRUE(extraLink->connected);
+    TEST_ASSERT_FALSE(links[1]->connected);              // oldest of the unused ones
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.evictions());
+}
+
+// When every connection is mid-request nothing is unused: the new one is refused.
+static void test_tcp_full_refuses_when_no_connection_is_unused() {
+    TestTcpServer serverPort(502);
+    StaticBank<128, 32> bank;
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::vector<std::shared_ptr<Link>> links = fillAllSlots(60);
+    server.task();
+    const uint8_t half[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00};
+    for (size_t i = 0; i < links.size(); ++i) links[i]->c2s.insert(links[i]->c2s.end(), half, half + sizeof(half));
+    server.task();
+    TestTcpClient extra;
+    extra.begin();
+    TEST_ASSERT_TRUE(extra.connect(IPAddress(127, 0, 0, 70), 502));
+    std::shared_ptr<Link> extraLink = pendingLinks().front();
+    server.task();
+    TEST_ASSERT_FALSE(extraLink->connected);
+    for (size_t i = 0; i < links.size(); ++i) TEST_ASSERT_TRUE(links[i]->connected);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().overrunErrors);
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.evictions());
+}
+
+// setEvictIdleMs(ms): a connection counts as unused only after ms of silence.
+// Clients that talked more recently keep their slots and the new one is refused;
+// once they have been silent that long, the oldest gives its slot.
+static void test_tcp_full_respects_the_minimum_idle_time() {
+    TestTcpServer serverPort(502);
+    serverPort.onAccept(&onAcceptCount);
+    serverPort.setEvictIdleMs(30000);
+    StaticBank<128, 32> bank;
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::vector<std::shared_ptr<Link>> links = fillAllSlots(80);
+    server.task();
+    TestTcpClient early;
+    early.begin();
+    TEST_ASSERT_TRUE(early.connect(IPAddress(127, 0, 0, 90), 502));
+    std::shared_ptr<Link> earlyLink = pendingLinks().front();
+    server.task();
+    TEST_ASSERT_FALSE(earlyLink->connected);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().overrunErrors);
+    g_modbusMicros += 40000UL * 1000UL;
+    TestTcpClient late;
+    late.begin();
+    TEST_ASSERT_TRUE(late.connect(IPAddress(127, 0, 0, 91), 502));
+    std::shared_ptr<Link> lateLink = pendingLinks().front();
+    server.task();
+    TEST_ASSERT_TRUE(lateLink->connected);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.evictions());
+}
+
+// kNeverEvict: every extra connection is refused, however old the others are.
+static void test_tcp_full_never_evicts_when_asked_not_to() {
+    TestTcpServer serverPort(502);
+    serverPort.setEvictIdleMs(TestTcpServer::kNeverEvict);
+    StaticBank<128, 32> bank;
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::vector<std::shared_ptr<Link>> links = fillAllSlots(100);
+    server.task();
+    g_modbusMicros += 3600UL * 1000UL * 1000UL;   // an hour later: still refused
+    TestTcpClient extra;
+    extra.begin();
+    TEST_ASSERT_TRUE(extra.connect(IPAddress(127, 0, 0, 110), 502));
+    std::shared_ptr<Link> extraLink = pendingLinks().front();
+    server.task();
+    TEST_ASSERT_FALSE(extraLink->connected);
+    for (size_t i = 0; i < links.size(); ++i) TEST_ASSERT_TRUE(links[i]->connected);
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.evictions());
 }
 
 static void test_tcp_peer_info_and_role() {
@@ -470,6 +581,28 @@ static void test_tcp_half_header_clients_do_not_lock_the_server() {
     TEST_ASSERT_EQUAL_UINT32(0, serverPort.stats().overrunErrors);
 }
 
+// The MBAP header and the PDU leave in one write(): one TCP segment.  With two
+// writes and Nagle off, a client that reads once gets the 7 header bytes alone.
+static void test_tcp_response_is_a_single_write() {
+    TestTcpServer serverPort(502);
+    TestTcpClient clientPort;
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    clientPort.begin();
+    TEST_ASSERT_TRUE(clientPort.connect(IPAddress(127, 0, 0, 6), 502));
+    std::shared_ptr<Link> link = pendingLinks().front();
+    const uint8_t request[] = {0x00, 0x07, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    link->c2s.insert(link->c2s.end(), request, request + sizeof(request));
+    link->writeCalls = 0;
+    server.task();
+    const uint8_t expected[] = {0x00, 0x07, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0x11, 0x11};
+    TEST_ASSERT_EQUAL_UINT32(sizeof(expected), link->s2c.size());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, link->s2c.data(), sizeof(expected));
+    TEST_ASSERT_EQUAL_UINT32(1, link->writeCalls);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -516,24 +649,122 @@ static void test_tcp_serves_buffered_frame_when_connected_reports_closed() {
     TEST_ASSERT_EQUAL_UINT32(1, serverPort.disconnects());
 }
 
+static const uint8_t kReadOne[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+
+static std::shared_ptr<Link> connectLink(uint8_t lastOctet) {
+    std::shared_ptr<Link> link = std::make_shared<Link>();
+    link->ip = IPAddress(127, 0, 0, lastOctet);
+    pendingLinks().push_back(link);
+    return link;
+}
+
+// Measured on an ESP32-S3: after a burst of connections that ended in resets,
+// new connections were accepted and their request was read, but no answer came
+// back, for as long as the test went on.  connected() was answering with the
+// errno of the connection that had been reset.
+static void test_tcp_reset_on_one_connection_does_not_silence_the_others() {
+    g_esp32Errno = true;
+    TestTcpServer serverPort(502);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0xCAFE);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::shared_ptr<Link> gone = connectLink(1);
+    std::shared_ptr<Link> alive = connectLink(2);
+    server.task();
+
+    gone->connected = false;   // reset by its peer
+    alive->in(true).insert(alive->in(true).end(), kReadOne, kReadOne + sizeof(kReadOne));
+    server.task();
+
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.disconnects());
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().rxFrames);
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.stats().txFrames);
+    TEST_ASSERT_EQUAL_UINT32(11, alive->out(true).size());   // MBAP 7 + FC03 answer 4
+    TEST_ASSERT_TRUE(alive->connected);
+}
+
+// A new connection must take a slot the library knows is free.  Before, the
+// free slot was "the first client object that looks closed", and on ESP32 a
+// live client can look closed (see above): its slot was handed to the newcomer
+// and the live client was cut without any counter moving.
+static void test_tcp_accept_never_takes_the_slot_of_a_live_connection() {
+    g_esp32Errno = true;
+    TestTcpServer serverPort(502);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0xCAFE);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::shared_ptr<Link> first = connectLink(1);
+    server.task();
+
+    errno = ECONNRESET;        // left behind by some other socket
+    std::shared_ptr<Link> second = connectLink(2);
+    first->in(true).insert(first->in(true).end(), kReadOne, kReadOne + sizeof(kReadOne));
+    server.task();
+    server.task();
+
+    TEST_ASSERT_EQUAL_UINT32(11, first->out(true).size());   // still served
+    second->in(true).insert(second->in(true).end(), kReadOne, kReadOne + sizeof(kReadOne));
+    server.task();
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(11, second->out(true).size());
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.disconnects());
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.evictions());
+}
+
+// A full pool with a client that already left: the newcomer gets that slot.  It
+// is counted as a close, not as an eviction and not as a refusal.
+static void test_tcp_full_pool_reuses_the_slot_of_a_client_that_left() {
+    TestTcpServer serverPort(502);
+    serverPort.setEvictIdleMs(TestTcpServer::kNeverEvict);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0xCAFE);
+    Server server(serverPort, bank, 1);
+    TEST_ASSERT_TRUE(server.begin());
+    std::vector<std::shared_ptr<Link>> links;
+    for (uint8_t i = 0; i < kMaxTcpClients; ++i) links.push_back(connectLink(static_cast<uint8_t>(i + 1)));
+    server.task();
+
+    // The close and the new connection arrive between two calls to task().
+    links[2]->connected = false;
+    std::shared_ptr<Link> extra = connectLink(99);
+    extra->in(true).insert(extra->in(true).end(), kReadOne, kReadOne + sizeof(kReadOne));
+    server.task();
+    server.task();
+
+    TEST_ASSERT_TRUE(extra->connected);
+    TEST_ASSERT_EQUAL_UINT32(11, extra->out(true).size());
+    TEST_ASSERT_EQUAL_UINT32(1, serverPort.disconnects());
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.evictions());
+    TEST_ASSERT_EQUAL_UINT32(0, serverPort.stats().overrunErrors);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_tcp_to_tcp_read_holding);
     RUN_TEST(test_tcp_partial_header_waits);
     RUN_TEST(test_tcp_partial_pdu_times_out);
     RUN_TEST(test_tcp_partial_header_times_out);
+    RUN_TEST(test_tcp_response_is_a_single_write);
     RUN_TEST(test_tcp_quiet_client_then_request_is_served);
     RUN_TEST(test_tcp_half_header_clients_do_not_lock_the_server);
     RUN_TEST(test_tcp_idle_timeout_closes_connection);
     RUN_TEST(test_tcp_accept_is_bounded_per_task);
-    RUN_TEST(test_tcp_full_refuses_active_clients);
-    RUN_TEST(test_tcp_full_evicts_idle_client);
+    RUN_TEST(test_tcp_full_closes_the_oldest_unused_connection);
+    RUN_TEST(test_tcp_full_never_closes_a_connection_mid_request);
+    RUN_TEST(test_tcp_full_refuses_when_no_connection_is_unused);
+    RUN_TEST(test_tcp_full_respects_the_minimum_idle_time);
+    RUN_TEST(test_tcp_full_never_evicts_when_asked_not_to);
     RUN_TEST(test_tcp_peer_info_and_role);
     RUN_TEST(test_tcp_partial_write_closes_server_connection);
     RUN_TEST(test_tcp_send_with_zero_peer_is_rejected);
     RUN_TEST(test_tcp_client_partial_write_disconnects);
     RUN_TEST(test_tcp_round_robin_does_not_starve_clients);
     RUN_TEST(test_tcp_serves_buffered_frame_when_connected_reports_closed);
+    RUN_TEST(test_tcp_reset_on_one_connection_does_not_silence_the_others);
+    RUN_TEST(test_tcp_accept_never_takes_the_slot_of_a_live_connection);
+    RUN_TEST(test_tcp_full_pool_reuses_the_slot_of_a_client_that_left);
     return UNITY_END();
 }
 #endif

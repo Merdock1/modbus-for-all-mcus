@@ -162,6 +162,13 @@ En Arduino IDE, editar `src/modbus/Config.h` y poner el valor por defecto a 0
 (o un `build_opt.h` al lado del sketch con `-DMODBUS_ENABLE_ON_WRITE=0`).
 `scripts/avr_budget.sh` compila además un servidor con el interruptor a 0.
 
+## Hasta qué velocidad llega SoftwareSerial (medido el 2026-12-12)
+
+Un Nano con el módulo RS-485 por SoftwareSerial, consultas FC03 una detrás de otra, 200 a cada
+velocidad: sin errores a 9600, 19200, 38400 y 57600 baudios; a 115200 fallaron 6 de las 200.
+Tomá 57600 como techo para un bus sobre SoftwareSerial.  El UART por hardware no tiene ese
+límite: la misma prueba en un STM32F411 y en un ESP32-S3 dio 200 de 200 hasta 115200.
+
 ## Toda la tabla de funciones en un Nano real (medido el 2026-12-11)
 
 El ejemplo `ServerAllFunctions`, en un Nano con un módulo RS-485 por SoftwareSerial, respondió

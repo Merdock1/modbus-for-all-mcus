@@ -5,7 +5,7 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 **aggregator** built from small modules.
 
 > Status: **5.0.0-beta.3**. Core, services, RTU and TCP transports are
-> implemented; **159 host tests** (156 distinct) cover RTU/ASCII/TCP byte-level transports,
+> implemented; **167 host tests** (164 distinct) cover RTU/ASCII/TCP byte-level transports,
 > server, client, gateway, aggregator, application write policy, authorization
 > and the function-code set.  The base RTU server/client now fits an Arduino
 > Nano: 668 B server, 983 B client (see [docs/AVR.md](docs/AVR.md)).
@@ -83,7 +83,7 @@ code, field by field, is in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 uint16_t holding[32] = {0};
 modbus::RegisterBank::Block blocks[1];
-modbus::RegisterBank bank(blocks, 1);
+modbus::RegisterBank bank(blocks);
 modbus::RtuPort port(Serial, /*dePin=*/-1);
 modbus::Server server(port, bank, /*unit=*/1);
 
@@ -167,7 +167,7 @@ void loop() { gateway.task(); }
 modbus::TcpServer tcpServer(502);
 uint16_t localMap[32] = {0};
 modbus::RegisterBank::Block blocks[1];
-modbus::RegisterBank bank(blocks, 1);
+modbus::RegisterBank bank(blocks);
 modbus::Server local(tcpServer, bank, 0);
 
 modbus::RtuPort rtu(Serial1, -1);

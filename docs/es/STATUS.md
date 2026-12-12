@@ -8,7 +8,7 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **159** informados (117 core/servicios + 42 transporte), ASan/UBSan; 156 distintos, porque 3 pruebas de configuración corren en los dos entornos |
+| Tests host | **167** informados (118 core/servicios + 49 transporte), ASan/UBSan; 164 distintos, porque 3 pruebas de configuración corren en los dos entornos |
 | Ejemplos | **26/26** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR | RTU servidor 665 B; cliente 980 B; ASCII servidor 676 B; cliente 991 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
@@ -135,9 +135,10 @@ sobre las placas el 2026-12-03.  Las sondas y la evaluación son del banco y no 
 - **G7-3** `Server::setUnit()` aplica la regla serie de `begin()` (1..247) y
   devuelve `bool`; `setUnit(0)` ya no convierte un servidor serie en comodín.
 - **G7-4** `Aggregator::addHolding()` rechaza la vuelta de dirección.
-- **G7-5** la aceptación TCP está acotada por `task()`; una tabla llena rechaza
-  conexiones nuevas y solo desaloja a un cliente inactivo `evictIdleMs`
-  (MF-32 cerrada).
+- **G7-5** la aceptación TCP está acotada por `task()`; una tabla llena cierra la
+  conexión más vieja sin uso, como recomienda la Guía de Implementación de
+  Mensajería; `setEvictIdleMs()` fija cuánto tiene que llevar callada una conexión
+  para contar como sin uso (MF-32, revisada el 2026-12-12).
 - **G7-6** `PollTable` guarda su propio reloj (argumento del constructor);
   desaparece el `setClock()` estático compartido.
 - **G7-7/8/9** se corrige la afirmación "nunca bloquea" para el caso serie y los

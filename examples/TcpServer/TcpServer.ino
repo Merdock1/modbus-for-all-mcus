@@ -19,8 +19,12 @@
 #endif
 
 // USER SETTINGS: edit the following values
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 
 // One name per register; the first name of each area is address 0.
 enum : uint16_t { HR_ANALOG_IN, HR_SECONDS, HR_COUNT };
@@ -35,7 +39,7 @@ modbus::Coil led(coilValues[COIL_LED]);
 
 modbus::TcpServer port(502);
 modbus::RegisterBank::Block blocks[2];
-modbus::RegisterBank bank(blocks, 2);
+modbus::RegisterBank bank(blocks);
 modbus::Server server(port, bank, 0);
 
 bool online = false;   // true once startOnline() has run

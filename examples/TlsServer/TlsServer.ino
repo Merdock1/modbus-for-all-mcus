@@ -18,8 +18,12 @@
 #include <modbus/TlsPort.h>
 
 // USER SETTINGS: edit the following values
-#define WIFI_SSID "YOUR_SSID"
-#define WIFI_PASSWORD "YOUR_PASSWORD"
+#ifndef WIFI_SSID
+  #define WIFI_SSID "YOUR_SSID"
+#endif
+#ifndef WIFI_PASSWORD
+  #define WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
 #define TLS_PORT 802
 #define TLS_UNIT 1
 
@@ -39,7 +43,7 @@ uint16_t& seconds  = holdingValues[HR_SECONDS];
 
 modbus::TlsServer tlsServer(TLS_PORT);
 modbus::RegisterBank::Block blocks[1];
-modbus::RegisterBank bank(blocks, 1);
+modbus::RegisterBank bank(blocks);
 modbus::Server server(tlsServer, bank, TLS_UNIT);
 
 bool online = false;   // true once startOnline() has run
