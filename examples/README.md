@@ -33,6 +33,7 @@ side-by-side table, and each row names the example it comes from.
 | `TcpSlaveReadWrite` | no | yes | no | the slave over Wi-Fi |
 | `RtuToTcpBridge` | no | yes | no | RTU reads published to a SCADA |
 | `ServerAllFunctions` | yes | yes | yes | one slave that answers the whole function table; on 2 KB boards the optional codes answer exception 01 |
+| `ClientAllFunctions` | yes | yes | yes | one master that sends every function code once, against `ServerAllFunctions`; the result on the console or on the LED |
 
 TCP examples need a network stack. On AVR/STM32, use
 `TcpServerPort<EthernetServer, EthernetClient>` with an Ethernet library, or

@@ -22,6 +22,7 @@ que sale.
 | `TcpSlaveReadWrite` | no | sí | no | el esclavo por WiFi |
 | `RtuToTcpBridge` | no | sí | no | lecturas RTU publicadas a un SCADA |
 | `ServerAllFunctions` | sí | sí | sí | un esclavo que responde a toda la tabla de funciones; en placas de 2 KB los códigos opcionales responden excepción 01 |
+| `ClientAllFunctions` | sí | sí | sí | un maestro que manda todos los códigos de función una vez, contra `ServerAllFunctions`; el resultado por consola o en el LED |
 | `AsciiServer` | sí | sí | sí | un UART, 7E1 (Modbus ASCII) |
 | `AsciiClient` | sí | sí | sí | un UART |
 | `TcpServer` | no | sí | no | WiFi de ESP8266/ESP32 |

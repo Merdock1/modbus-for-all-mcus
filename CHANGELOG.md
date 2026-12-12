@@ -14,6 +14,16 @@ the audit of 2026-11-30, which is not published.
   `errno` before it asks, and a slot is free only when the library freed it.  When the pool is
   full, a client that already left gives its slot first, counted in `disconnects()`, before any
   eviction.  Three host tests reproduce it; they fail on the previous code.
+- **New example `ClientAllFunctions`** (Spanish: `es/ClienteTodasLasFunciones`): one RTU master
+  that sends every public function code once, against `ServerAllFunctions`, and reports each
+  answer on the console or, on boards without one, on the LED.  No `delay()`; 1143 B of RAM on
+  an Uno.  Twelve more builds in the matrix.
+
+- **New page `docs/FUNCTION_CODES.md`** (Spanish: `docs/es/FUNCTION_CODES.md`), for whoever is
+  meeting Modbus for the first time: the four tables, the shape of a message, the exceptions,
+  and every function with the bytes of the example printed in the specification and its
+  section number.  Linked from the README next to the table of supported functions.
+
 - **RTU inter-character time-out above 19200 Bps is the 750 us of the specification.**
   *MODBUS over Serial Line* V1.02, 2.5.1.1: above 19200 Bps "it is recommended to use a value
   of 750 us for the inter-character time-out (t1.5) and a value of 1.750 ms for inter-frame

@@ -11,6 +11,16 @@
   liberó.  Con el pool lleno, primero cede su lugar un cliente que ya se fue, contado en
   `disconnects()`, antes de cualquier desalojo.  Tres pruebas en host lo reproducen; fallan con
   el código anterior.
+- **Ejemplo nuevo `ClienteTodasLasFunciones`** (inglés: `ClientAllFunctions`): un maestro RTU
+  que manda todos los códigos de función públicos una vez, contra `ServidorTodasLasFunciones`,
+  e informa cada respuesta por consola o, en las placas que no tienen, en el LED.  Sin
+  `delay()`; 1143 B de RAM en un Uno.  Doce compilaciones más en la matriz.
+
+- **Página nueva `docs/es/FUNCTION_CODES.md`** (inglés: `docs/FUNCTION_CODES.md`), para quien se
+  encuentra con Modbus por primera vez: las cuatro tablas, la forma de un mensaje, las
+  excepciones, y cada función con los bytes del ejemplo impreso en la especificación y su
+  número de sección.  Enlazada desde el README junto a la tabla de funciones soportadas.
+
 - **El time-out entre caracteres de RTU por encima de 19200 Bps es el de 750 us de la
   especificación.**  *MODBUS over Serial Line* V1.02, 2.5.1.1: por encima de 19200 Bps "se
   recomienda usar un valor de 750 us para el time-out entre caracteres (t1.5) y un valor de

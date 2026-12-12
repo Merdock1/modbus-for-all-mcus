@@ -90,6 +90,14 @@ for ex in ServerAllFunctions es/ServidorTodasLasFunciones; do
         compile "$ex" "$board"
     done
 done
+# The master that walks the whole function table (1143 B measured on an Uno).
+for ex in ClientAllFunctions es/ClienteTodasLasFunciones; do
+    compile "$ex" uno 1300
+    compile "$ex" nanoatmega328new 1300
+    for board in nodemcuv2 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
+        compile "$ex" "$board"
+    done
+done
 
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi

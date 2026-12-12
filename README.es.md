@@ -31,6 +31,9 @@ Están implementados todos los códigos de función públicos de la especificaci
 (*MODBUS Application Protocol V1.1b3*, sección 5.1), como esclavo y como maestro.  El único
 que queda afuera es 43/13 (CANopen), que responde excepción 01.
 
+¿Recién llegás a Modbus?  [docs/es/FUNCTION_CODES.md](docs/es/FUNCTION_CODES.md) recorre las
+funciones una por una, con los bytes de cada ejemplo de la especificación.
+
 | FC | Hex | Nombre | En el esclavo | Llamada del maestro |
 |---|---|---|---|---|
 | 1 | 0x01 | Leer bobinas | siempre | `readCoils` |

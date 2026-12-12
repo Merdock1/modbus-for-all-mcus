@@ -40,6 +40,9 @@ Every public function code of the Modbus specification (*MODBUS Application Prot
 section 5.1) is implemented, as a slave and as a master.  The only one left out is 43/13
 (CANopen), which answers exception 01.
 
+New to Modbus?  [docs/FUNCTION_CODES.md](docs/FUNCTION_CODES.md) goes through the functions one
+by one, with the bytes of each example in the specification.
+
 | FC | Hex | Name | In the slave | Master call |
 |---|---|---|---|---|
 | 1 | 0x01 | Read Coils | always | `readCoils` |

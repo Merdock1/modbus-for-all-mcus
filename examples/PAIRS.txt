@@ -15,3 +15,4 @@ MasterReadWriteCore MaestroLeerEscribirNucleo
 TcpSlaveReadWrite EsclavoLeerEscribirTcp
 RtuToTcpBridge PuenteRtuATcp
 ServerAllFunctions ServidorTodasLasFunciones
+ClientAllFunctions ClienteTodasLasFunciones
