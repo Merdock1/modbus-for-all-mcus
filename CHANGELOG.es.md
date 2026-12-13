@@ -2,6 +2,16 @@
 
 ## [Sin publicar]
 
+- **Corregido: `EasyRtuMaster` y `EasyRtuSlave` no andaban juntos tal como venían.**  El
+  maestro le pedía a la unidad 2 HR0–HR8 y escribía HR6; el esclavo es la unidad 1 con
+  HR0–HR2 y COIL0, y `examples/README.md` decía que corrían uno contra el otro.  Ahora los
+  dos son la unidad 1, el maestro lee HR0–HR2 y ordena COIL0, y en ESP32 los dos usan
+  `Serial1` en GPIO18/17 como los demás ejemplos.  La orden del maestro cuenta como
+  entregada solo cuando el esclavo la confirma, con hasta `MAX_TRIES` intentos separados por
+  `RETRY_MS` (MODBUS over Serial Line V1.02, 2.4.1; TCP Implementation Guide V1.0b,
+  4.4.1.4); antes, una escritura fallida no se volvía a mandar nunca.  Lo encontró una
+  revisión externa de `ab6c8d0`.
+
 - **Corregido: `request()` en una línea periódica no hacía nada.**  Devolvía `true`, pero la
   tabla solo miraba el pedido en las líneas a pedido, así que la demanda del sketch no
   generaba ni un pedido ni una respuesta hasta que vencía el período.  El modelo de cliente

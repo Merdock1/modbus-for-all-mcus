@@ -22,7 +22,7 @@ side-by-side table, and each row names the example it comes from.
 | `RtuServer` | yes | yes | yes | one UART; Nano RAM documented in `docs/AVR.md` |
 | `RtuServerOnWrite` | yes | yes | yes | one UART; notification after a master write |
 | `EasyRtuSlave` | yes | yes | yes | easy layer: slave in one object |
-| `EasyRtuMaster` | yes | yes | yes | easy layer: polling table, no answer wait |
+| `EasyRtuMaster` | yes | yes | yes | easy layer: polls `EasyRtuSlave` and sends it a confirmed command, with retries; the two run together as they come |
 | `RtuClient` | yes | yes | yes | one UART |
 | `AsciiServer` | yes | yes | yes | one UART, 7E1 (Modbus ASCII) |
 | `AsciiClient` | yes | yes | yes | one UART |
@@ -63,11 +63,15 @@ call `delay()` in `loop()`; `client.task()` must run on every pass.
 
 ## Two boards, one bus
 
-`EasyRtuSlave` and `EasyRtuMaster` are meant to run against each other:
+`EasyRtuSlave` and `EasyRtuMaster` run against each other as they come, with no setting
+changed:
 
 ```
-board A: EasyRtuSlave,  slave address 1
-board B: EasyRtuMaster, polls address 1 every 200 ms
+board A: EasyRtuSlave,  unit 1: HR0 analog input, HR1 seconds, HR2 setpoint, COIL0 = LED
+board B: EasyRtuMaster, reads HR0..HR2 of unit 1 every 200 ms and orders COIL0 on when
+         HR0 > 512; the order counts as delivered only when the slave confirms it, and is
+         retried up to 3 times if not
+both 9600 8E1; ESP32 on GPIO18 (RX) / GPIO17 (TX)
 A/B and GND connected between both RS-485 modules; 120 ohm at both ends.
 ```
 

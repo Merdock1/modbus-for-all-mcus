@@ -23,8 +23,8 @@ que sale.
 | `es/PrimerMaestroTcp` | no | sí | no | el mismo maestro por WiFi (ESP32, ESP8266) |
 | `RtuServer` | sí | sí | sí | un UART; la RAM del Nano está en `docs/AVR.md` |
 | `RtuServerOnWrite` | sí | sí | sí | aviso después de una escritura del maestro |
-| `EasyRtuSlave` | sí | sí | sí | capa fácil: el esclavo en un objeto |
-| `EasyRtuMaster` | sí | sí | sí | capa fácil: tabla de sondeo, sin esperar respuesta |
+| `EasyRtuSlave` | sí | sí | sí | capa fácil: el esclavo en un objeto (unidad 1) |
+| `EasyRtuMaster` | sí | sí | sí | capa fácil: sondea a `EasyRtuSlave` y le manda una orden confirmada, con reintentos; los dos andan juntos tal como vienen |
 | `SlaveReadWrite` | sí | sí | sí | los cinco casos de un esclavo, capa fácil |
 | `SlaveReadWriteCore` | sí | sí | sí | lo mismo con la librería principal |
 | `MasterReadWrite` | sí | sí | sí | sondea y escribe dos esclavos |
@@ -51,6 +51,20 @@ ejemplos RTU.
 - STM32: `Serial1` en PA10/PA9 en una Black Pill; es también `Serial` salvo que la placa tenga activado el USB CDC.
 - **Módulo de auto-dirección** (sólo TX/RX/VCC/GND): dejá `MB_DE_PIN = -1`.
 - **MAX485**: uní DE y /RE a un GPIO y poné ese pin en `MB_DE_PIN`.
+
+## Dos placas, un bus
+
+`EasyRtuSlave` y `EasyRtuMaster` andan uno contra el otro tal como vienen, sin cambiar
+ningún ajuste:
+
+```
+placa A: EasyRtuSlave,  unidad 1: HR0 entrada analógica, HR1 segundos, HR2 consigna, COIL0 = LED
+placa B: EasyRtuMaster, lee HR0..HR2 de la unidad 1 cada 200 ms y ordena COIL0 encendida
+         cuando HR0 > 512; la orden cuenta como entregada solo cuando el esclavo la
+         confirma, y si no, se reintenta hasta 3 veces
+las dos en 9600 8E1; ESP32 en GPIO18 (RX) / GPIO17 (TX)
+A/B y GND unidos entre los dos módulos RS-485; 120 ohm en las dos puntas.
+```
 
 ## Las dos trampas del banco
 

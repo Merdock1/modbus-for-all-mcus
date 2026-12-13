@@ -59,6 +59,10 @@ minimal budget harness.
 | `EasyRtuMaster` (4-line table) | 1099 B | 13596 B |
 | `EasyRtuSlave` on Blue Pill | 1876 B | 22668 B |
 
+Measured again on 2026-12-12, after the pair was aligned and the master got its
+confirmed command with retries: `EasyRtuSlave` 704 B / 11340 B, `EasyRtuMaster` 1076 B /
+14228 B on a Uno.
+
 - A named reference (`uint16_t& x = arr[N];`) costs **0 B**.
 - A `modbus::Coil` costs **2 B** of RAM each.
 - The easy slave costs **20 B** more than `RtuServer` (limit set by the

@@ -114,6 +114,10 @@ responsabilidad del usuario.
 | `EasyRtuMaster` (tabla de 4 líneas) | 1099 B | 13596 B |
 | `EasyRtuSlave` en Blue Pill | 1876 B | 22668 B |
 
+Medido de nuevo el 2026-12-12, después de alinear el par y de darle al maestro el comando
+confirmado con reintentos: `EasyRtuSlave` 704 B / 11340 B, `EasyRtuMaster` 1076 B /
+14228 B en un Uno.
+
 - Una referencia con nombre (`uint16_t& x = arr[N];`) cuesta **0 B**.
 - Un `modbus::Coil` cuesta **2 B** de RAM cada uno.
 - El esclavo fácil cuesta **20 B** más que `RtuServer` (el límite de la

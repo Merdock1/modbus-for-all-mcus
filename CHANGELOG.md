@@ -6,6 +6,15 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: `EasyRtuMaster` and `EasyRtuSlave` did not work together as they came.**  The
+  master asked unit 2 for HR0–HR8 and wrote HR6; the slave is unit 1 with HR0–HR2 and COIL0,
+  and `examples/README.md` said they ran against each other.  Now both are unit 1, the master
+  reads HR0–HR2 and orders COIL0, and on ESP32 both use `Serial1` on GPIO18/17 like the other
+  examples.  The master's order counts as delivered only when the slave confirms it, with up
+  to `MAX_TRIES` attempts spaced by `RETRY_MS` (MODBUS over Serial Line V1.02, 2.4.1; TCP
+  Implementation Guide V1.0b, 4.4.1.4); before, a failed write was never sent again.  Found
+  by an external review of `ab6c8d0`.
+
 - **Fixed: `request()` on a periodic line did nothing.**  It returned `true`, but the table
   only looked at the request on on-demand lines, so the demand of the sketch got neither a
   request nor an answer until the period ran out.  The client model of the MODBUS Messaging
