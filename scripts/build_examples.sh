@@ -104,14 +104,15 @@ done
 for ex in FirstRtuSlave es/PrimerEsclavoRtu; do
     compile "$ex" uno 900
     compile "$ex" nanoatmega328new 900
-    for board in nodemcuv2 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
+    # Mega 2560: the bus on Serial1, the USB free for the serial monitor.
+    for board in megaatmega2560 nodemcuv2 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
         compile "$ex" "$board"
     done
 done
 for ex in FirstRtuMaster es/PrimerMaestroRtu; do
     compile "$ex" uno 1300
     compile "$ex" nanoatmega328new 1300
-    for board in nodemcuv2 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
+    for board in megaatmega2560 nodemcuv2 esp32dev esp32-s3-devkitc-1 blackpill_f411ce; do
         compile "$ex" "$board"
     done
 done

@@ -44,12 +44,16 @@ Every bench firmware publishes its identity so a log says which board answered, 
 script refused to accept a run where it could not.  That tooling is part of the bench and is
 not published; the measurements and the traps it found are in `docs/BENCH.md`.
 
+## Measured since then
+
+- A manual DE pin with a classic MAX485 (DE and RE joined), a Nano on SoftwareSerial (guide A6).
+- Five RTU slaves on one bus, plus a Mega 2560 on Serial1 (`docs/BENCH.md`).
+- The easy layer and `PollTable` in the guide sketches (STM32F411 + ESP32-S3, Nano for A6).
+
 ## Still not measured in hardware
 
-- a manual DE pin with a classic MAX485 (the bench uses auto-direction XY-K485);
-- two slaves on one bus;
+
 - ASCII on a board;
-- the easy layer and `PollTable` in a sketch;
 - TLS with a TLS *server* on a board (Arduino-ESP32 has no secure server socket);
 - the gateway rows 8-12 above.
 

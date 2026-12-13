@@ -2,6 +2,12 @@
 
 ## [Sin publicar]
 
+- **Agregado: Arduino Mega 2560 en la guía de primeros pasos y en la matriz.**  En una Mega,
+  los sketches RTU de la guía ponen el bus en `Serial1` (pin 19 RX, pin 18 TX) y el USB queda
+  libre para el monitor serie; 4 compilaciones más (175).
+- **Documentación: `docs/BENCH.md` lista los ocho equipos del banco como son** (los dos Nano
+  son ATmega328P, no clones LGT8F328P; el MAX485 con DE, el ESP8266 y la Mega están en el banco),
+  y `docs/TEST_MATRIX.md` saca de "sin medir" lo que ya se midió.
 - **Corregido (tercera revisión externa): tiempos y controles del cliente.**
   - Un broadcast que termina con el reloj exactamente en 0 conserva todo su turnaround
     (indicador explícito; el cliente RTU/ASCII usa 1 B más de RAM en AVR).

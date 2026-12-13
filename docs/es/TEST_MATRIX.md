@@ -45,12 +45,16 @@ Cada firmware del banco publica su identidad para que un registro diga qué plac
 respondió, y un script rechazaba una corrida donde no se pudiera saber.  Esa herramienta es
 del banco y no se publica; las mediciones y las trampas están en `docs/es/BENCH.md`.
 
+## Medido desde entonces
+
+- Pin DE manual con un MAX485 clásico (DE y RE unidos), en un Nano con SoftwareSerial (guía A6).
+- Cinco esclavos RTU en el mismo bus, más una Mega 2560 en Serial1 (`docs/es/BENCH.md`).
+- La capa fácil y `PollTable` en los sketches de la guía (STM32F411 + ESP32-S3, Nano en A6).
+
 ## Todavía sin medir en hardware
 
-- pin DE manual con un MAX485 clásico (el banco usa XY-K485 de dirección automática);
-- dos esclavos en el mismo bus;
+
 - ASCII en una placa;
-- la capa fácil y `PollTable` en un sketch;
 - TLS con un *servidor* TLS en placa (Arduino-ESP32 no tiene socket seguro de servidor);
 - las filas 8-12 de la pasarela.
 

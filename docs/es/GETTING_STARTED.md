@@ -96,6 +96,7 @@ por dos cables que se llaman **A** y **B**.
 | Placa | Puerto serie del bus | RX (a RO del módulo) | TX (a DI del módulo) |
 |---|---|---|---|
 | Uno, Nano | `Serial` | pin 0 | pin 1 |
+| Mega 2560 | `Serial1` (el USB queda libre para el monitor) | pin 19 | pin 18 |
 | ESP32, ESP32-S3 | `Serial1` | GPIO18 | GPIO17 |
 | ESP8266 (NodeMCU) | `Serial` | RX | TX |
 | STM32 Black Pill | `Serial1` | PA10 | PA9 |
@@ -154,6 +155,8 @@ las placas:
   #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
+#elif defined(ARDUINO_AVR_MEGA2560)
+  #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif
@@ -293,6 +296,8 @@ PrimerEsclavoRtu*:
   #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
+#elif defined(ARDUINO_AVR_MEGA2560)
+  #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif
@@ -495,13 +500,16 @@ El maestro completo (*Archivo → Ejemplos → Modbus for All MCUs → es → Pr
   #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
+#elif defined(ARDUINO_AVR_MEGA2560)
+  #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif
 // ------------------------------------------------------------------------------------
 
 // Solo hay consola donde Serial no es el bus.
-#if defined(ESP32) || (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
+#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || \
+    (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
   #define HAY_CONSOLA 1
 #else
   #define HAY_CONSOLA 0
@@ -609,7 +617,7 @@ Alimentá las dos placas.  Lo que tenés que ver:
   una ESP32-S3 DevKit es un LED RGB que puede no responder): si el tuyo no parpadea, poné un
   LED con una resistencia de 330 ohm entre un pin libre y GND, y escribí ese pin en `MB_LED`
   del esclavo.
-- **En el maestro**, con un ESP32 y el monitor serie a 115200 baudios, un renglón por
+- **En el maestro**, con un ESP32 o una Mega y el monitor serie a 115200 baudios, un renglón por
   segundo:
 
   ```

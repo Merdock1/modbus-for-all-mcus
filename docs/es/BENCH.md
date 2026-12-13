@@ -7,16 +7,22 @@ montaje, el cableado, las trampas, y los números con su fecha y su placa.
 
 ## Placas
 
-| Placa | MCU | Interfaz Modbus | Consola |
-|---|---|---|---|
-| Arduino Nano | ATmega328P, 2 KB de RAM | UART de hardware D0/D1 **o** SoftwareSerial D2/D3 | el puente USB (CH340) |
-| ESP32-WROOM-32 | Xtensa LX6 | UART1, GPIO18 (RX) / GPIO17 (TX) | CP2102 por USB, `Serial` |
-| ESP32-S3 DevKitC-1 | Xtensa LX7 | UART1, GPIO18/17, detrás de un transceptor RS-485 | el puerto CH340 "COM" |
-| STM32F411 Black Pill | Cortex-M4, 128 KB de RAM | Serial2, A2 (TX) / A3 (RX) | USB CDC |
+Ocho equipos al 2026-12-13: siete placas y el adaptador USB a RS-485 de la PC.  Todas las
+placas RS-485 comparten un mismo par A/B a 9600 baudios.
 
-El banco usa transceptores **XY-K485**: conmutan la dirección solos, así que los
-sketches pasan `dePin = -1`.  Un MAX485 clásico con pin DE no forma parte de este
-montaje y sigue sin probarse.
+| # | Unidad | Placa | Interfaz Modbus | Módulo RS-485 | Formato | Función |
+|---|---|---|---|---|---|---|
+| 1 | 1 | Arduino Nano V3 (ELEGOO), ATmega328P, puente USB Holtek | SoftwareSerial: DI D8, RO D11 | MAX485, DE+RE unidos en D9 | 8N1 | esclavo |
+| 2 | 2 | Arduino Nano clon, ATmega328P, CH340, bootloader viejo (57600) | UART de hardware D0/D1 | automático | 8E1 | esclavo |
+| 3 | 3 | ESP8266 (NodeMCU), CP2102 | UART0 | automático | 8E1 | esclavo; Modbus TCP por WiFi; actualización por aire |
+| 4 | 4 | STM32F411 Black Pill | Serial1: RO PA10, DI PA9 | automático | 8E1 | esclavo; corrida de conformidad RTU |
+| 5 | 5 | ESP32-S3 DevKitC-1, CH343 | UART1: RX GPIO18, TX GPIO17 | automático | 8E1 | esclavo o maestro; Modbus TCP por WiFi; corrida de conformidad TCP |
+| 6 | — | ESP32-CAM, FTDI | serie por USB | ninguno | — | pasarela TCP a serie por WiFi |
+| 7 | — | Adaptador USB a RS-485 (CH340) | la PC | automático | 8E1 / 8N1 | maestro de la PC y captura del bus |
+| 8 | 8 | Arduino Mega 2560 (Keyestudio) con shield Ethernet W5100 | Serial1: RX 19, TX 18 | automático | 8E1 | esclavo; el USB queda libre para el monitor |
+
+Los dos Nano llevan un ATmega328P (marca del chip revisada el 2026-12-13).  Modbus TCP por el
+W5100 todavía no está soportado: el puerto TCP de la librería es solo WiFi (ESP8266, ESP32).
 
 ## Cableado
 
@@ -43,8 +49,8 @@ Arduino Nano + MAX485 (esclavo, driver enable manual; DE y RE unidos desde el 20
   que los sketches de la guía manejan los dos con MB_DE_PIN 9.  Hasta el 2026-12-12 RE
   estaba en D10, movido por `RtuPort::setReceiverEnablePin(10)`; las mediciones del
   2026-12-08 se hicieron así.  Con RE suelto el receptor queda apagado y el esclavo nunca
-  contesta (medido el 2026-12-12).  La placa del banco es un clon LGT8F328P con Optiboot
-  a 115200 (atmelavr/nanoatmega328new), no el bootloader LGT8F.
+  contesta (medido el 2026-12-12).  La placa es un Nano V3 con ATmega328P y Optiboot a
+  115200 (atmelavr/nanoatmega328new).
 
 ESP32-WROOM (esclavo)
   GPIO17 (TX) ──▶ RX del adaptador   GPIO18 (RX) ◀── TX del adaptador  GND ── GND
@@ -127,8 +133,8 @@ adaptador USB-RS485 (`auditor_battery.py`):
 
 | Unit | Placa | Paridad | HR0 | Adaptador | Batería |
 |---|---|---|---|---|---|
-| 1 | Arduino Nano (clon LGT8F328P) | 8N1 | `0xB001` | MAX485 con DE/RE manual | **51/51** |
-| 2 | Arduino Nano (clon LGT8F328P) | 8E1 | `0xB005` | auto-dirección | **51/51** |
+| 1 | Arduino Nano V3, ATmega328P | 8N1 | `0xB001` | MAX485 con DE/RE manual | **51/51** |
+| 2 | Arduino Nano clon, ATmega328P | 8E1 | `0xB005` | auto-dirección | **51/51** |
 | 3 | ESP8266EX | 8E1 | `0xB006` | auto-dirección | **51/51** |
 
 Tres arquitecturas (AVR, AVR otra vez con otro camino de UART, Xtensa) y dos estilos

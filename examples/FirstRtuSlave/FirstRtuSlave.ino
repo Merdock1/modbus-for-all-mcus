@@ -39,6 +39,8 @@
   #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
+#elif defined(ARDUINO_AVR_MEGA2560)
+  #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
 #endif

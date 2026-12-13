@@ -91,6 +91,7 @@ each other through two wires called **A** and **B**.
 | Board | Serial port of the bus | RX (to RO of the module) | TX (to DI of the module) |
 |---|---|---|---|
 | Uno, Nano | `Serial` | pin 0 | pin 1 |
+| Mega 2560 | `Serial1` (the USB stays free for the monitor) | pin 19 | pin 18 |
 | ESP32, ESP32-S3 | `Serial1` | GPIO18 | GPIO17 |
 | ESP8266 (NodeMCU) | `Serial` | RX | TX |
 | STM32 Black Pill | `Serial1` | PA10 | PA9 |
@@ -148,6 +149,8 @@ port of the table in A1, so the same sketch works on every board:
   #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
+#elif defined(ARDUINO_AVR_MEGA2560)
+  #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
 #endif
@@ -287,6 +290,8 @@ The complete slave, the same as *File → Examples → Modbus for All MCUs → F
   #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
+#elif defined(ARDUINO_AVR_MEGA2560)
+  #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
 #endif
@@ -487,13 +492,16 @@ The complete master (*File → Examples → Modbus for All MCUs → FirstRtuMast
   #endif
 #elif defined(ARDUINO_ARCH_STM32)
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
+#elif defined(ARDUINO_AVR_MEGA2560)
+  #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
 #endif
 // ------------------------------------------------------------------------------------
 
 // A console exists only where Serial is not the bus.
-#if defined(ESP32) || (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
+#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || \
+    (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
   #define HAY_CONSOLA 1
 #else
   #define HAY_CONSOLA 0
@@ -600,7 +608,7 @@ Power both boards.  What you should see:
   into its LED.  On some boards the on-board LED is not a plain LED (on an ESP32-S3 DevKit it
   is an RGB LED that may not respond): if yours does not blink, put an LED with a 330 ohm
   resistor between a free pin and GND, and write that pin in the slave's `MB_LED`.
-- **On the master**, with an ESP32 and the serial monitor at 115200 baud, one line per
+- **On the master**, with an ESP32 or a Mega and the serial monitor at 115200 baud, one line per
   second:
 
   ```

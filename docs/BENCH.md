@@ -8,16 +8,22 @@ they came from.
 
 ## Boards
 
-| Board | MCU | Modbus interface | Console |
-|---|---|---|---|
-| Arduino Nano | ATmega328P, 2 KB RAM | hardware UART D0/D1 **or** SoftwareSerial D2/D3 | the USB bridge (CH340) |
-| ESP32-WROOM-32 | Xtensa LX6 | UART1, GPIO18 (RX) / GPIO17 (TX) | CP2102 on USB, `Serial` |
-| ESP32-S3 DevKitC-1 | Xtensa LX7 | UART1, GPIO18/17, behind an RS-485 transceiver | the CH340 "COM" port |
-| STM32F411 Black Pill | Cortex-M4, 128 KB RAM | Serial2, A2 (TX) / A3 (RX) | USB CDC |
+Eight devices on 2026-12-13: seven boards and the PC's USB to RS-485 adapter.  Every RS-485
+board shares one A/B pair at 9600 baud.
 
-The bench uses **XY-K485** transceivers: they switch direction on their own, so
-the sketches pass `dePin = -1`.  A classic MAX485 with a DE pin is not part of
-this setup and is still untested.
+| # | Unit | Board | Modbus interface | RS-485 module | Format | Role |
+|---|---|---|---|---|---|---|
+| 1 | 1 | Arduino Nano V3 (ELEGOO), ATmega328P, Holtek USB bridge | SoftwareSerial: DI D8, RO D11 | MAX485, DE+RE joined on D9 | 8N1 | slave |
+| 2 | 2 | Arduino Nano clone, ATmega328P, CH340, old bootloader (57600) | hardware UART D0/D1 | auto-direction | 8E1 | slave |
+| 3 | 3 | ESP8266 (NodeMCU), CP2102 | UART0 | auto-direction | 8E1 | slave; Modbus TCP over WiFi; updates over the air |
+| 4 | 4 | STM32F411 Black Pill | Serial1: RO PA10, DI PA9 | auto-direction | 8E1 | slave; RTU conformance run |
+| 5 | 5 | ESP32-S3 DevKitC-1, CH343 | UART1: RX GPIO18, TX GPIO17 | auto-direction | 8E1 | slave or master; Modbus TCP over WiFi; TCP conformance run |
+| 6 | — | ESP32-CAM, FTDI | serial over USB | none | — | TCP to serial gateway over WiFi |
+| 7 | — | USB to RS-485 adapter (CH340) | the PC | auto-direction | 8E1 / 8N1 | the PC's master and bus capture |
+| 8 | 8 | Arduino Mega 2560 (Keyestudio) with a W5100 Ethernet shield | Serial1: RX 19, TX 18 | auto-direction | 8E1 | slave; the USB stays free for the monitor |
+
+Both Nanos carry an ATmega328P (chip marking checked on 2026-12-13).  Modbus TCP over the
+W5100 is not supported yet: the TCP port of the library is WiFi only (ESP8266, ESP32).
 
 ## Wiring
 
@@ -44,8 +50,8 @@ Arduino Nano + MAX485 (slave, manual driver enable; DE and RE joined since 2026-
   sketches of the guide drive both with MB_DE_PIN 9.  Until 2026-12-12 RE was on D10,
   driven by `RtuPort::setReceiverEnablePin(10)`; the measurements of 2026-12-08 were
   taken that way.  With RE loose the receiver stays off and the slave never answers
-  (measured 2026-12-12).  The board on the bench is an LGT8F328P clone with
-  Optiboot at 115200 (atmelavr/nanoatmega328new), not the LGT8F bootloader.
+  (measured 2026-12-12).  The board is an ATmega328P Nano V3 with Optiboot at
+  115200 (atmelavr/nanoatmega328new).
 
 ESP32-WROOM (slave)
   GPIO17 (TX) ──▶ adapter RX   GPIO18 (RX) ◀── adapter TX  GND ── GND
@@ -79,8 +85,9 @@ is part of the bench, not of this repository.
 
 ## What is not on the bench
 
-An ESP8266, an Ethernet shield, a classic MAX485 with DE, a long RS-485 run, and a
-TLS server on a board.  Rows 8-12 of `docs/TEST_MATRIX.md` need them.
+A long RS-485 run (the cables are short), a Modbus device not built with this library,
+Modbus TCP over Ethernet (the W5100 is on the bench but the library does not drive it yet),
+and a TLS server on a board.
 
 ### Two slaves on one bus: mixed parity is a bench observation, not a supported setup
 
@@ -156,8 +163,8 @@ adapter (`auditor_battery.py`):
 
 | Unit | Board | Parity | HR0 | Adapter | Battery |
 |---|---|---|---|---|---|
-| 1 | Arduino Nano (LGT8F328P clone) | 8N1 | `0xB001` | MAX485 with manual DE/RE | **51/51** |
-| 2 | Arduino Nano (LGT8F328P clone) | 8E1 | `0xB005` | auto-direction | **51/51** |
+| 1 | Arduino Nano V3, ATmega328P | 8N1 | `0xB001` | MAX485 with manual DE/RE | **51/51** |
+| 2 | Arduino Nano clone, ATmega328P | 8E1 | `0xB005` | auto-direction | **51/51** |
 | 3 | ESP8266EX | 8E1 | `0xB006` | auto-direction | **51/51** |
 
 Three architectures (AVR, AVR again with a different UART path, Xtensa) and two
