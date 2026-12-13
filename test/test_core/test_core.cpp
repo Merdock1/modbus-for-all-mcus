@@ -115,7 +115,7 @@ static Frame request(uint8_t unit, const uint8_t* pdu, uint16_t size) {
     Frame f;
     f.unit = unit;
     f.size = size;
-    memcpy(f.pdu, pdu, size);
+    if (size != 0) memcpy(f.pdu, pdu, size);  // memcpy(dst, nullptr, 0) is undefined
     return f;
 }
 
@@ -124,7 +124,7 @@ static Frame response(uint8_t unit, uint16_t tid, const uint8_t* pdu, uint16_t s
     f.unit = unit;
     f.transactionId = tid;
     f.size = size;
-    memcpy(f.pdu, pdu, size);
+    if (size != 0) memcpy(f.pdu, pdu, size);  // memcpy(dst, nullptr, 0) is undefined
     f.response = true;
     return f;
 }

@@ -27,7 +27,10 @@ if [ -z "$t_native" ] || [ -z "$t_transport" ]; then
     exit 2
 fi
 t_total=$((t_native + t_transport))
-say "host tests" "$t_native + $t_transport = $t_total"
+# test_config runs in both environments, so it is counted twice in the total.
+t_config=$("$PIO" test -e native -f test_config 2>&1 | grep -oE '[0-9]+ test cases' | head -1 | grep -oE '^[0-9]+')
+t_distinct=$((t_total - ${t_config:-0}))
+say "host tests" "$t_native + $t_transport = $t_total ($t_distinct distinct)"
 
 # ---- measured: AVR budget --------------------------------------------------
 budget=$(./scripts/avr_budget.sh 2>&1)
@@ -66,6 +69,14 @@ need README.md            "Nano: $ram_server B server, $ram_client B client"   "
 need docs/AVR.md          "| Static RAM (\`RtuServer\` equivalent) | $ram_server / 2048 |" "AVR.md static RAM"
 need docs/es/AVR.md       "| RAM estática (\`RtuServer\` equivalente) | $ram_server / 2048 |" "es/AVR.md static RAM"
 need docs/STATUS.md       "ASCII server $ram_ascii_s B; ASCII client $ram_ascii_c B" "STATUS.md ASCII budget"
+need README.md            "**$t_total host tests** ($t_distinct distinct)" "README.md distinct count"
+need docs/STATUS.md       "$t_distinct distinct, because $t_config configuration tests" "STATUS.md distinct count"
+need docs/es/STATUS.md    "$t_distinct distintos, porque $t_config pruebas de configuración" "es/STATUS.md distinct count"
+need docs/es/STATUS.md    "RTU servidor $ram_server B; cliente RTU $ram_client B; ASCII servidor $ram_ascii_s B; cliente ASCII $ram_ascii_c B" "es/STATUS.md AVR budget"
+need README.es.md         "servidor RTU $ram_server B, cliente RTU" "README.es.md AVR server"
+need README.es.md         "$ram_client B, servidor ASCII $ram_ascii_s B, cliente ASCII $ram_ascii_c B" "README.es.md AVR rest"
+need docs/AVR.md          "| Static RAM (\`RtuClient\` equivalent) | $ram_client / 2048 |" "AVR.md client RAM"
+need docs/es/AVR.md       "| RAM estática (\`RtuClient\` equivalente) | $ram_client / 2048 |" "es/AVR.md client RAM"
 
 if [ "$fail" -ne 0 ]; then
     echo

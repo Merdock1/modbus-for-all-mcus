@@ -107,7 +107,8 @@ combinar.
 (`SoftwareSerial` o un puerto abierto por el sketch) la librería no puede fijar
 el formato: registra la velocidad para los tiempos de trama, pero la paridad es
 del sketch.  `SoftwareSerial` en AVR es siempre **8N1**, mientras que Modbus RTU
-pide 8E1, así que todos los equipos de ese bus tienen que estar en 8N1: úsalo para
+pide 8E1, u 8N2 sin paridad (8N1 queda fuera de MODBUS over Serial Line V1.02,
+2.5.1), así que todos los equipos de ese bus tienen que estar en 8N1: úsalo para
 aprender y para pruebas de banco, no para un bus real.  Los límites de velocidad
 medidos en un Nano están en [AVR.md](AVR.md) (sin errores hasta 57600 en la última
 medición).  Ver

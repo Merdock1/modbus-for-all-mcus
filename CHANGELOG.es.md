@@ -2,6 +2,37 @@
 
 ## [Sin publicar]
 
+- **Documentación: citas verificadas contra los documentos oficiales.**  `docs/es/TLS.md`: la
+  regla de la excepción 01 ante un rechazo de autorización es R-31 (decía R-65, que es "un solo
+  rol por certificado"); se agregan R-48/49 y R-53.  El 8N1 de SoftwareSerial se rotula igual en
+  todos lados, como fuera de MODBUS over Serial Line V1.02, 2.5.1.  `docs/es/PROTOCOL.md`:
+  FC07, 08, 0B, 0C y 11 por TCP son una extensión de compatibilidad (APP las marca "Serial Line
+  only"), y cómo funcionan los tiempos RTU con un `Stream&`.
+- **ESP8266: sin aviso de obsoleto con el núcleo 3.x.**  `TcpServer` usa
+  `WiFiServer::accept()` donde el núcleo lo tiene; el envoltorio sobre `available()` queda para
+  el núcleo 2.x.
+
+- **Documentación: cifras al día y verificadas.**  Cliente RTU en AVR 983 B (`docs/AVR.md` decía
+  980 y la página en español 979), STATUS en español 668/983/679/994 B (decía 665/980/676/991),
+  171 compilaciones de ejemplos (decía 26/26), fila de hardware con la corrida de conformidad
+  del 2026-12-12.  `scripts/check_figures.sh` ahora controla también STATUS y README en
+  español, la línea del cliente de `docs/AVR.md` en los dos idiomas y la cantidad de pruebas
+  distintas.
+
+- **Pruebas: los diagnósticos de UBSan ahora hacen fallar la prueba.**  Los entornos de host
+  compilan con `-fno-sanitize-recover=undefined`; antes UBSan imprimía un `runtime error`
+  solo en la salida detallada y el trabajo seguía en verde.  El primero que atrapó estaba en
+  los auxiliares de las pruebas (`memcpy` desde un puntero nulo con tamaño 0), ya protegido.
+
+- **Corregido: el ejemplo `Aggregator`.**  Su espejo era un bloque holding de lectura y
+  escritura, así que lo que escribía un SCADA lo pisaba el sondeo siguiente sin aviso; ahora es
+  `BlockAccess::ReadOnly` y una escritura responde la excepción 02 (APP V1.1b3, 4.3 y 7; la
+  librería lo refresca con `update()`).  En ESP32 abría `Serial1` sin pines (en un ESP32
+  clásico caen en los pines de la flash): ahora GPIO18/17 con `#ifndef MB_RX/MB_TX`, como los
+  demás ejemplos; en ESP8266 usaba `Serial1`, que solo transmite: ahora `Serial`.  Las
+  credenciales WiFi usan `#ifndef WIFI_SSID/WIFI_PASSWORD`.  Los ejemplos que pasaban `true`
+  como polaridad de DE ahora dicen `modbus::DePolarity::ActiveHigh` (mismo valor).
+
 - **Corregido: un pedido en la cola de la pasarela podía trabar la cola.**  Si el cliente de
   subida lo rechazaba por algo que no fuera `Busy` (por ejemplo, se cortó el enlace de
   subida), quedaba en la cabeza de la cola y nunca se respondía.  Ahora se responde con la

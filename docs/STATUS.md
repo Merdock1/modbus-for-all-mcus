@@ -9,11 +9,11 @@ experimental `Port` and is not part of the production-ready core.
 | Check | Result |
 |---|---|
 | Host tests | **183** reported (129 core/services + 54 transport), ASan/UBSan; 180 distinct, because 3 configuration tests run in both environments |
-| Example builds | **26/26** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
+| Example builds | **171** builds in `scripts/build_examples.sh` (Uno, Nano, Blue Pill, Black Pill, ESP32, ESP32-S3, ESP8266), run by CI |
 | AVR budget | RTU server 668 B; RTU client 983 B; ASCII server 679 B; ASCII client 994 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
 | CI | host + AVR budget + transport + strict compile + example matrix |
-| **Hardware, 2026-12-05** | four boards: Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/TEST_MATRIX.md`, `docs/BENCH.md`) |
+| **Hardware** | 2026-12-05: four boards, Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/TEST_MATRIX.md`, `docs/BENCH.md`); 2026-12-12: conformance cases on ESP32-S3 (TCP) and STM32F411 (RTU) (`docs/CONFORMANCE.md`) |
 | RTU slave, measured | Nano 51/51 (8E1 on the hardware UART) and 20/20 (8N1); WROOM 50/50 with a 500-request soak |
 | Gateway, measured | S3 to F411: 0 lost of 4781 requests, `crc=0`, `frame=0`; 35-36 of 36 requirements |
 | Largest single FC03 | 125 registers and 2000 coils on WROOM, S3 and F411; 60 registers on the Nano (2 KB RAM) |

@@ -97,6 +97,18 @@ llamador; `readDeviceId` devuelve una sola página.
 - TCP usa MBAP; el unit id se conserva para las pasarelas.
 - TLS es la misma capa de PDU sobre un `Port` TLS; es experimental y no debe
   anunciarse como MODBUS/TCP Security.
+- FC07, FC08, FC0B, FC0C y FC11 (decimal 7, 8, 11, 12 y 17) están marcadas
+  "Serial Line only" en MODBUS Application Protocol V1.1b3 (6.7-6.10, 6.13). El
+  servidor también las responde por TCP, como extensión de compatibilidad (la
+  especificación de pruebas de conformidad TCP V3.0, sección 9, prueba FC08 por
+  TCP). Un cliente TCP no debería esperar que otros equipos las respondan.
+- Tiempos RTU con un `Stream&` (SoftwareSerial o un puerto abierto por el
+  sketch): la librería solo conoce la velocidad que recibió en el constructor o
+  en `begin()`. Calcula t1.5/t3.5 con 11 bits por carácter (8E1 u 8N2, Serial
+  Line V1.02, 2.5.1.1); en un Stream 8N1 el carácter real es de 10 bits, así que
+  el silencio que espera es un 10 % más largo de lo necesario, lo que es seguro.
+  Ve un byte cuando lo lee del búfer del Stream, así que el hueco se mide con la
+  resolución de las llamadas a `task()` (ver "Cuán lento puede ser el bucle").
 - En serie, una escritura broadcast (unidad 0) se envía una vez, no se responde
   y bloquea nuevas peticiones 100 ms; las lecturas broadcast se rechazan. El
   servidor ejecuta un broadcast solo si es una escritura (FC05/06/0F/10/15/16;

@@ -41,7 +41,7 @@
 // -1 = no DE pin (auto-direction module).  n = GPIO wired to DE and /RE.
 #define MB_DE_PIN -1
 
-modbus::RtuPort rtu(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
+modbus::RtuPort rtu(MB_SERIAL, MB_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::TcpClient tcp;
 modbus::Gateway gateway(rtu, tcp, millis, 1000);
 

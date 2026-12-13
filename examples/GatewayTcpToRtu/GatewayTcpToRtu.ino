@@ -40,7 +40,7 @@
 #define MB_DE_PIN -1
 
 modbus::TcpServer tcpServer(502);
-modbus::RtuPort rtu(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
+modbus::RtuPort rtu(MB_SERIAL, MB_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Gateway gateway(tcpServer, rtu, millis, 1000);
 
 bool online = false;   // true once startOnline() has run

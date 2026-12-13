@@ -63,11 +63,13 @@ garantiza que la aplicación pueda vincular su decisión a la conexión.
 | R-01/32/34 | TLS ≥1.2, sin SSL/1.0/1.1 | fijar versión mínima |
 | R-02/06/10/41/44 | autenticación mutua X.509v3 | el servidor exige certificado de cliente |
 | R-14/39/61 | ECDHE-RSA/ECDSA-AES128-GCM-SHA256 | lista blanca inicial |
-| R-37/50/54 | sin NULL/MD5/SHA-1 | deshabilitar en la pila |
+| R-37/50/51/53/54 | sin `TLS_NULL_WITH_NULL_NULL`; sin HMAC-MD5, HMAC-SHA-1 ni HMAC nulo; sin SHA-1 en la PRF | deshabilitar en la pila |
+| R-48/49 | suite con cifrado donde se requiere cifrado; cifrado nulo solo donde no se requiere | solo se ofrecen las suites AES-GCM de arriba, así que el tráfico siempre va cifrado; sin suite de cifrado nulo (R-49, R-66/67 no se usan) |
+| R-46/52/55/59 | cadena completa, HMAC-SHA-256 y PRF SHA-256, sin compresión | configuración de la pila |
 | R-57/58/60 | fragmento 512, renegociación | configurar en la pila |
-| R-16…R-31 | rol opcional OID 1.3.6.1.4.1.50316.802.1 | la aplicación valida y llama `setPeerRole` |
+| R-16…R-30, R-65 | rol opcional OID 1.3.6.1.4.1.50316.802.1, un solo rol por certificado | la aplicación valida y llama `setPeerRole` |
 | R-05 | MBAP sin cambios dentro de TLS | `TlsPort` sólo transporta bytes |
-| R-65 | rol no autorizado -> excepción 01 | hooks de `Server` antes de `Pdu::process` |
+| R-31 | pedido rechazado por la autorización -> excepción 01 (función ilegal) | hooks de `Server` antes de `Pdu::process` |
 
 La pila TLS y el almacenamiento de claves son responsabilidad del sketch; la
 librería no llama `setInsecure()` ni guarda claves en el repositorio.

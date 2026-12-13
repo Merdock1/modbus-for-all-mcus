@@ -105,7 +105,8 @@ modbus::RegisterBank::Block blocks[1];
 modbus::RegisterBank bank(blocks);
 modbus::Server local(localPort, bank, 0);
 modbus::Aggregator agg(local, millis);
-bank.addBlock(modbus::Area::Holding, 10, map, 2);
+bank.addBlock(modbus::Area::Holding, 10, map, 2,
+              modbus::BlockAccess::ReadOnly);  // mirror: written only by agg
 agg.addHolding(client, 1, /*from*/ 0, /*to*/ 10, /*count*/ 2, 1000);
 ```
 

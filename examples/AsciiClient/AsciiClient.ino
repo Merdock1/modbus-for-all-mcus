@@ -43,7 +43,7 @@
 #define POLL_MS 500
 #define LED_PIN LED_BUILTIN
 
-modbus::AsciiPort port(MB_SERIAL, MB_DE_PIN, true, MB_BAUD);
+modbus::AsciiPort port(MB_SERIAL, MB_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Client client(port, millis, 1000);
 
 // These buffers must outlive the asynchronous request (see docs/API.md).

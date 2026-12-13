@@ -35,8 +35,8 @@ ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuClient` equivalent) | 980 / 2048 |
-| Free RAM for stack | 1069 |
+| Static RAM (`RtuClient` equivalent) | 983 / 2048 |
+| Free RAM for stack | 1065 |
 | `Client::task` frame | 36 |
 | `Client::submit` frame | 27 |
 | `RtuPort::parse` frame | 7 |
@@ -46,7 +46,7 @@ frame.  It fits with more margin than before, but do not add large local
 buffers to the client path.
 
 The educational `RtuClient`/`AsciiClient` examples add a polling timer and an
-LED result indicator: 984 B and 996 B respectively.  The table above is the
+LED result indicator: 988 B and 999 B respectively (Nano, 2026-12-12).  The table above is the
 minimal budget harness.
 
 ## Easy layer and named registers (2026-12-03, Uno)
@@ -159,6 +159,9 @@ a `build_opt.h` next to the sketch with `-DMODBUS_ENABLE_ON_WRITE=0`).  The
 `scripts/avr_budget.sh` also builds a server with the switch at 0.
 
 ## How fast SoftwareSerial can go (measured 2026-12-12)
+
+SoftwareSerial is 8N1, outside MODBUS over Serial Line V1.02, 2.5.1 (8E1, or 8N2 without
+parity): a bench and learning setup, see [PINS.md](PINS.md).
 
 A Nano with the RS-485 module on SoftwareSerial, FC03 requests one after another, 200 at each
 speed: no errors at 9600, 19200, 38400 and 57600 baud; at 115200, 6 of the 200 failed.  Use

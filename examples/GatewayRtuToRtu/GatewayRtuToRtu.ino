@@ -33,8 +33,8 @@
 #define DOWN_DE_PIN -1
 #define UP_DE_PIN -1
 
-modbus::RtuPort downstream(DOWN_SERIAL, DOWN_DE_PIN, true, MB_BAUD);
-modbus::RtuPort upstream(UP_SERIAL, UP_DE_PIN, true, MB_BAUD);
+modbus::RtuPort downstream(DOWN_SERIAL, DOWN_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
+modbus::RtuPort upstream(UP_SERIAL, UP_DE_PIN, modbus::DePolarity::ActiveHigh, MB_BAUD);
 modbus::Gateway gateway(downstream, upstream, millis, 1000);
 
 void setup() {

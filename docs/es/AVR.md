@@ -37,8 +37,8 @@ bytes. El CR sólo se acepta inmediatamente antes del delimitador final.
 
 | Elemento | Bytes |
 |---|---:|
-| RAM estática (`RtuClient` equivalente) | 979 / 2048 |
-| RAM libre para pila | 1069 |
+| RAM estática (`RtuClient` equivalente) | 983 / 2048 |
+| RAM libre para pila | 1065 |
 | Marco `Client::task` | 36 |
 | Marco `Client::submit` | 27 |
 | Marco `RtuPort::parse` | 7 |
@@ -48,7 +48,7 @@ trama del puerto. Cabe con más margen que antes, pero no agregues búferes
 grandes en el camino del cliente.
 
 Los ejemplos educativos `RtuClient`/`AsciiClient` añaden temporizador de sondeo
-y LED de resultado: 983 B y 991 B. La tabla anterior es el programa mínimo del
+y LED de resultado: 988 B y 999 B (Nano, 2026-12-12). La tabla anterior es el programa mínimo del
 presupuesto.
 
 ## Configuración
@@ -167,6 +167,9 @@ En Arduino IDE, editar `src/modbus/Config.h` y poner el valor por defecto a 0
 `scripts/avr_budget.sh` compila además un servidor con el interruptor a 0.
 
 ## Hasta qué velocidad llega SoftwareSerial (medido el 2026-12-12)
+
+SoftwareSerial es 8N1, fuera de MODBUS over Serial Line V1.02, 2.5.1 (8E1, u 8N2 sin
+paridad): sirve para banco y para aprender, ver [PINS.md](PINS.md).
 
 Un Nano con el módulo RS-485 por SoftwareSerial, consultas FC03 una detrás de otra, 200 a cada
 velocidad: sin errores a 9600, 19200, 38400 y 57600 baudios; a 115200 fallaron 6 de las 200.

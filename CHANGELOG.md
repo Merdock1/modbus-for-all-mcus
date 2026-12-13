@@ -6,6 +6,35 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Docs: citations checked against the official documents.**  `docs/TLS.md`: the rule for
+  exception 01 on an authorization rejection is R-31 (it said R-65, which is "one role per
+  certificate"); R-48/49 and R-53 added.  SoftwareSerial's 8N1 is labelled in the same way
+  everywhere as outside MODBUS over Serial Line V1.02, 2.5.1.  `docs/PROTOCOL.md`: FC07, 08,
+  0B, 0C and 11 over TCP are a compatibility extension (APP marks them "Serial Line only"), and
+  how RTU timing works on a `Stream&`.
+- **ESP8266: no deprecation warning with core 3.x.**  `TcpServer` uses `WiFiServer::accept()`
+  where the core has it; the wrapper over `available()` stays for core 2.x.
+
+- **Docs: figures brought up to date and checked.**  AVR RTU client 983 B (`docs/AVR.md` said
+  980, the Spanish page 979), Spanish STATUS 668/983/679/994 B (said 665/980/676/991), example
+  builds 171 (said 26/26), hardware row with the 2026-12-12 conformance run.
+  `scripts/check_figures.sh` now also checks the Spanish STATUS and README, the client line of
+  `docs/AVR.md` in both languages and the count of distinct tests.
+
+- **Tests: UBSan diagnostics now fail the test.**  The host environments build with
+  `-fno-sanitize-recover=undefined`; before, UBSan printed a `runtime error` only in verbose
+  output and the job stayed green.  The first one it caught was in the test helpers
+  (`memcpy` from a null pointer with size 0), now guarded.
+
+- **Fixed: the `Aggregator` example.**  Its mirror was a read/write holding block, so a value
+  a SCADA wrote was overwritten by the next poll without notice; it is now
+  `BlockAccess::ReadOnly` and a write answers exception 02 (APP V1.1b3, 4.3 and 7; the library
+  refreshes it with `update()`).  On ESP32 it opened `Serial1` without pins (on a classic ESP32
+  they fall on the flash pins): now GPIO18/17 with `#ifndef MB_RX/MB_TX`, like the other
+  examples; on ESP8266 it used `Serial1`, which can only transmit: now `Serial`.  WiFi
+  credentials use `#ifndef WIFI_SSID/WIFI_PASSWORD`.  The examples that passed `true` as the DE
+  polarity now say `modbus::DePolarity::ActiveHigh` (same value).
+
 - **Fixed: a queued gateway request could block the queue.**  If the upstream client refused
   it for a reason other than `Busy` (for example the upstream link was lost), it stayed at
   the head of the queue and was never answered.  Now it is answered with exception 04, as

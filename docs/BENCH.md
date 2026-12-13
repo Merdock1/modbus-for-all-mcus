@@ -39,7 +39,7 @@ the receiver sees noise instead.  Both boards are 3.3 V, so no level shifting.
 Arduino Nano + MAX485 (slave, manual driver enable, measured 2026-12-08)
   MAX485 DI ──▶ D8    DE ──▶ D9    RE ──▶ D10    RO ──▶ D11
   A/B ──▶ USB-RS485 adapter A/B      GND ── GND
-  9600 8N1: SoftwareSerial cannot do parity on AVR.
+  9600 8N1 (outside Serial Line V1.02, 2.5.1): SoftwareSerial cannot do parity on AVR.
   `RtuPort::setReceiverEnablePin(10)` drives RE together with DE, so the two pins
   do not have to be bridged.  The board on the bench is an LGT8F328P clone with
   Optiboot at 115200 (atmelavr/nanoatmega328new), not the LGT8F bootloader.
@@ -49,7 +49,7 @@ ESP32-WROOM (slave)
 ```
 
 Everything is 9600 8E1 on the RS-485 side and 8N1 on SoftwareSerial, which cannot
-do parity.  The cables are short; a split frame or a corrupted byte on this bench
+do parity (8N1 is outside Serial Line V1.02, 2.5.1, which asks for 8E1 or 8N2).  The cables are short; a split frame or a corrupted byte on this bench
 is a wiring or firmware-build problem, not a line-length problem.
 
 ## Every bench firmware names its board

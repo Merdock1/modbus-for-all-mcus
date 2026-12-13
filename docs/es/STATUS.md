@@ -9,11 +9,11 @@ del núcleo listo para producción.
 | Comprobación | Resultado |
 |---|---|
 | Tests host | **183** informados (129 core/servicios + 54 transporte), ASan/UBSan; 180 distintos, porque 3 pruebas de configuración corren en los dos entornos |
-| Ejemplos | **26/26** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
-| AVR | RTU servidor 665 B; cliente 980 B; ASCII servidor 676 B; cliente 991 B |
+| Ejemplos | **171** compilaciones en `scripts/build_examples.sh` (Uno, Nano, Blue Pill, Black Pill, ESP32, ESP32-S3, ESP8266), las corre CI |
+| AVR | RTU servidor 668 B; cliente RTU 983 B; ASCII servidor 679 B; cliente ASCII 994 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
 | CI | host + presupuesto AVR + transporte + compilación estricta + ejemplos |
-| **Hardware, 2026-12-05** | cuatro placas: Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/es/TEST_MATRIX.md`, `docs/es/BENCH.md`) |
+| **Hardware** | 2026-12-05: cuatro placas, Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/es/TEST_MATRIX.md`, `docs/es/BENCH.md`); 2026-12-12: casos de conformidad en ESP32-S3 (TCP) y STM32F411 (RTU) (`docs/es/CONFORMANCE.md`) |
 | Esclavo RTU, medido | Nano 51/51 (8E1 por la UART de hardware) y 20/20 (8N1); WROOM 50/50 con soak de 500 |
 | Pasarela, medida | S3 al F411: 0 perdidas de 4781 peticiones, `crc=0`, `frame=0`; 35-36 de 36 requisitos |
 | FC03 maximo en una peticion | 125 registros y 2000 bobinas en WROOM, S3 y F411; 60 registros en el Nano (2 KB de RAM) |
@@ -53,8 +53,8 @@ del núcleo listo para producción.
   archivo/registro en FC14/15, sin callback en fallo de envío,
   `setNextTimeout()` y `serverId()` con capacidad.
 - **O1/O2/O3**: RTU recibe en la trama, el Server no guarda otra trama y el
-  Client sólo guarda la petición. Medido en Nano: 665 B servidor RTU (antes
-  1155), 980 B cliente RTU (antes 1470).
+  Client sólo guarda la petición. Medido en Nano: 668 B servidor RTU (antes
+  1155), 983 B cliente RTU (antes 1470).
 
 ## Contraste de auditorías 2026-12-02 (auditoría 5)
 

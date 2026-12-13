@@ -18,12 +18,13 @@ over a TLS 1.2+ record stream.  The default port is **802**; plain TCP keeps
 | R-01/32/34/35 | TLS >= 1.2; no TLS 1.0/1.1/SSL | pin minimum version; reject older |
 | R-02/03/06/07/08/10/41/44 | mutual X.509v3 authentication | server requests and validates a client certificate; reject if absent |
 | R-14/39/61/62 | ECDHE-RSA-AES128-GCM-SHA256 or ECDHE-ECDSA-AES128-GCM-SHA256 | whitelist only these suites initially |
-| R-37/50/51/54 | no NULL, MD5, SHA-1 | compile-time disabled list |
+| R-37/50/51/53/54 | no `TLS_NULL_WITH_NULL_NULL`; no HMAC-MD5, HMAC-SHA-1 or NULL HMAC; no SHA-1 in the PRF | compile-time disabled list |
+| R-48/49 | a suite with encryption where encryption is required; NULL bulk encryption only where it is not | only the AES-GCM suites above are offered, so traffic is always encrypted; no NULL-bulk suite (R-49, R-66/67 not used) |
 | R-46/52/55/59 | SHA-256 PRF/MAC, full chain, no compression | stack configuration |
 | R-57/58/60 | max fragment length 512, renegotiation indication | negotiate/limit where the stack exposes it |
-| R-16…R-31 | optional role extension OID `1.3.6.1.4.1.50316.802.1` | parse peer certificate; role -> permission table is application-owned |
+| R-16…R-30, R-65 | optional role extension OID `1.3.6.1.4.1.50316.802.1`, one role per certificate | parse peer certificate; role -> permission table is application-owned |
 | R-05 | MBAP unchanged inside TLS | `TlsPort` wraps bytes only |
-| R-65 | unauthorized role -> exception 01 | `Server` authorization hook before `Pdu::process` |
+| R-31 | a request rejected by authorization -> exception 01 (Illegal Function) | `Server` authorization hook before `Pdu::process` |
 
 ## API
 

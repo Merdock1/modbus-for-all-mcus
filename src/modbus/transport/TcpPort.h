@@ -598,7 +598,9 @@ class TcpClientPort : public Port {
     PortStats stats_;
 };
 #if defined(ESP8266) || defined(ESP32)
-#if defined(ESP8266)
+#if defined(ESP8266) && !(defined(ARDUINO_ESP8266_MAJOR) && ARDUINO_ESP8266_MAJOR >= 3)
+// ESP8266 core 2.x has no WiFiServer::accept(); core 3.x has it and marks
+// available() deprecated, so the wrapper is only for the old core.
 class TcpServerSocket : public WiFiServer {
   public:
     explicit TcpServerSocket(uint16_t port) : WiFiServer(port) {}

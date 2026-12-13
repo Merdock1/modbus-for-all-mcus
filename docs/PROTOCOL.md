@@ -103,6 +103,18 @@ buffer; `readDeviceId` returns a single page.
 - A complete RTU frame already buffered while another frame is pending is
   retained for the next `task()`; two complete frames read without a t3.5 gap
   cannot be separated by a polled UART and are dropped by CRC.
+- FC07, FC08, FC0B, FC0C and FC11 (decimal 7, 8, 11, 12 and 17) are marked
+  "Serial Line only" in the MODBUS Application Protocol V1.1b3 (6.7-6.10,
+  6.13).  The server also answers them over TCP, as a compatibility extension
+  (the TCP conformance test specification V3.0, section 9, exercises FC08 over
+  TCP).  A TCP client should not expect other devices to answer them.
+- RTU timing with a `Stream&` (SoftwareSerial, or a port the sketch opened): the
+  library only knows the speed given to the constructor or `begin()`.  It times
+  t1.5/t3.5 from 11 bits per character (8E1 or 8N2, Serial Line V1.02, 2.5.1.1);
+  on an 8N1 Stream the real character is 10 bits, so the silence it waits for
+  is about 10 % longer than needed, which is safe.  It sees a byte when it reads
+  it from the Stream's buffer, so the gap is measured with the resolution of the
+  `task()` calls (see "How slow may the loop be" below).
 
 ### Transmission waits
 

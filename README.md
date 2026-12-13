@@ -184,7 +184,8 @@ modbus::Client slave(rtu, millis);
 modbus::Aggregator agg(local, millis);
 
 void setup() {
-    bank.addBlock(modbus::Area::Holding, 10, localMap, 2);
+    // Read-only: the mirror comes from the slaves; a SCADA write gets exception 02.
+    bank.addBlock(modbus::Area::Holding, 10, localMap, 2, modbus::BlockAccess::ReadOnly);
     agg.addHolding(slave, /*unit=*/1, /*from=*/0, /*to=*/10, /*count=*/2, 1000);
     agg.begin();
 }

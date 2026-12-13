@@ -106,7 +106,8 @@ modbus::RegisterBank::Block blocks[1];
 modbus::RegisterBank bank(blocks);
 modbus::Server local(localPort, bank, 0);
 modbus::Aggregator agg(local, millis);
-bank.addBlock(modbus::Area::Holding, 10, map, 2);
+bank.addBlock(modbus::Area::Holding, 10, map, 2,
+              modbus::BlockAccess::ReadOnly);  // espejo: solo lo escribe agg
 agg.addHolding(client, 1, /*desde*/ 0, /*hasta*/ 10, /*cantidad*/ 2, 1000);
 ```
 
