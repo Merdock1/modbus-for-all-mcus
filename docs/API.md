@@ -73,7 +73,8 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `begin(baud, config, rxPin, txPin)` | ESP32 only: the same, on the given UART pins |
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Add a polling line, returns its index or -1 |
 | `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Writes to unit 0 are broadcast: sent once, no answer |
-| `request(line)` | Run this line once as soon as the bus is free |
+| `request(line)` | Run this line as soon as the bus is free: the only turn of an on-demand line, one extra turn of a periodic one (then its period goes on).  The answer arrives in `ok()` / `lastResult()` |
+| `pending(line)` | `true` from `request()` until the answer or the time-out of that turn arrives; then `ok()` / `lastResult()` describe it |
 | `task()` | Completes the pending exchange and starts the next; no waiting for replies |
 | `ok(line)`, `fails(line)`, `lastResult(line)` | Per-line data quality |
 | `client()` | Full API when needed |

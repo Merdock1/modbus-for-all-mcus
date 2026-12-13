@@ -181,8 +181,11 @@ void PollTable::task() {
         const uint8_t index = static_cast<uint8_t>((next_ + n) % used_);
         Line& line = lines_[index];
         bool due = false;
+        const bool asked = line.queued();
         if (line.onDemand()) {
-            due = line.queued();
+            due = asked;
+        } else if (asked) {
+            due = true;    // the application asked for it now (request())
         } else if (line.fails >= MODBUS_EASY_SLOW_AFTER) {
             // A failing line is polled slowly, never stopped.
             due = static_cast<int32_t>(at - (line.due + MODBUS_EASY_SLOW_MS)) >= 0;
@@ -206,7 +209,7 @@ void PollTable::task() {
                 // Bus busy is not a slave failure: retry on the next pass.
                 if (client_.lastError() == Result::Busy) line.due = at;
                 else if (line.fails < 255 && ++line.fails > 0) line.last = client_.lastError();
-                if (line.onDemand()) line.flags = static_cast<uint8_t>(line.flags | kQueued);
+                if (line.onDemand() || asked) line.flags = static_cast<uint8_t>(line.flags | kQueued);
                 return;
             }
             line.last = Result::Ok;  // sent once, no answer expected
@@ -221,7 +224,7 @@ void PollTable::task() {
             current_ = -1;
             if (client_.lastError() == Result::Busy) {
                 line.due = at;                   // retry next pass, not a failure
-                if (line.onDemand()) line.flags = static_cast<uint8_t>(line.flags | kQueued);
+                if (line.onDemand() || asked) line.flags = static_cast<uint8_t>(line.flags | kQueued);
             } else {
                 if (line.fails < 255) ++line.fails;
                 line.last = client_.lastError();
@@ -229,6 +232,11 @@ void PollTable::task() {
         }
         return;
     }
+}
+bool PollTable::pending(int8_t entry) const {
+    if (entry < 0 || static_cast<uint8_t>(entry) >= used_) return false;
+    if (busy_ && current_ == entry) return true;
+    return lines_[static_cast<uint8_t>(entry)].queued();
 }
 bool PollTable::ok(int8_t entry) const {
     if (entry < 0 || static_cast<uint8_t>(entry) >= used_) return false;

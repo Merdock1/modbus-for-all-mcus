@@ -6,6 +6,18 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: `request()` on a periodic line did nothing.**  It returned `true`, but the table
+  only looked at the request on on-demand lines, so the demand of the sketch got neither a
+  request nor an answer until the period ran out.  The client model of the MODBUS Messaging
+  on TCP/IP Implementation Guide (V1.0b, 4.4.1, figure 11) turns every demand of the
+  application into a request and a confirmation; the serial line guide (V1.02, 2.4.1)
+  sends one request at a time.  Now `request()` gives a periodic line one extra turn as soon
+  as the bus is free, also when the line is slowed down after failures, and the period goes
+  on from there.  Found by an external review of `ab6c8d0`.
+- **New: `pending(line)`** on `PollTable` and `ModbusRtuMaster`: `true` from `request()`
+  until the answer or the time-out arrives, so a sketch knows when `ok()` and `lastResult()`
+  describe the request it made.  No RAM on AVR: it reads the flags the line already has.
+
 - **Getting-started guide, section A6: keep the USB free on a Uno or a Nano.**  A student
   wants the serial monitor while learning, and a Uno or a Nano has only the serial port of
   the USB.  New pair `FirstRtuSlaveSoftSerial` / `FirstRtuMasterSoftSerial` (Spanish:

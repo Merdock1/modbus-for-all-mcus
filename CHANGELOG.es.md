@@ -2,6 +2,19 @@
 
 ## [Sin publicar]
 
+- **Corregido: `request()` en una línea periódica no hacía nada.**  Devolvía `true`, pero la
+  tabla solo miraba el pedido en las líneas a pedido, así que la demanda del sketch no
+  generaba ni un pedido ni una respuesta hasta que vencía el período.  El modelo de cliente
+  de la MODBUS Messaging on TCP/IP Implementation Guide (V1.0b, 4.4.1, figura 11) convierte
+  cada demanda de la aplicación en un pedido y una confirmación; la guía de línea serie
+  (V1.02, 2.4.1) manda un pedido a la vez.  Ahora `request()` le da a una línea periódica un
+  turno extra apenas el bus está libre, también cuando la línea está frenada por fallas, y
+  el período sigue desde ahí.  Lo encontró una revisión externa de `ab6c8d0`.
+- **Nuevo: `pending(line)`** en `PollTable` y `ModbusRtuMaster`: `true` desde `request()`
+  hasta que llega la respuesta o vence el tiempo, para que el sketch sepa cuándo `ok()` y
+  `lastResult()` describen el pedido que hizo.  Sin RAM en AVR: lee las marcas que la línea
+  ya tiene.
+
 - **Guía de primeros pasos, sección A6: dejar el USB libre en un Uno o un Nano.**  Un
   estudiante quiere el monitor serie mientras aprende, y un Uno o un Nano solo tienen el
   puerto serie del USB.  El par nuevo `FirstRtuSlaveSoftSerial` / `FirstRtuMasterSoftSerial`

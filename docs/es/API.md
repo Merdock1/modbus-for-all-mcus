@@ -74,7 +74,8 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `begin(baud, config, rxPin, txPin)` | Solo ESP32: igual, en los pines indicados |
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Agrega una línea de sondeo y devuelve su índice o -1 |
 | `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Con unidad 0 es broadcast: se envía una vez y no hay respuesta |
-| `request(line)` | Ejecuta esa línea una vez cuando el bus esté libre |
+| `request(line)` | Ejecuta esa línea apenas el bus esté libre: el único turno de una línea a pedido, un turno extra de una periódica (después sigue su período).  La respuesta llega en `ok()` / `lastResult()` |
+| `pending(line)` | `true` desde `request()` hasta que llega la respuesta o vence el tiempo de ese turno; después `ok()` / `lastResult()` lo describen |
 | `task()` | Completa el intercambio pendiente y arranca el siguiente; no espera respuestas |
 | `ok(line)`, `fails(line)`, `lastResult(line)` | Calidad de dato por línea |
 | `client()` | API completa cuando haga falta |

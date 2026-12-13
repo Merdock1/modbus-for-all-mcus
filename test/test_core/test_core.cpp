@@ -2632,6 +2632,86 @@ static void test_poll_on_demand_line() {
     TEST_ASSERT_EQUAL_HEX16(0x42, values[0]);
 }
 
+// A request() on a periodic line is one extra turn, sent as soon as the bus is free.
+// Before, it returned true and nothing left until the period ran out: the demand of the
+// application got neither a request nor a confirmation (Messaging Implementation Guide
+// V1.0b, 4.4.1, figure 11).
+static void test_poll_request_runs_a_periodic_line_now() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    PollTable table(client, &now);
+    uint16_t values[1] = {0};
+    const int8_t line = table.readHolding(1, 0, 1, values, 1000);
+    table.task();                                  // first turn
+    pollAnswerHolding(port, 1, 0, {0x0001});
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    g_now += 10;                                   // the period is far away
+    TEST_ASSERT_TRUE(table.request(line));
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());   // sent now, not in 990 ms
+    pollAnswerHolding(port, 1, 0, {0x0002});
+    table.task();
+    TEST_ASSERT_EQUAL_HEX16(0x0002, values[0]);
+    g_now += 10;
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());   // then the period goes on
+    g_now += 1000;
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(3, port.tx.size());
+}
+
+// A line slowed down after failures still answers a request of the application at once:
+// the slow period throttles automatic retries, not the user's demands.
+static void test_poll_request_runs_a_slowed_line_now() {
+    FakePort port;
+    Client client(port, &now, 50);
+    PollTable table(client, &now);
+    uint16_t values[1] = {0};
+    const int8_t line = table.readHolding(1, 0, 1, values, 100);
+    for (uint8_t i = 0; i < MODBUS_EASY_SLOW_AFTER; ++i) {
+        table.task();
+        g_now += 200;
+        table.task();
+        g_now += 100;
+    }
+    const uint32_t attempts = static_cast<uint32_t>(port.tx.size());
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(attempts, port.tx.size());   // slowed
+    TEST_ASSERT_TRUE(table.request(line));
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(attempts + 1, port.tx.size());
+}
+
+// pending() is true from request() until the confirmation arrives, answer or time-out.
+static void test_poll_pending_until_the_confirmation() {
+    FakePort port;
+    Client client(port, &now, 100);
+    PollTable table(client, &now);
+    uint16_t values[1] = {0};
+    const int8_t line = table.writeHolding(1, 0, 1, values, 0);   // on demand
+    TEST_ASSERT_FALSE(table.pending(line));
+    TEST_ASSERT_TRUE(table.request(line));
+    TEST_ASSERT_TRUE(table.pending(line));        // asked, not sent yet
+    table.task();
+    TEST_ASSERT_TRUE(table.pending(line));        // on the wire
+    const uint8_t echo[] = {0x06, 0x00, 0x00, 0x00, 0x00};   // FC06 echo: one register
+    port.push(response(1, 0, echo, sizeof(echo)));
+    table.task();
+    TEST_ASSERT_FALSE(table.pending(line));
+    TEST_ASSERT_TRUE(table.ok(line));
+    TEST_ASSERT_TRUE(table.request(line));        // again, and this time nobody answers
+    table.task();
+    TEST_ASSERT_TRUE(table.pending(line));
+    g_now += 200;
+    table.task();
+    TEST_ASSERT_FALSE(table.pending(line));
+    TEST_ASSERT_FALSE(table.ok(line));
+    TEST_ASSERT_TRUE(table.lastResult(line) == Result::Timeout);
+    TEST_ASSERT_FALSE(table.pending(5));          // no such line
+    TEST_ASSERT_FALSE(table.request(5));
+}
+
 static void test_poll_clock_wrap() {
     FakePort port;
     Client client(port, &now, 1000);
@@ -2853,6 +2933,9 @@ int main(int, char**) {
     RUN_TEST(test_poll_rejects_out_of_range_counts);
     RUN_TEST(test_poll_broadcast_max_frame);
     RUN_TEST(test_poll_on_demand_line);
+    RUN_TEST(test_poll_request_runs_a_periodic_line_now);
+    RUN_TEST(test_poll_request_runs_a_slowed_line_now);
+    RUN_TEST(test_poll_pending_until_the_confirmation);
     RUN_TEST(test_poll_clock_wrap);
     RUN_TEST(test_poll_each_table_has_its_own_clock);
     RUN_TEST(test_poll_coils_and_discretes);

@@ -55,13 +55,27 @@ class PollTable {
                         const uint16_t* values, uint16_t everyMs);
     int8_t writeCoils(uint8_t id, uint16_t address, uint16_t count,
                       const bool* values, uint16_t everyMs);
-    /** Run this line as soon as the bus is free (on-demand lines). */
+    /**
+     * The application asks for this line now: it runs as soon as the bus is
+     * free.  On an on-demand line that is its only turn; on a periodic line it
+     * is one extra turn, and the period goes on from there.  Every request
+     * gets an answer in ok() / lastResult(), as the client model of the
+     * MODBUS Messaging Implementation Guide (V1.0b, 4.4.1, figure 11) asks:
+     * each demand of the application becomes a request and a confirmation.
+     * false only for a line that does not exist.
+     */
     bool request(int8_t entry);
     /**
      * One pass: completes the pending exchange, then starts at most one new
      * one.  No waiting for replies; a serial frame is written inside the call.
      */
     void task();
+    /**
+     * True while this line has been requested or is on the wire, that is,
+     * while its confirmation has not arrived yet.  After it goes false,
+     * ok() and lastResult() describe that exchange.
+     */
+    bool pending(int8_t entry) const;
     /** True when the last exchange of this line succeeded. */
     bool ok(int8_t entry) const;
     /** Consecutive failures of this line (0 = healthy). */

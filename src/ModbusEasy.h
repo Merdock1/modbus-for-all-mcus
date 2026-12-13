@@ -132,8 +132,13 @@ class ModbusRtuMaster {
                       uint16_t everyMs) {
         return table_.writeCoils(id, address, count, values, everyMs);
     }
-    /** Run this line once as soon as the bus is free. */
+    /**
+     * Run this line as soon as the bus is free: the only turn of an on-demand
+     * line, one extra turn of a periodic one.  See PollTable::request().
+     */
     bool request(int8_t line) { return table_.request(line); }
+    /** True until the answer (or the time-out) of the last request arrives. */
+    bool pending(int8_t line) const { return table_.pending(line); }
     /**
      * Completes the pending exchange and starts the next one.  It never waits
      * for a reply; on a serial line it returns after the frame has been sent
