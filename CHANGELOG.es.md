@@ -2,6 +2,9 @@
 
 ## [Sin publicar]
 
+- **Documentación: columna TCP de CONFORMANCE.md vuelta a correr el 2026-12-13.**  Pasan 68 de
+  72; las otras cuatro (07, 11, 12, 17) dan la excepción 01 a propósito (solo línea serie).  La
+  columna RTU no cambia.
 - **Documentación: guía de primeros pasos y README revisados para principiantes.**  Pasos más
   cortos; cómo cargar, abrir el monitor serie y abrir un ejemplo; cómo alimentar el módulo
   RS-485 (5 V o 3,3 V, con MAX3485/SP3485 en placas de 3,3 V); la resistencia de 120 ohm que

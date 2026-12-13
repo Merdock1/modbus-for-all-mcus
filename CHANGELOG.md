@@ -6,6 +6,8 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Docs: CONFORMANCE.md TCP column re-run on 2026-12-13.**  68 of 72 pass; the other four
+  (07, 11, 12, 17) get exception 01 by design (serial line only).  RTU column unchanged.
 - **Docs: getting-started guide and README reviewed for beginners.**  Shorter steps; how to
   upload, open the serial monitor and open an example; how to power the RS-485 module (5 V or
   3.3 V, with MAX3485/SP3485 for 3.3 V boards); the built-in 120 ohm resistor marked 121; the

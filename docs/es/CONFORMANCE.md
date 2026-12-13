@@ -42,7 +42,7 @@ comprobó en cada respuesta el identificador de transacción, el identificador d
 0, un largo coherente y el identificador de unidad; en RTU, la unidad, la función y el
 CRC.  Antes de contar, cada placa se reinició y se identificó.
 
-## Resultado (2026-12-12)
+## Resultado (TCP 2026-12-13, RTU 2026-12-12)
 
 | FC | Función | ESP32-S3, TCP | STM32F411, RTU |
 |---|---|---|---|
@@ -52,29 +52,30 @@ CRC.  Antes de contar, cada placa se reinició y se identificó.
 | 04 | Read Input Registers | 5/5 | 5/5 |
 | 05 | Write Single Coil | 5/5 | 5/5 |
 | 06 | Write Single Register | 4/4 | 4/4 |
-| 07 | Read Exception Status | 1/1 | 1/1 |
+| 07 | Read Exception Status | 0/1 (01) | 1/1 |
 | 08 | Diagnostics | 2/2 | 2/2 |
-| 11 | Get Comm Event Counter | 1/1 | 1/1 |
-| 12 | Get Comm Event Log | 1/1 | 1/1 |
+| 11 | Get Comm Event Counter | 0/1 (01) | 1/1 |
+| 12 | Get Comm Event Log | 0/1 (01) | 1/1 |
 | 15 | Write Multiple Coils | 5/5 | 5/5 |
 | 16 | Write Multiple Registers | 5/5 | 5/5 |
-| 17 | Report Server ID | 1/1 | 1/1 |
+| 17 | Report Server ID | 0/1 (01) | 1/1 |
 | 20 | Read File Record | 5/5 | 5/5 |
 | 21 | Write File Record | 5/5 | 5/5 |
 | 22 | Mask Write Register | 3/3 | 3/3 |
 | 23 | Read/Write Multiple Registers | 6/6 | 6/6 |
 | 24 | Read FIFO Queue | 4/4 | 4/4 |
 | 43/14 | Read Device Identification | 4/4 | 4/4 |
-| | **Total** | **72/72** | **72/72** |
+| | **Total** | **68/72** (las 4 restantes: excepción 01 a propósito) | **72/72** |
 
 ## Qué tener en cuenta al leerlo
 
 - Las funciones 07, 08, 11, 12 y 17 figuran como "Serial Line only" en la Application
-  Protocol Specification.  El documento de conformidad las lista entre las funciones
-  públicas y solo prueba la 08 por TCP.  La corrida de arriba (2026-12-12) se hizo cuando la
-  librería todavía contestaba las cinco por TCP; desde el 2026-12-13 un servidor TCP contesta
-  07, 11, 12 y 17 con la excepción 01, así que esas cuatro filas de la columna TCP ahora dan
-  01 a propósito.  En RTU no cambió nada.
+  Protocol Specification (6.7 a 6.10 y 6.13).  El documento de conformidad las lista entre
+  las funciones públicas y solo prueba la 08 por TCP.  Desde el 2026-12-13 un servidor TCP
+  contesta 07, 11, 12 y 17 con la excepción 01; la corrida TCP de ese día da para esas cuatro
+  `87 01`, `8B 01`, `8C 01` y `91 01`, que el script cuenta como fallo porque espera una
+  respuesta normal.  Son las únicas cuatro: las otras 68 pasan.  La 08 se sigue contestando.
+  La columna RTU es la corrida del 2026-12-12; en línea serie nada cambió.
 - Se probó una placa de cada tipo, con una compilación de la librería.  Dice que las
   respuestas están bien formadas; no dice nada del comportamiento eléctrico ni de otras
   placas.

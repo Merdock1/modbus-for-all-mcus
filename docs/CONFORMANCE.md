@@ -42,7 +42,7 @@ for the transaction identifier, protocol identifier 0, a length that matches, an
 identifier; on RTU, for the unit, the function and the CRC.  Before counting, each board
 was reset and identified.
 
-## Result (2026-12-12)
+## Result (TCP 2026-12-13, RTU 2026-12-12)
 
 | FC | Function | ESP32-S3, TCP | STM32F411, RTU |
 |---|---|---|---|
@@ -52,29 +52,30 @@ was reset and identified.
 | 04 | Read Input Registers | 5/5 | 5/5 |
 | 05 | Write Single Coil | 5/5 | 5/5 |
 | 06 | Write Single Register | 4/4 | 4/4 |
-| 07 | Read Exception Status | 1/1 | 1/1 |
+| 07 | Read Exception Status | 0/1 (01) | 1/1 |
 | 08 | Diagnostics | 2/2 | 2/2 |
-| 11 | Get Comm Event Counter | 1/1 | 1/1 |
-| 12 | Get Comm Event Log | 1/1 | 1/1 |
+| 11 | Get Comm Event Counter | 0/1 (01) | 1/1 |
+| 12 | Get Comm Event Log | 0/1 (01) | 1/1 |
 | 15 | Write Multiple Coils | 5/5 | 5/5 |
 | 16 | Write Multiple Registers | 5/5 | 5/5 |
-| 17 | Report Server ID | 1/1 | 1/1 |
+| 17 | Report Server ID | 0/1 (01) | 1/1 |
 | 20 | Read File Record | 5/5 | 5/5 |
 | 21 | Write File Record | 5/5 | 5/5 |
 | 22 | Mask Write Register | 3/3 | 3/3 |
 | 23 | Read/Write Multiple Registers | 6/6 | 6/6 |
 | 24 | Read FIFO Queue | 4/4 | 4/4 |
 | 43/14 | Read Device Identification | 4/4 | 4/4 |
-| | **Total** | **72/72** | **72/72** |
+| | **Total** | **68/72** (the other 4: exception 01 by design) | **72/72** |
 
 ## What to know when reading it
 
 - Function codes 07, 08, 11, 12 and 17 are marked "Serial Line only" in the Application
-  Protocol Specification.  The conformance document lists them among the public function
-  codes and tests only 08 over TCP.  The run above (2026-12-12) was made when the library
-  still answered all five over TCP; since 2026-12-13 a TCP server answers 07, 11, 12 and 17
-  with exception 01, so those four rows of the TCP column now get 01 by design.  On RTU
-  nothing changed.
+  Protocol Specification (6.7 to 6.10 and 6.13).  The conformance document lists them among
+  the public function codes and tests only 08 over TCP.  Since 2026-12-13 a TCP server
+  answers 07, 11, 12 and 17 with exception 01; the TCP run of that day gets `87 01`, `8B 01`,
+  `8C 01` and `91 01` for those four, which the script counts as a failure because it expects
+  a normal answer.  They are the only four: the other 68 pass.  08 is still answered.  The
+  RTU column is the run of 2026-12-12; on a serial line nothing changed.
 - One board of each kind was tested, with one build of the library.  It says the answers
   are well formed; it says nothing about electrical behaviour or about other boards.
 - The first version of the test script reported failures that were its own (it compared the
