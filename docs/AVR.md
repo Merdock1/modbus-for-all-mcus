@@ -27,7 +27,7 @@ example with 2 holding + 1 coil measures 668 B.
 | Variant | Static RAM |
 |---|---:|
 | ASCII server | 679 B |
-| ASCII client | 994 B |
+| ASCII client | 995 B |
 
 ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
@@ -35,7 +35,7 @@ ASCII is streamed directly into one `Frame` (no 512/256 B scratch buffers).
 
 | Item | Bytes |
 |---|---:|
-| Static RAM (`RtuClient` equivalent) | 983 / 2048 |
+| Static RAM (`RtuClient` equivalent) | 984 / 2048 |
 | Free RAM for stack | 1065 |
 | `Client::task` frame | 36 |
 | `Client::submit` frame | 27 |

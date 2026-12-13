@@ -53,7 +53,7 @@ class AsciiPort : public Port {
     void finishFrame();
     static uint8_t lrc(const uint8_t* data, uint16_t length);
     static int8_t hexValue(char c);
-    static void writeHex(Stream& stream, uint8_t value);
+    static bool writeHex(Stream& stream, uint8_t value);
     /** Drive DE and RE for transmit (true) or receive (false). */
     void driveDriverLines(bool transmit);
     Stream& stream_;

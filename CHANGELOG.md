@@ -6,6 +6,19 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed (third external review): client timing and checks.**
+  - A broadcast that ends with the clock exactly at 0 keeps its full turnaround (explicit
+    flag; RTU/ASCII client +1 B of RAM on AVR).
+  - The response time-out starts when the request has been sent, not before (Serial Line
+    V1.02, 2.4.1).  With `MODBUS_RTU_BACKGROUND_TX=1` it also covers the transmission.
+  - TCP transaction ids skip an id still waiting for its answer after the counter wraps
+    (TCP Implementation Guide V1.0b, 4.4.1.2), also for device-identification pages.
+  - FC21: the response must be the echo of the whole request; FC20: the global byte count
+    is checked (APP 6.14, 6.15).
+  - FC43/14 `readDeviceIdAll()` starts at object 0 and follows Next Object Id, 0xFF
+    included (APP 6.21).
+  - ASCII `send()` fails if any character of the frame could not be written (Serial Line
+    V1.02, 2.5.2.1).
 - **Fixed: serial clients stopped sending for 24.8 days after 24.8 days of uptime.**  The
   broadcast turnaround was kept as a deadline compared with a signed difference; once the
   clock was more than 2^31 ms past it (also from boot, with no broadcast at all) every

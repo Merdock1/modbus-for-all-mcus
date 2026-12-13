@@ -2,6 +2,20 @@
 
 ## [Sin publicar]
 
+- **Corregido (tercera revisión externa): tiempos y controles del cliente.**
+  - Un broadcast que termina con el reloj exactamente en 0 conserva todo su turnaround
+    (indicador explícito; el cliente RTU/ASCII usa 1 B más de RAM en AVR).
+  - El tiempo de espera de respuesta empieza cuando el pedido ya se envió, no antes (Serial
+    Line V1.02, 2.4.1).  Con `MODBUS_RTU_BACKGROUND_TX=1` también cubre la transmisión.
+  - Los transaction id de TCP saltan un id que todavía espera respuesta cuando el contador
+    da la vuelta (TCP Implementation Guide V1.0b, 4.4.1.2), también en las páginas de
+    identificación.
+  - FC21: la respuesta tiene que ser el eco del pedido entero; FC20: se comprueba el conteo
+    global de bytes (APP 6.14, 6.15).
+  - FC43/14 `readDeviceIdAll()` empieza en el objeto 0 y sigue el Next Object Id, 0xFF
+    incluido (APP 6.21).
+  - ASCII: `send()` falla si algún carácter de la trama no se pudo escribir (Serial Line
+    V1.02, 2.5.2.1).
 - **Corregido: los clientes serie dejaban de enviar durante 24,8 días después de 24,8 días
   encendidos.**  El turnaround de broadcast se guardaba como un vencimiento comparado con una
   resta con signo; cuando el reloj pasaba más de 2^31 ms de él (también desde el arranque, sin

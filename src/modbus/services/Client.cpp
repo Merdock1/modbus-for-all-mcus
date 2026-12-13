@@ -7,6 +7,17 @@ namespace {
 // SL 2.1 / 2.4.1: turnaround delay after a broadcast (typically 100-200 ms at
 // 9600 bps); it must be long enough for every slave to process the request.
 constexpr uint32_t kTurnaroundMs = 100;
+// CRC-16 (polynomial 0xA001) of a PDU, used to compare a FC21 echo with the
+// request without keeping the whole request (up to 253 bytes) per transaction.
+uint16_t pduCrc(const uint8_t* data, uint16_t length) {
+    uint16_t crc = 0xFFFF;
+    for (uint16_t i = 0; i < length; ++i) {
+        crc ^= data[i];
+        for (uint8_t b = 0; b < 8; ++b) crc = (crc & 1U) ? static_cast<uint16_t>((crc >> 1) ^ 0xA001U)
+                                                        : static_cast<uint16_t>(crc >> 1);
+    }
+    return crc;
+}
 bool fileRecordOk(uint16_t file, uint16_t record) {
     return file >= 1 && record <= 0x270F;
 }
@@ -35,13 +46,13 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         return 0;
     }
     if (port_.isSerialLine()) {
-        if (turnaroundStart_ != 0) {
+        if (turnaroundActive_) {
             const uint32_t now = clock_ ? static_cast<uint32_t>(clock_()) : 0;
             if (static_cast<uint32_t>(now - turnaroundStart_) < kTurnaroundMs) {
                 lastError_ = Result::Busy;
                 return 0;
             }
-            turnaroundStart_ = 0;
+            turnaroundActive_ = false;
         }
         if (request.unit == kBroadcastUnit) {
             for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
@@ -66,8 +77,8 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         ++stats_.requests;
         lastError_ = Result::Ok;
         // SL 2.4.1: the turnaround delay starts when the broadcast has been sent.
-        const uint32_t sentAt = clock_ ? static_cast<uint32_t>(clock_()) : 0;
-        turnaroundStart_ = sentAt != 0 ? sentAt : 1;
+        turnaroundStart_ = clock_ ? static_cast<uint32_t>(clock_()) : 0;
+        turnaroundActive_ = true;
         if (callback) {
             Frame& response = request_;  // no response frame exists for broadcast
             response.unit = request.unit;
@@ -93,18 +104,12 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         return 0;
     }
     request.response = false;
-    if (port_.usesTransactionIds()) {
-        request.transactionId = nextTransactionId_++;
-        if (nextTransactionId_ == 0) nextTransactionId_ = 1;
-    } else {
-        request.transactionId = 0;
-    }
+    request.transactionId = port_.usesTransactionIds() ? allocateTransactionId() : 0;
     slot->used = true;
     slot->transactional = port_.usesTransactionIds();
     slot->transactionId = request.transactionId;
     slot->unit = request.unit;
     slot->peer = request.peer;
-    slot->started = clock_ ? static_cast<uint32_t>(clock_()) : 0;
     slot->timeoutMs = nextTimeoutMs_ ? nextTimeoutMs_ : timeoutMs_;
     nextTimeoutMs_ = 0;
     slot->callback = callback;
@@ -113,6 +118,12 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
     slot->function = request.pdu[0];
     slot->echoLength = static_cast<uint8_t>(request.size > 8 ? 8 : request.size);
     memcpy(slot->echo, request.pdu, slot->echoLength);
+    if (op == Op::WriteFile || op == Op::WriteFileMulti) {
+        // APP 6.15: "The normal response is an echo of the request".  Keep its
+        // length and CRC so the whole echo can be checked.
+        writeU16(slot->echo, request.size);
+        writeU16(slot->echo + 2, pduCrc(request.pdu, request.size));
+    }
     slot->words = words;
     slot->bits = bits;
     slot->bytes = bytes;
@@ -133,6 +144,11 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         // callback here would run before the caller even receives this return.
         return 0;
     }
+    // SL 2.4.1, figure 7: the response time-out starts when the request has been
+    // sent.  The serial ports send in blocking mode, so this is the end of the
+    // frame; with MODBUS_RTU_BACKGROUND_TX=1 send() returns while the frame is
+    // still leaving, and the time-out also covers that transmission time.
+    slot->started = clock_ ? static_cast<uint32_t>(clock_()) : 0;
     ++stats_.requests;
     return request.transactionId ? request.transactionId : 1;
 }
@@ -439,7 +455,8 @@ bool Client::readDeviceIdAll(uint8_t unit, uint8_t readCode, uint8_t* buffer, ui
     request_.pdu[0] = 0x2B;
     request_.pdu[1] = 0x0E;
     request_.pdu[2] = readCode;
-    request_.pdu[3] = (readCode == 4) ? 0x00 : 0xFF;
+    // APP 6.21: "For the first transaction, the client must set the Object Id to 0".
+    request_.pdu[3] = 0x00;
     const uint16_t tid = submit(Op::ReadDeviceIdAll, callback, context, nullptr, nullptr, 0,
                                 buffer, capacity, nullptr, length);
     if (tid == 0) return false;
@@ -459,12 +476,7 @@ bool Client::restartDevicePage(Pending& pending) {
     request_.pdu[1] = 0x0E;
     request_.pdu[2] = pending.deviceReadCode;
     request_.pdu[3] = pending.deviceNext;
-    if (!port_.usesTransactionIds()) {
-        request_.transactionId = 0;
-    } else {
-        request_.transactionId = nextTransactionId_++;
-        if (nextTransactionId_ == 0) nextTransactionId_ = 1;
-    }
+    request_.transactionId = port_.usesTransactionIds() ? allocateTransactionId() : 0;
     pending.transactionId = request_.transactionId;
     pending.function = request_.pdu[0];
     // The timeout covers the whole identification, not one page: a server that
@@ -477,6 +489,24 @@ bool Client::restartDevicePage(Pending& pending) {
     return true;
 }
 
+// TCP Implementation Guide V1.0b, 4.4.1.2: "at a time, on a TCP connection, this
+// identifier must be unique".  After the 16-bit counter wraps, skip any id that a
+// request still waiting for its answer holds.  0 is never used (it means "none").
+uint16_t Client::allocateTransactionId() {
+    for (;;) {
+        const uint16_t id = nextTransactionId_++;
+        if (nextTransactionId_ == 0) nextTransactionId_ = 1;
+        if (id == 0) continue;
+        bool inUse = false;
+        for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
+            if (pending_[i].used && pending_[i].transactional && pending_[i].transactionId == id) {
+                inUse = true;
+                break;
+            }
+        }
+        if (!inUse) return id;
+    }
+}
 Client::Pending* Client::match(const Frame& response) {
     for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
         Pending& p = pending_[i];
@@ -582,6 +612,7 @@ void Client::task() {
         } else if (pending->op == Op::ReadFile) {
             const uint16_t expected = static_cast<uint16_t>(4 + pending->count * 2);
             if (response.size != expected || response.pdu[0] != 0x14 ||
+                response.pdu[1] != static_cast<uint8_t>(response.size - 2) ||   // APP 6.14
                 response.pdu[2] != static_cast<uint8_t>(pending->count * 2 + 1) ||
                 response.pdu[3] != 0x06) {
                 result = Result::BadFrame;
@@ -590,10 +621,15 @@ void Client::task() {
                     pending->words[i] = readU16(response.pdu + 4 + i * 2);
                 }
             }
-        } else if (pending->op == Op::WriteFile) {
-            if (response.pdu[0] != 0x15) result = Result::BadFrame;
+        } else if (pending->op == Op::WriteFile || pending->op == Op::WriteFileMulti) {
+            // APP 6.15: the normal response is an echo of the request.
+            if (response.pdu[0] != 0x15 || response.size != readU16(pending->echo) ||
+                pduCrc(response.pdu, response.size) != readU16(pending->echo + 2)) {
+                result = Result::BadFrame;
+            }
         } else if (pending->op == Op::ReadFileMulti) {
-            if (response.size < 4 || response.pdu[0] != 0x14 || !pending->records || !pending->words) {
+            if (response.size < 4 || response.pdu[0] != 0x14 || !pending->records || !pending->words ||
+                response.pdu[1] != static_cast<uint8_t>(response.size - 2)) {   // APP 6.14
                 result = Result::BadFrame;
             } else {
                 uint16_t offset = 2;
@@ -614,8 +650,6 @@ void Client::task() {
                 }
                 if (result == Result::Ok && offset != response.size) result = Result::BadFrame;
             }
-        } else if (pending->op == Op::WriteFileMulti) {
-            if (response.pdu[0] != 0x15 || !pending->records) result = Result::BadFrame;
         } else if (pending->op == Op::ReadExceptionStatus) {
             if (response.size != 2 || !pending->bytes) result = Result::BadFrame;
             else pending->bytes[0] = response.pdu[1];
@@ -702,15 +736,14 @@ void Client::task() {
                 }
                 if (!valid) {
                     result = Result::BadFrame;
-                } else if (response.pdu[4] == 0xFF && response.pdu[5] != 0xFF) {
+                } else if (response.pdu[4] == 0xFF && pending->deviceReadCode != 4) {
+                    // APP 6.21: with More Follows = FF the client asks next for
+                    // "the value returned by the server" in Next Object Id; 0xFF
+                    // is a valid (private) object id.  It must make progress: at
+                    // least one object and a next id beyond the one requested, or
+                    // a faulty server could keep the client asking for ever.
                     const uint8_t nextId = response.pdu[5];
-                    // "More follows" must make progress: at least one object,
-                    // and a next object id beyond the one just requested.  A
-                    // faulty or hostile server otherwise keeps the client
-                    // asking for ever.  0xFF in the first request means "all
-                    // objects", so the first answer may point anywhere.
-                    const bool firstPage = (pending->deviceNext == 0xFF);
-                    if (objects == 0 || (!firstPage && nextId <= pending->deviceNext)) {
+                    if (objects == 0 || nextId <= pending->deviceNext) {
                         result = Result::BadFrame;
                     } else {
                         pending->deviceNext = nextId;

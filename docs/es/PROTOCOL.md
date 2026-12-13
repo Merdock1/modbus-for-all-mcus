@@ -94,6 +94,14 @@ llamador; `readDeviceId` devuelve una sola página.
 - ASCII exige CR antes del delimitador final; una trama terminada sólo con LF
   se rechaza. Los bytes posteriores a una trama completa se conservan para el
   siguiente `task()`, así no se pierde una segunda trama completa.
+- El límite entre caracteres ASCII (1 s, Serial Line V1.02, 2.5.2.1) se mide entre
+  llamadas a `task()` que ven caracteres nuevos: un `Stream` genérico no da la hora
+  de llegada, así que una pausa ocurrida mientras el sketch estaba ocupado, con los
+  caracteres siguientes ya en el búfer, no se puede ver.  Llamá a `task()` seguido.
+- El tiempo de espera de respuesta (Serial Line V1.02, 2.4.1) empieza cuando
+  `send()` vuelve.  Con `MODBUS_RTU_BACKGROUND_TX=1` eso es antes de que la trama
+  termine de salir, así que el tiempo también cubre la transmisión (unos 290 ms para
+  253 bytes a 9600).
 - TCP usa MBAP; el unit id se conserva para las pasarelas.
 - TLS es la misma capa de PDU sobre un `Port` TLS; es experimental y no debe
   anunciarse como MODBUS/TCP Security.

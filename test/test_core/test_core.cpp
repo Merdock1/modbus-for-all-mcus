@@ -528,6 +528,94 @@ static void test_client_turnaround_survives_millis_wrap() {
     g_now = 1000;
 }
 
+// APP 6.21: "For the first transaction, the client must set the Object Id to 0";
+// with More Follows = FF it asks next for the id the server returned, 0xFF included
+// (a private object).
+static void test_client_read_device_id_all_object_ids() {
+    FakePort port;
+    Client client(port, &now, 1000);
+    uint8_t buffer[64] = {0};
+    uint16_t length = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readDeviceIdAll(1, 3, buffer, sizeof(buffer), &length,
+                                            &onResponse, nullptr));
+    TEST_ASSERT_EQUAL_UINT8(0x00, port.tx[0].pdu[3]);
+    const uint8_t page1[] = {0x2B, 0x0E, 0x03, 0x83, 0xFF, 0xFF, 0x01,
+                             0x80, 0x01, 'P'};
+    port.push(response(1, 0, page1, sizeof(page1)));
+    client.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());          // asks for object 0xFF
+    TEST_ASSERT_EQUAL_UINT8(0xFF, port.tx[1].pdu[3]);
+    TEST_ASSERT_FALSE(g_called);
+    const uint8_t page2[] = {0x2B, 0x0E, 0x03, 0x83, 0x00, 0x00, 0x01,
+                             0xFF, 0x01, 'Q'};
+    port.push(response(1, 0, page2, sizeof(page2)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Ok);
+    TEST_ASSERT_EQUAL_UINT16(6, length);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, buffer[3]);
+}
+
+// TCP Implementation Guide V1.0b, 4.4.1.2: on a connection the transaction id is
+// unique at a time.  After the 16-bit counter wraps, an id still waiting for its
+// answer is skipped.
+static void test_client_transaction_id_skips_pending_after_wrap() {
+    FakePort port(true);
+    Client client(port, &now, 60000);
+    uint16_t held = 0;
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &held, nullptr, nullptr));
+    const uint16_t first = port.tx[0].transactionId;
+    for (uint32_t i = 0; i < 65534UL; ++i) {
+        TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+        const uint8_t pdu[] = {0x03, 0x02, 0x00, 0x00};
+        port.push(response(1, port.tx.back().transactionId, pdu, sizeof(pdu)));
+        client.task();
+        port.tx.clear();
+    }
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    TEST_ASSERT_TRUE(port.tx.back().transactionId != first);
+    TEST_ASSERT_TRUE(port.tx.back().transactionId != 0);
+}
+
+// SL 2.4.1, figure 7: the response time-out starts once the request has been sent,
+// not before; a long frame must not eat the time the slave has to answer.
+static void test_client_timeout_starts_after_send() {
+    SlowSendPort port;
+    Client client(port, &now, 100);
+    uint16_t value = 0;
+    g_now = 5000;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));  // ends at 5150
+    client.task();
+    TEST_ASSERT_FALSE(g_called);
+    g_now += 100;
+    client.task();
+    TEST_ASSERT_FALSE(g_called);
+    g_now += 1;
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Timeout);
+    g_now = 1000;
+}
+
+// A broadcast that ends with the clock exactly at 0 still gets its full turnaround.
+static void test_client_turnaround_at_clock_zero() {
+    FakePort port(false, true);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_now = 0;
+    TEST_ASSERT_TRUE(client.writeSingle(0, 0, 1, nullptr, nullptr));
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::Busy);
+    g_now = 99;
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    g_now = 100;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    g_now = 1000;
+}
+
 static void test_client_file_and_fc17_limits() {
     FakePort port(true);
     Client client(port, &now, 1000);
@@ -1453,10 +1541,42 @@ static void test_client_file_records() {
     g_called = false;
     TEST_ASSERT_TRUE(client.writeFileRecord(1, 1, 0, 2, values, &onResponse, nullptr));
     TEST_ASSERT_EQUAL_UINT8(0x15, port.tx[1].pdu[0]);
-    port.push(response(1, port.tx[1].transactionId, port.tx[1].pdu, 5));
+    // APP 6.15: the normal response is an echo of the whole request.
+    port.push(response(1, port.tx[1].transactionId, port.tx[1].pdu, port.tx[1].size));
     client.task();
     TEST_ASSERT_TRUE(g_called);
     TEST_ASSERT_TRUE(g_result == Result::Ok);
+}
+
+// FC21: a response that is not the echo of the request (shorter, or with one data
+// byte changed) is a bad frame (APP 6.15).  FC20: the global byte count must match
+// the response (APP 6.14).
+static void test_client_file_record_echo_and_byte_count() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint16_t values[2] = {0x1111, 0x2222};
+    g_called = false;
+    TEST_ASSERT_TRUE(client.writeFileRecord(1, 1, 0, 2, values, &onResponse, nullptr));
+    port.push(response(1, port.tx[0].transactionId, port.tx[0].pdu, 5));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+    g_called = false;
+    TEST_ASSERT_TRUE(client.writeFileRecord(1, 1, 0, 2, values, &onResponse, nullptr));
+    Frame changed = response(1, port.tx[1].transactionId, port.tx[1].pdu, port.tx[1].size);
+    changed.pdu[changed.size - 1] ^= 0x01;
+    port.push(changed);
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+    g_called = false;
+    uint16_t read[2] = {0};
+    TEST_ASSERT_TRUE(client.readFileRecord(1, 1, 0, 2, read, &onResponse, nullptr));
+    const uint8_t badCount[] = {0x14, 0x07, 0x05, 0x06, 0x11, 0x11, 0x22, 0x22};
+    port.push(response(1, port.tx[2].transactionId, badCount, sizeof(badCount)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
 }
 
 
@@ -3266,6 +3386,10 @@ int main(int, char**) {
     RUN_TEST(test_client_broadcast_turnaround_and_pending);
     RUN_TEST(test_client_broadcast_turnaround_counts_from_end_of_send);
     RUN_TEST(test_client_turnaround_survives_millis_wrap);
+    RUN_TEST(test_client_read_device_id_all_object_ids);
+    RUN_TEST(test_client_transaction_id_skips_pending_after_wrap);
+    RUN_TEST(test_client_timeout_starts_after_send);
+    RUN_TEST(test_client_turnaround_at_clock_zero);
     RUN_TEST(test_client_file_and_fc17_limits);
     RUN_TEST(test_fc10_atomic_on_missing_register);
     RUN_TEST(test_fc17_atomic_on_invalid_read_range);
@@ -3306,6 +3430,7 @@ int main(int, char**) {
     RUN_TEST(test_client_mask_write);
     RUN_TEST(test_client_read_write_holding);
     RUN_TEST(test_client_file_records);
+    RUN_TEST(test_client_file_record_echo_and_byte_count);
     RUN_TEST(test_gateway_queues_tcp_to_rtu);
     RUN_TEST(test_gateway_forwards_upstream_exception);
     RUN_TEST(test_gateway_broadcast_uses_client_guards);

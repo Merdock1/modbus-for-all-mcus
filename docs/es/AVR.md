@@ -28,7 +28,7 @@ mide 668 B.
 | Variante | RAM estática |
 |---|---:|
 | Servidor ASCII | 679 B |
-| Cliente ASCII | 994 B |
+| Cliente ASCII | 995 B |
 
 ASCII se decodifica en streaming sobre un único `Frame`, sin búferes de 512/256
 bytes. El CR sólo se acepta inmediatamente antes del delimitador final.
@@ -37,7 +37,7 @@ bytes. El CR sólo se acepta inmediatamente antes del delimitador final.
 
 | Elemento | Bytes |
 |---|---:|
-| RAM estática (`RtuClient` equivalente) | 983 / 2048 |
+| RAM estática (`RtuClient` equivalente) | 984 / 2048 |
 | RAM libre para pila | 1065 |
 | Marco `Client::task` | 36 |
 | Marco `Client::submit` | 27 |

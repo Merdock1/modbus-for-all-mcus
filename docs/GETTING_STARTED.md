@@ -28,6 +28,9 @@ Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`,
 - The Arduino IDE 2, with the package of your boards installed (ESP32, ESP8266 or STM32 come
   from *Tools → Board → Boards Manager*).
 
+**Tested on boards:** part A with an STM32F411 slave and an ESP32-S3 master; A6 with a Nano
+slave; part B with an ESP32-S3 slave and an ESP32-CAM master.
+
 **Three things of the IDE you will use**
 
 - **Upload a sketch:** pick your board in *Tools → Board* and its port in *Tools → Port*, and
@@ -97,7 +100,7 @@ Then:
 - **A to A and B to B** between the two modules, with the two wires twisted together.
 - **GND to GND** between the two boards.
 - A 120 ohm resistor between A and B **at each end** of the pair.  Many modules already have
-  it: a small resistor marked **121**.
+  it: a small resistor marked **121**.  If your module has it, do not add another one.
 - **The module's direction.**  A module with only RX, TX, VCC and GND changes direction by
   itself: nothing to do.  A MAX485 module has two more pins, DE and RE: join them, connect
   them to a free pin of the board (for example pin 2) and write that pin in `MB_DE_PIN`, in
@@ -593,7 +596,7 @@ Nano, ESP8266) has no console: there its on-board LED shows the result.
 
 Power both boards.  What you should see:
 
-- **The slave's LED blinks once a second.**  The master writes coil 0, the slave turns it
+- **The slave's LED changes every second** (one second on, one off).  The master writes coil 0, the slave turns it
   into its LED.  On some boards the on-board LED is not a plain LED (on an ESP32-S3 DevKit it
   is an RGB LED that may not respond): if yours does not blink, put an LED with a 330 ohm
   resistor between a free pin and GND, and write that pin in the slave's `MB_LED`.
@@ -1426,7 +1429,7 @@ same line as in part A appears once a second:
 registers: 41 40 41 1234   coils: 1 1 0 1   writes accepted: yes
 ```
 
-and the slave's LED blinks once a second.  While it connects, the first lines may say
+and the slave's LED changes every second.  While it connects, the first lines may say
 `not connected`, `the slave does not answer` or `writes accepted: no`; after a few seconds
 every line says `yes`.
 

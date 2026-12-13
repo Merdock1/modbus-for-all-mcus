@@ -91,6 +91,13 @@ buffer; `readDeviceId` returns a single page.
 - ASCII requires CR before the end delimiter; a frame terminated only by LF is
   rejected.  Bytes after a completed frame are kept for the next `task()`, so a
   second complete frame is not lost.
+- The ASCII inter-character limit (1 s, Serial Line V1.02, 2.5.2.1) is measured
+  between `task()` calls that see new characters: a generic `Stream` gives no
+  arrival time, so a pause that happened while the sketch was busy, with the next
+  characters already buffered, cannot be seen.  Call `task()` often.
+- The response time-out (Serial Line V1.02, 2.4.1) starts when `send()` returns.
+  With `MODBUS_RTU_BACKGROUND_TX=1` that is before the frame has left, so the
+  time-out also covers the transmission (about 290 ms for 253 bytes at 9600).
 - TCP uses MBAP; unit id is preserved for gateways.
 - TLS is the same PDU layer over a TLS `Port`; experimental, not certified as
   MODBUS/TCP Security.

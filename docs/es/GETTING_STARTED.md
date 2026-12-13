@@ -30,6 +30,9 @@ esta guía en [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
 - El IDE de Arduino 2, con el paquete de tus placas instalado (ESP32, ESP8266 o STM32 se
   agregan en *Herramientas → Placa → Gestor de placas*).
 
+**Probado en placa:** parte A con una STM32F411 de esclavo y una ESP32-S3 de maestro; A6 con un
+Nano de esclavo; parte B con una ESP32-S3 de esclavo y una ESP32-CAM de maestro.
+
 **Tres cosas del IDE que vas a usar**
 
 - **Cargar un sketch:** elegí tu placa en *Herramientas → Placa* y su puerto en
@@ -102,7 +105,7 @@ Después:
 - **A con A y B con B** entre los dos módulos, con los dos cables trenzados entre sí.
 - **GND con GND** entre las dos placas.
 - Una resistencia de 120 ohm entre A y B **en cada punta** del par.  Muchos módulos ya la
-  traen: es una resistencia chica marcada **121**.
+  traen: es una resistencia chica marcada **121**.  Si tu módulo la trae, no agregues otra.
 - **La dirección del módulo.**  Un módulo que solo tiene RX, TX, VCC y GND cambia de dirección
   solo: no hay nada que hacer.  Un módulo MAX485 tiene dos pines más, DE y RE: unilos,
   conectalos a un pin libre de la placa (por ejemplo el 2) y escribí ese pin en `MB_DE_PIN`,
@@ -601,7 +604,7 @@ Nano, ESP8266) no tiene consola: ahí el resultado lo muestra el LED de la placa
 
 Alimentá las dos placas.  Lo que tenés que ver:
 
-- **El LED del esclavo parpadea una vez por segundo.**  El maestro escribe la bobina 0 y el
+- **El LED del esclavo cambia cada segundo** (un segundo prendido, uno apagado).  El maestro escribe la bobina 0 y el
   esclavo la convierte en su LED.  En algunas placas el LED de la placa no es un LED común (en
   una ESP32-S3 DevKit es un LED RGB que puede no responder): si el tuyo no parpadea, poné un
   LED con una resistencia de 330 ohm entre un pin libre y GND, y escribí ese pin en `MB_LED`
@@ -1442,7 +1445,7 @@ mismo renglón que en la parte A, una vez por segundo:
 registros: 41 40 41 1234   bobinas: 1 1 0 1   escrituras aceptadas: si
 ```
 
-y el LED del esclavo parpadea una vez por segundo.  Mientras se conecta, los primeros
+y el LED del esclavo cambia cada segundo.  Mientras se conecta, los primeros
 renglones pueden decir `sin conexion`, `el esclavo no contesta` o `escrituras aceptadas: no`;
 a los pocos segundos todos dicen `si`.
 

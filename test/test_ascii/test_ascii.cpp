@@ -203,6 +203,33 @@ static void test_ascii_half_byte_is_rejected() {
     TEST_ASSERT_NOT_NULL(goodPort.receive());
 }
 
+// SL 2.5.2.1: each byte is two characters.  If one character in the middle cannot
+// be written, the frame did not go out and send() reports it.
+class FailingStream : public FakeStream {
+  public:
+    size_t write(uint8_t value) override {
+        if (++count == failAt) return 0;
+        return FakeStream::write(value);
+    }
+    using FakeStream::write;
+    int count = 0;
+    int failAt = 0;
+};
+
+static void test_ascii_send_fails_when_a_character_is_not_written() {
+    FailingStream stream;
+    FakeStream sink;
+    stream.peer = &sink;
+    stream.failAt = 4;                      // ':' + unit (2) + first PDU char
+    AsciiPort port(stream);
+    Frame f;
+    f.unit = 1;
+    f.size = 5;
+    f.pdu[0] = 0x03; f.pdu[1] = 0; f.pdu[2] = 0; f.pdu[3] = 0; f.pdu[4] = 1;
+    TEST_ASSERT_FALSE(port.send(f));
+    TEST_ASSERT_EQUAL_UINT32(0, port.stats().txFrames);
+}
+
 static void test_ascii_de_polarity() {
     extern int g_rtuLastPinValue;
     extern int g_rtuLastPinNumber;
@@ -283,6 +310,7 @@ int main(int, char**) {
     RUN_TEST(test_ascii_bad_lrc_is_ignored);
     RUN_TEST(test_ascii_cr_only_before_delimiter);
     RUN_TEST(test_ascii_half_byte_is_rejected);
+    RUN_TEST(test_ascii_send_fails_when_a_character_is_not_written);
     RUN_TEST(test_ascii_de_polarity);
     RUN_TEST(test_ascii_receiver_enable_follows_de);
     RUN_TEST(test_ascii_receiver_enable_can_be_active_high);

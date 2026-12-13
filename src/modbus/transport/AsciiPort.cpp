@@ -49,10 +49,11 @@ int8_t AsciiPort::hexValue(char c) {
     if (c >= 'a' && c <= 'f') return static_cast<int8_t>(c - 'a' + 10);
     return -1;
 }
-void AsciiPort::writeHex(Stream& stream, uint8_t value) {
+bool AsciiPort::writeHex(Stream& stream, uint8_t value) {
+    // SL 2.5.2.1: each byte is two characters; both must go out.
     static const char digits[] = "0123456789ABCDEF";
-    stream.write(static_cast<uint8_t>(digits[value >> 4]));
-    stream.write(static_cast<uint8_t>(digits[value & 0x0F]));
+    if (stream.write(static_cast<uint8_t>(digits[value >> 4])) != 1) return false;
+    return stream.write(static_cast<uint8_t>(digits[value & 0x0F])) == 1;
 }
 void AsciiPort::resetFrame() {
     decodedCount_ = 0;
@@ -232,11 +233,9 @@ bool AsciiPort::send(const Frame& frame) {
     driveDriverLines(true);
     if (dePin_ >= 0 || rePin_ >= 0) delayMicroseconds(50);
     bool ok = stream_.write(static_cast<uint8_t>(':')) == 1;
-    if (ok) writeHex(stream_, frame.unit);
-    if (ok) {
-        for (uint16_t i = 0; i < frame.size; ++i) writeHex(stream_, frame.pdu[i]);
-    }
-    if (ok) writeHex(stream_, check);
+    if (ok) ok = writeHex(stream_, frame.unit);
+    for (uint16_t i = 0; ok && i < frame.size; ++i) ok = writeHex(stream_, frame.pdu[i]);
+    if (ok) ok = writeHex(stream_, check);
     if (ok) ok = stream_.write(static_cast<uint8_t>('\r')) == 1;
     if (ok) ok = stream_.write(endDelimiter_) == 1;
     stream_.flush();

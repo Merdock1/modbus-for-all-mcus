@@ -170,6 +170,7 @@ class Client {
     Pending* match(const Frame& response);
     void complete(Pending& pending, Result result, const Frame& response);
     bool restartDevicePage(Pending& pending);
+    uint16_t allocateTransactionId();
     Port& port_;
     Clock clock_;
     uint32_t timeoutMs_;
@@ -181,10 +182,11 @@ class Client {
     Result lastError_ = Result::Ok;
     uint8_t lastException_ = 0;
     // SL 2.4.1, figure 7: after a broadcast the master waits a turnaround delay
-    // before the next request, counted from the end of the transmission.  0 means
-    // "not waiting" (a start at clock 0 is stored as 1), so millis() wrapping
-    // never reads as "still waiting" and no extra byte is spent on a flag.
+    // before the next request, counted from the end of the transmission.  An
+    // explicit flag keeps every clock value valid (0 included) and lets millis()
+    // wrap without ever reading as "still waiting".
     uint32_t turnaroundStart_ = 0;
+    bool turnaroundActive_ = false;
 };
 }  // inline namespace MODBUS_ABI
 }
