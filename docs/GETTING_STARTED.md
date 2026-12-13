@@ -28,6 +28,14 @@ Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`,
 - The Arduino IDE 2, with the package of your boards installed (ESP32, ESP8266 or STM32 come
   from *Tools → Board → Boards Manager*).
 
+**Three things of the IDE you will use**
+
+- **Upload a sketch:** pick your board in *Tools → Board* and its port in *Tools → Port*, and
+  press **Upload** (the arrow).
+- **Serial monitor:** *Tools → Serial Monitor*; the speed is chosen at the bottom right (in
+  this guide, 115200).
+- **Open an example:** *File → Examples → Modbus for All MCUs*.
+
 **Install the library**
 
 1. On the library's GitHub page, *Code → Download ZIP*.
@@ -88,14 +96,15 @@ Then:
 
 - **A to A and B to B** between the two modules, with the two wires twisted together.
 - **GND to GND** between the two boards.
-- A 120 ohm resistor between A and B **at each end** of the pair (skip it if the module
-  already has it).
+- A 120 ohm resistor between A and B **at each end** of the pair.  Many modules already have
+  it: a small resistor marked **121**.
 - **The module's direction.**  A module with only RX, TX, VCC and GND changes direction by
   itself: nothing to do.  A MAX485 module has two more pins, DE and RE: join them, connect
   them to a free pin of the board (for example pin 2) and write that pin in `MB_DE_PIN`, in
   the settings of both sketches.  With `-1` a MAX485 never transmits.
-- An ESP32 or an STM32 works at 3.3 V: give it a module that works at 3.3 V.  Never join a
-  5 V board and a 3.3 V board directly; between them go the RS-485 modules.
+- **Power for each module:** VCC to the 5 V of its board (to the 3.3 V on an ESP32 or an
+  STM32, with a 3.3 V module such as MAX3485 or SP3485) and GND to GND.  Never join a 5 V board and a
+  3.3 V board directly: the modules go between them.
 
 On a Uno or a Nano, pins 0 and 1 are also the USB cable.  **Unplug the module's RO wire while
 you upload**, and plug it back afterwards.  If you want the serial monitor while the bus
@@ -143,15 +152,17 @@ port of the table in A1, so the same sketch works on every board:
 ```
 
 **Step 3 — where the registers live, and their names.**  The registers and the coils are two
-ordinary arrays of your program.  There is no function that "writes a register":
-`registros[0] = 7;` *is* writing holding register 0.  Coils are kept in `uint16_t` too, one
-per element, each 0 or 1.
+ordinary arrays of your program: `registros[0] = 7;` *is* writing holding register 0.  Coils
+are `uint16_t` too, one per element, holding 0 or 1.
 
-Numbers are easy to mix up, so the map gets names.  Each `enum` line numbers its names from 0:
-`REG_SEGUNDOS` is 0, `REG_ESCRITURAS` is 1, and so on, and the last one (`REG_TOTAL`) is how
-many there are.  `segundos` and `escrituras` are *references*: other names for
-`registros[0]` and `registros[1]`, the same memory, no extra RAM.  `led` does the same for
-coil 0 and reads like a `bool`.  `listo` will say whether `setup()` went well.
+To avoid mixing up numbers, the map gets names:
+
+- the `enum` counts from 0 (`REG_SEGUNDOS` = 0, `REG_ESCRITURAS` = 1…) and `REG_TOTAL` is how
+  many there are;
+- `segundos` and `escrituras` are other names for `registros[0]` and `registros[1]`
+  (*references*: the same memory);
+- `led` is coil 0, read as a `bool`;
+- `listo` says whether `setup()` went well.
 
 ```cpp
 // The map by name: each name is the address of one register or one coil.
@@ -185,9 +196,9 @@ void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
 
 **Step 6 — `setup()`.**  Hand the two arrays to the slave (address of the first one, the
 array, how many), register the optional function, and open the port.  `holding()`, `coils()`
-and `begin()` answer `true` when all went right; `listo` keeps the result of all three.  `SERIAL_8E1` is 8 data
-bits, **even parity**, 1 stop bit: the default of the Modbus serial specification.  An ESP32
-also needs its two pins here.
+and `begin()` answer `true` when they went right, and `listo` keeps all three.  `SERIAL_8E1` is
+8 data bits, **even parity** and 1 stop bit: the default format of Modbus serial.  On an ESP32
+its two pins go here too.
 
 ```cpp
 void setup() {
@@ -206,11 +217,10 @@ void setup() {
 ```
 
 **Step 7 — `loop()`.**  If `setup()` failed, the LED blinks fast and the slave does not
-answer (see A5); the blink is timed with `millis()`, never with `delay()`.  Otherwise `task()`
-answers the master: everything that travels on the wire happens inside it, so it must run on
-every pass and nothing may block `loop()`.  The other two lines are your program: it
-**publishes** a value by assigning it, and **uses** what the master wrote by reading it, both
-by name.
+answer (see A5).  Otherwise `task()` serves the master.  It must run on every pass, so nothing
+in `loop()` may sit waiting: that is why there is no `delay()`.  The other two lines are your
+program: **publishing** a value is assigning it, and **using** what the master wrote is reading
+it.
 
 ```cpp
 void loop() {
@@ -351,15 +361,14 @@ to ask, so it must match the slave's.  `MB_PERIODO` is how often the master asks
 #define MB_PERIODO 1000      // milliseconds between two rounds of questions
 ```
 
-**Step 2 — where the answers land, and what to send.**  The same names as the slave's map,
-so both sketches speak of `REG_VALOR` and not of "register 2".  Four arrays: two receive what
-the master reads, two hold what it writes; `valor` and `otroValor` are names for the two
-values it writes.  On the master side coils are `bool`.
+**Step 2 — where the answers land, and what to send.**  The same names as the slave
+(`REG_VALOR`, not "register 2").  Four arrays: two receive what is read and two hold what is
+written.  `valor` and `otroValor` are the two values it writes.  On the master coils are
+`bool`.
 
-The index of an array counts from the first address it is tied to, not from 0 in the slave:
-`aEscribir` has only two elements, and `writeHolding()` in step 4 ties them to registers 2
-and 3, so `aEscribir[0]` goes to register 2 and `aEscribir[1]` to register 3.
-`aEscribir[2]` does not exist: writing it would overwrite other memory of the program.
+**Mind the indexes:** `aEscribir` has two elements and step 4 ties it to registers 2 and 3.
+So `aEscribir[0]` goes to register 2 and `aEscribir[1]` to register 3.  `aEscribir[2]` does
+not exist.
 
 ```cpp
 // The slave's map by name: the same names as in the slave sketch.
@@ -382,10 +391,9 @@ ModbusRtuMaster maestro(MB_SERIAL, MB_DE_PIN);
 ```
 
 **Step 4 — describe the questions once, in `setup()`.**  Each call adds a *line* to a table:
-which unit, which first address, how many, which array, and every how many milliseconds.
-Nothing is sent here.  Each call answers the number of its line, or `-1` if the table is
-full; `begin()` answers `true` if the port opened.  `listo` collects all of it.  The table
-holds four lines by default; to grow it see `MODBUS_EASY_POLLS` in [API.md](API.md).
+unit, first address, how many, array, and every how many milliseconds.  Nothing is sent yet.
+Each call returns its line number, or `-1` if the table is full (it has 4 lines; for more,
+`MODBUS_EASY_POLLS` in [API.md](API.md)).  `listo` collects it all.
 
 ```cpp
     lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
@@ -397,10 +405,9 @@ holds four lines by default; to grow it see `MODBUS_EASY_POLLS` in [API.md](API.
 ```
 
 **Step 5 — `loop()`.**  If `setup()` failed, the LED blinks fast and nothing is sent.
-Otherwise `task()` sends the questions, one at a time, and stores each answer
-in its array.  To write a new value you only change the array: the next turn of its line
-takes it.  `ok(line)` says whether the last answer of that line arrived.  The console line is
-printed once a second with `millis()`, never with `delay()`.
+Otherwise `task()` sends the questions one at a time and stores each answer in its array.  To
+write another value, change the array: the next turn of its line takes it.  `ok(line)` says
+whether the last answer of that line arrived right.
 
 ```cpp
 void loop() {
@@ -610,7 +617,7 @@ Go down this list in order; most problems are in the first three lines.
 
 | You see | Check |
 |---|---|
-| a LED blinks fast, several times a second | `setup()` of that board failed.  On the slave: `holding()` or `coils()` got more arrays than the library has room for (see `MODBUS_EASY_BLOCKS` in [API.md](API.md)) or two arrays that share addresses; on the master: more lines than the table holds (`MODBUS_EASY_POLLS`).  With the sketches as they come it does not happen. |
+| a LED blinks fast, several times a second | `setup()` of that board failed.  With the sketches as they come it does not happen.  If you changed them: on the slave, too many arrays or two that share addresses (`MODBUS_EASY_BLOCKS`); on the master, more than 4 lines (`MODBUS_EASY_POLLS`).  See [API.md](API.md). |
 | `unit 1 does not answer` | GND joined between the boards; A to A and B to B (try swapping them: it is the most common mistake); the module powered. |
 | still no answer | The same `MB_BAUD` and the same serial format on both (`SERIAL_8E1` as in A2 and A3; `SERIAL_8N1` on every device in A6); the master's `MB_UNIT` equal to the slave's. |
 | works with the USB cable out, not with it in | On a Uno or a Nano, pins 0 and 1 are shared with USB: the serial monitor must stay closed and the module's RO wire out while uploading.  To keep the monitor, see A6. |
@@ -967,11 +974,10 @@ the bus is at 8N1, and, with a MAX485, that DE and RE are joined.
   `REG_TEMPERATURA`.  The array and `holding()` grow by themselves, because they use
   `REG_TOTAL`.  On the master add the same name in the same place.
 - **Registers that are not next to each other (reading and writing):** Modbus reads and writes
-  ranges in a row (a first address and a count, MODBUS Application Protocol V1.1b3, 6.3 and
-  6.12), and if the range touches an address the device does not have, the device answers
-  exception 02 to all of it.  Many real devices keep their registers apart (voltage in 0,
-  current in 6, setpoint in 12…).  The way is one line per register, or per group in a row,
-  each with its own variable and its own address:
+  ranges in a row: a first address and a count (MODBUS Application Protocol V1.1b3, 6.3 and
+  6.12).  If the range includes an address the device does not have, it answers an error
+  (exception 02).  For registers kept apart (voltage in 0, current in 6, setpoint in 12…), one
+  line per register:
 
   ```cpp
   uint16_t tension = 0, corriente = 0;   // registers 0 and 6 of the device: read
@@ -989,16 +995,14 @@ the bus is at 8N1, and, with a MAX485, that DE and RE are joined.
   maestro.request(lineaConsigna);   // pending(lineaConsigna) is true until it is answered
   ```
 
-  `&tension` is the address of the variable: an array of one element.  Registers that *are*
-  in a row (say 40 and 41) go in one line with an array of two.  Each line is a question of
-  its own on the bus.  Reading one range that covers the gaps works only if the device's
-  manual says it answers those addresses.  The table holds four lines, and this example uses
-  them all, so it is a sketch of its own, not an addition to the master of this guide; for
-  more lines, `MODBUS_EASY_POLLS` as a build option (`build_flags`), never as a `#define` in
-  the sketch ([AVR.md](AVR.md) explains why).  `examples/EasyRtuMaster` sends an on-demand
-  write with retries.  There is also `maestro.client().writeSingle(MB_UNIT, 12, 500)`
-  (function 06): it does not use the table, answers `false` while another question is on the
-  bus (try again on the next pass) and tells the result in a callback; see [API.md](API.md).
+  - `&tension` is the address of the variable: it works as an array of one.
+  - Registers in a row (say 40 and 41) go together in one line, with an array of two.
+  - This example uses the 4 lines of the table: it is a sketch of its own, not an addition to
+    the master of this guide.  For more lines, `MODBUS_EASY_POLLS` as a build option
+    (`build_flags`), not as a `#define` in the sketch ([AVR.md](AVR.md)).
+  - One write without the table: `maestro.client().writeSingle(MB_UNIT, 12, 500)` (function
+    06).  It returns `false` if the bus is busy: try again on the next pass.  See
+    [API.md](API.md).
 - **Other kinds of data:** `esclavo.inputs()` for input registers (the master can only read
   them) and `esclavo.discretes()` for discrete inputs (bits the master can only read).
 - **Next examples:** `SlaveReadWrite` and `MasterReadWrite` do the same with real inputs and
@@ -1422,10 +1426,9 @@ same line as in part A appears once a second:
 registers: 41 40 41 1234   coils: 1 1 0 1   writes accepted: yes
 ```
 
-and the slave's LED blinks once a second.  The first lines may say `not connected` or
-`the slave does not answer`, and the first answer may show `writes accepted: no`, while the
-connection opens and the first writes go out; after a few seconds every line says `yes`.  As
-in part A, a number may repeat or jump by two now and then.
+and the slave's LED blinks once a second.  While it connects, the first lines may say
+`not connected`, `the slave does not answer` or `writes accepted: no`; after a few seconds
+every line says `yes`.
 
 ## B5. If it does not work
 
@@ -1449,5 +1452,5 @@ mbpoll -m rtu -a 1 -b 9600 -P even -0 -t 4 -r 0 -c 4 -1 /dev/ttyUSB0       # RTU
 mbpoll -m tcp -a 255 -0 -t 0 -r 0 -1 192.168.1.50 1                          # write 1 to coil 0
 ```
 
-On an RS-485 bus there must be only one master: unplug the master board while the computer
-asks.
+On Windows the port is not `/dev/ttyUSB0` but `COM3` or the one Device Manager shows.  On an
+RS-485 bus there must be only one master: unplug the master board while the computer asks.

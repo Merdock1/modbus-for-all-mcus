@@ -6,6 +6,11 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Docs: getting-started guide and README reviewed for beginners.**  Shorter steps; how to
+  upload, open the serial monitor and open an example; how to power the RS-485 module (5 V or
+  3.3 V, with MAX3485/SP3485 for 3.3 V boards); the built-in 120 ohm resistor marked 121; the
+  COM port on Windows; the README points to the guide first and lists functions 07, 0B, 0C
+  and 11 as serial line only.
 - **Changed: over TCP the server answers functions 07, 11 (0x0B), 12 (0x0C) and 17 (0x11)
   with exception 01.**  MODBUS Application Protocol V1.1b3, 6.7, 6.9, 6.10 and 6.13, marks
   them "Serial Line only"; a device that follows the standard will not send them over TCP.

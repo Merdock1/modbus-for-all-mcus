@@ -4,6 +4,10 @@ Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **T
 (later) **Modbus/TCP Security**, with **server**, **client**, **gateway** and
 **aggregator** built from small modules.
 
+**First time?**  Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md): a slave and
+a master step by step, over RS-485 and over WiFi.  The six finished sketches are among the
+examples.
+
 > Status: **5.0.0-beta.3**. Core, services, RTU and TCP transports are
 > implemented; **190 host tests** (187 distinct) cover RTU/ASCII/TCP byte-level transports,
 > server, client, gateway, aggregator, application write policy, authorization
@@ -40,14 +44,10 @@ Every public function code of the Modbus specification (*MODBUS Application Prot
 section 5.1) is implemented, as a slave and as a master.  The only one left out is 43/13
 (CANopen), which answers exception 01.
 
-**First time?**  [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) builds a slave and a
-master step by step, over RS-485 and over WiFi, with the four finished sketches among the
-examples.
-
 New to Modbus?  [docs/FUNCTION_CODES.md](docs/FUNCTION_CODES.md) goes through the functions one
 by one, with the bytes of each example in the specification.
 [docs/CONFORMANCE.md](docs/CONFORMANCE.md) has the run of the official conformance checks on
-real boards: 72 of 72 over TCP and over RTU.
+real boards, over TCP and over RTU.
 
 | FC | Hex | Name | In the slave | Master call |
 |---|---|---|---|---|
@@ -74,6 +74,9 @@ real boards: 72 of 72 over TCP and over RTU.
 - **always**: the register bank answers it; there is nothing to write.
 - **needs hooks**: the answer is not a register, so the sketch supplies it in a small class
   derived from `modbus::DeviceHooks`.  Without hooks the slave answers exception 01.
+- **serial line only** (07, 0B, 0C, 11): the specification defines them for serial line
+  (APP 6.7, 6.9, 6.10, 6.13), so over TCP the slave answers exception 01.  A gateway does
+  forward them to a serial slave.
 - **build option**: compiled in by default on ESP8266, ESP32 and STM32, and compiled out by
   default on boards with 2 KB of RAM (Uno, Nano), where it answers exception 01.  How to turn
   it on, and what each one costs in bytes, is in [docs/AVR.md](docs/AVR.md).

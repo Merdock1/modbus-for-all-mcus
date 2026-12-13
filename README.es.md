@@ -4,6 +4,10 @@ Librería Modbus modular para MCU del ecosistema Arduino: **RTU**, **ASCII**, **
 **TLS experimental**, con **servidor**, **cliente**, **gateway** y
 **agregador** construidos sobre módulos pequeños.
 
+**¿Primera vez?**  Empezá por [docs/es/GETTING_STARTED.md](docs/es/GETTING_STARTED.md): un
+esclavo y un maestro paso a paso, por RS-485 y por WiFi.  Los seis sketches terminados están
+entre los ejemplos.
+
 > Estado: **5.0.0-beta.3**. El servidor y el cliente RTU base entran en un
 > Arduino Nano (2 KB RAM); ver [docs/AVR.md](docs/AVR.md).  TLS cliente y servidor ESP8266 están en fase experimental; ASCII ya está
 > implementado.  La línea 4.x es otra base de código: vive en
@@ -31,14 +35,10 @@ Están implementados todos los códigos de función públicos de la especificaci
 (*MODBUS Application Protocol V1.1b3*, sección 5.1), como esclavo y como maestro.  El único
 que queda afuera es 43/13 (CANopen), que responde excepción 01.
 
-**¿Primera vez?**  [docs/es/GETTING_STARTED.md](docs/es/GETTING_STARTED.md) arma un esclavo y
-un maestro paso a paso, por RS-485 y por WiFi, y los cuatro sketches terminados están entre
-los ejemplos.
-
 ¿Recién llegás a Modbus?  [docs/es/FUNCTION_CODES.md](docs/es/FUNCTION_CODES.md) recorre las
 funciones una por una, con los bytes de cada ejemplo de la especificación.
 [docs/es/CONFORMANCE.md](docs/es/CONFORMANCE.md) tiene la corrida de las comprobaciones
-oficiales de conformidad en placas reales: 72 de 72 por TCP y por RTU.
+oficiales de conformidad en placas reales, por TCP y por RTU.
 
 | FC | Hex | Nombre | En el esclavo | Llamada del maestro |
 |---|---|---|---|---|
@@ -65,6 +65,9 @@ oficiales de conformidad en placas reales: 72 de 72 por TCP y por RTU.
 - **siempre**: lo responde el banco de registros; no hay nada que escribir.
 - **necesita ganchos** (*hooks*): la respuesta no es un registro, así que el sketch la da en una
   clase chica derivada de `modbus::DeviceHooks`.  Sin ganchos el esclavo responde excepción 01.
+- **solo línea serie** (07, 0B, 0C, 11): la especificación las define para línea serie
+  (APP 6.7, 6.9, 6.10, 6.13), así que por TCP el esclavo contesta excepción 01.  Una pasarela
+  sí las reenvía a un esclavo serie.
 - **opción de compilación**: viene compilada por defecto en ESP8266, ESP32 y STM32, y apagada
   por defecto en las placas con 2 KB de RAM (Uno, Nano), donde responde excepción 01.  Cómo
   encenderla, y cuánto cuesta cada una en bytes, está en [docs/es/AVR.md](docs/es/AVR.md).

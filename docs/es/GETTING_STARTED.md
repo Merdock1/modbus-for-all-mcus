@@ -30,6 +30,14 @@ esta guía en [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
 - El IDE de Arduino 2, con el paquete de tus placas instalado (ESP32, ESP8266 o STM32 se
   agregan en *Herramientas → Placa → Gestor de placas*).
 
+**Tres cosas del IDE que vas a usar**
+
+- **Cargar un sketch:** elegí tu placa en *Herramientas → Placa* y su puerto en
+  *Herramientas → Puerto*, y apretá **Subir** (la flecha).
+- **Monitor serie:** *Herramientas → Monitor serie*; abajo a la derecha elegís la velocidad
+  (en esta guía, 115200).
+- **Abrir un ejemplo:** *Archivo → Ejemplos → Modbus for All MCUs*.
+
 **Instalar la librería**
 
 1. En la página de GitHub de la librería, *Code → Download ZIP*.
@@ -93,14 +101,15 @@ Después:
 
 - **A con A y B con B** entre los dos módulos, con los dos cables trenzados entre sí.
 - **GND con GND** entre las dos placas.
-- Una resistencia de 120 ohm entre A y B **en cada punta** del par (si el módulo ya la trae,
-  no hace falta).
+- Una resistencia de 120 ohm entre A y B **en cada punta** del par.  Muchos módulos ya la
+  traen: es una resistencia chica marcada **121**.
 - **La dirección del módulo.**  Un módulo que solo tiene RX, TX, VCC y GND cambia de dirección
   solo: no hay nada que hacer.  Un módulo MAX485 tiene dos pines más, DE y RE: unilos,
   conectalos a un pin libre de la placa (por ejemplo el 2) y escribí ese pin en `MB_DE_PIN`,
   en los ajustes de los dos sketches.  Con `-1` un MAX485 nunca transmite.
-- Un ESP32 o un STM32 trabajan a 3,3 V: usá un módulo que funcione a 3,3 V.  Nunca unas
-  directamente una placa de 5 V con una de 3,3 V; entre ellas van los módulos RS-485.
+- **Alimentación de cada módulo:** VCC al 5 V de su placa (al 3,3 V en un ESP32 o un STM32,
+  con un módulo de 3,3 V, como MAX3485 o SP3485) y GND al GND.  Nunca unas directamente una placa de 5 V
+  con una de 3,3 V: entre ellas van los módulos.
 
 En un Uno o un Nano, los pines 0 y 1 son también el cable USB.  **Desconectá el cable RO del
 módulo mientras cargás el programa**, y volvé a conectarlo después.  Si querés el monitor
@@ -149,15 +158,17 @@ las placas:
 ```
 
 **Paso 3 — dónde viven los registros, y sus nombres.**  Los registros y las bobinas son dos
-arreglos comunes de tu programa.  No hay una función que "escriba un registro":
-`registros[0] = 7;` *es* escribir el registro holding 0.  Las bobinas también se guardan en
-`uint16_t`, una por elemento, cada una 0 o 1.
+arreglos comunes de tu programa: `registros[0] = 7;` *es* escribir el registro holding 0.  Las
+bobinas también son `uint16_t`, una por elemento, con 0 o 1.
 
-Los números se confunden fácil, así que el mapa lleva nombres.  Cada renglón `enum` numera sus
-nombres desde 0: `REG_SEGUNDOS` es 0, `REG_ESCRITURAS` es 1, y así, y el último (`REG_TOTAL`)
-es cuántos hay.  `segundos` y `escrituras` son *referencias*: otros nombres para
-`registros[0]` y `registros[1]`, la misma memoria, sin RAM de más.  `led` hace lo mismo con la
-bobina 0 y se lee como un `bool`.  `listo` va a decir si `setup()` salió bien.
+Para no confundir números, el mapa lleva nombres:
+
+- el `enum` numera desde 0 (`REG_SEGUNDOS` = 0, `REG_ESCRITURAS` = 1…) y `REG_TOTAL` es
+  cuántos hay;
+- `segundos` y `escrituras` son otros nombres para `registros[0]` y `registros[1]`
+  (*referencias*: la misma memoria);
+- `led` es la bobina 0, leída como un `bool`;
+- `listo` dice si `setup()` salió bien.
 
 ```cpp
 // El mapa con nombres: cada nombre es la dirección de un registro o de una bobina.
@@ -191,10 +202,9 @@ void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
 
 **Paso 6 — `setup()`.**  Le pasás los dos arreglos al esclavo (dirección del primero, el
 arreglo, cuántos), registrás la función opcional y abrís el puerto.  `holding()`, `coils()` y
-`begin()` contestan `true` si todo salió bien; `listo` guarda el resultado de las tres.
-`SERIAL_8E1` es 8 bits
-de datos, **paridad par**, 1 bit de parada: el valor por defecto de la especificación de
-Modbus serie.  Un ESP32 necesita además acá sus dos pines.
+`begin()` contestan `true` si salió bien, y `listo` guarda las tres.  `SERIAL_8E1` es 8 bits
+de datos, **paridad par** y 1 bit de parada: el formato por defecto de Modbus serie.  En un
+ESP32 acá van también sus dos pines.
 
 ```cpp
 void setup() {
@@ -213,11 +223,9 @@ void setup() {
 ```
 
 **Paso 7 — `loop()`.**  Si `setup()` falló, el LED parpadea rápido y el esclavo no contesta
-(ver A5); el parpadeo se mide con `millis()`, nunca con `delay()`.  Si no, `task()` le
-contesta al maestro: todo lo que viaja por el cable pasa adentro de ella, así que tiene que
-correr en cada vuelta y nada puede trabar `loop()`.  Las otras dos líneas son tu programa:
-**publica** un valor asignándolo, y **usa** lo que escribió el maestro leyéndolo, los dos por
-su nombre.
+(ver A5).  Si no, `task()` atiende al maestro.  Tiene que correr en cada vuelta, así que nada
+en `loop()` puede quedarse esperando: por eso no hay `delay()`.  Las otras dos líneas son tu
+programa: **publicar** un valor es asignarlo, y **usar** lo que escribió el maestro es leerlo.
 
 ```cpp
 void loop() {
@@ -360,15 +368,14 @@ cuánto pregunta el maestro.
 #define MB_PERIODO 1000      // milisegundos entre dos rondas de preguntas
 ```
 
-**Paso 2 — dónde llegan las respuestas y qué se manda.**  Los mismos nombres que el mapa del
-esclavo, así los dos sketches hablan de `REG_VALOR` y no del "registro 2".  Cuatro arreglos:
-dos reciben lo que el maestro lee, dos guardan lo que escribe; `valor` y `otroValor` son
-nombres para los dos valores que escribe.  Del lado del maestro las bobinas son `bool`.
+**Paso 2 — dónde llegan las respuestas y qué se manda.**  Los mismos nombres del esclavo
+(`REG_VALOR`, no "registro 2").  Cuatro arreglos: dos reciben lo que se lee y dos guardan lo
+que se escribe.  `valor` y `otroValor` son los dos valores que escribe.  En el maestro las
+bobinas son `bool`.
 
-El índice de un arreglo cuenta desde la primera dirección a la que está atado, no desde el 0
-del esclavo: `aEscribir` tiene solo dos elementos, y `writeHolding()` del paso 4 los ata a los
-registros 2 y 3, así que `aEscribir[0]` va al registro 2 y `aEscribir[1]` al registro 3.
-`aEscribir[2]` no existe: escribirlo pisaría otra memoria del programa.
+**Ojo con los índices:** `aEscribir` tiene dos elementos y en el paso 4 se ata a los registros
+2 y 3.  Entonces `aEscribir[0]` va al registro 2 y `aEscribir[1]` al registro 3.
+`aEscribir[2]` no existe.
 
 ```cpp
 // El mapa del esclavo con nombres: los mismos que en el sketch del esclavo.
@@ -391,11 +398,9 @@ ModbusRtuMaster maestro(MB_SERIAL, MB_DE_PIN);
 ```
 
 **Paso 4 — describir las preguntas una vez, en `setup()`.**  Cada llamada agrega una *línea*
-a una tabla: qué unidad, qué primera dirección, cuántos, qué arreglo y cada cuántos
-milisegundos.  Acá no se manda nada.  Cada llamada contesta el número de su línea, o `-1` si
-la tabla está llena; `begin()` contesta `true` si se abrió el puerto.  `listo` junta todo eso.
-La tabla tiene cuatro líneas por defecto; para agrandarla mirá `MODBUS_EASY_POLLS` en
-[API.md](API.md).
+a una tabla: unidad, primera dirección, cuántos, arreglo y cada cuántos milisegundos.  Acá
+todavía no se manda nada.  Cada llamada devuelve su número de línea, o `-1` si la tabla está
+llena (tiene 4 líneas; para más, `MODBUS_EASY_POLLS` en [API.md](API.md)).  `listo` junta todo.
 
 ```cpp
     lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
@@ -407,10 +412,9 @@ La tabla tiene cuatro líneas por defecto; para agrandarla mirá `MODBUS_EASY_PO
 ```
 
 **Paso 5 — `loop()`.**  Si `setup()` falló, el LED parpadea rápido y no se manda nada.  Si
-no, `task()` manda las preguntas, de a una, y guarda cada respuesta en su
-arreglo.  Para escribir un valor nuevo solo cambiás el arreglo: la próxima vuelta de su línea
-lo lleva.  `ok(línea)` dice si llegó la última respuesta de esa línea.  El renglón de la
-consola se muestra una vez por segundo con `millis()`, nunca con `delay()`.
+no, `task()` manda las preguntas de a una y guarda cada respuesta en su arreglo.  Para escribir
+otro valor, cambiás el arreglo: la próxima vuelta de su línea lo lleva.  `ok(línea)` dice si la
+última respuesta de esa línea llegó bien.
 
 ```cpp
 void loop() {
@@ -623,7 +627,7 @@ Recorré esta lista en orden; la mayoría de los problemas están en las tres pr
 
 | Ves | Revisá |
 |---|---|
-| un LED parpadea rápido, varias veces por segundo | Falló `setup()` de esa placa.  En el esclavo: `holding()` o `coils()` recibieron más arreglos de los que la librería tiene lugar (ver `MODBUS_EASY_BLOCKS` en [API.md](API.md)) o dos arreglos que comparten direcciones; en el maestro: más líneas de las que entran en la tabla (`MODBUS_EASY_POLLS`).  Con los sketches como vienen no pasa. |
+| un LED parpadea rápido, varias veces por segundo | Falló `setup()` en esa placa.  Con los sketches como vienen no pasa.  Si los cambiaste: en el esclavo, demasiados arreglos o dos que comparten direcciones (`MODBUS_EASY_BLOCKS`); en el maestro, más de 4 líneas (`MODBUS_EASY_POLLS`).  Ver [API.md](API.md). |
 | `la unidad 1 no contesta` | GND unido entre las placas; A con A y B con B (probá invertirlos: es el error más común); el módulo alimentado. |
 | sigue sin contestar | La misma `MB_BAUD` y el mismo formato serie en las dos (`SERIAL_8E1` como en A2 y A3; `SERIAL_8N1` en todos los equipos en A6); la `MB_UNIT` del maestro igual a la del esclavo. |
 | anda sin el cable USB y no con él | En un Uno o un Nano los pines 0 y 1 se comparten con el USB: el monitor serie tiene que estar cerrado y el cable RO del módulo afuera mientras cargás.  Para conservar el monitor, ver A6. |
@@ -983,11 +987,10 @@ equipos del bus estén en 8N1 y, con un MAX485, que DE y RE estén unidos.
   `REG_TEMPERATURA`.  El arreglo y `holding()` crecen solos, porque usan `REG_TOTAL`.  En el
   maestro agregá el mismo nombre en el mismo lugar.
 - **Registros que no están seguidos (lectura y escritura):** Modbus lee y escribe rangos
-  seguidos (una dirección inicial y una cantidad, MODBUS Application Protocol V1.1b3, 6.3 y
-  6.12), y si el rango toca una dirección que el equipo no tiene, el equipo contesta la
-  excepción 02 a todo.  Muchos equipos reales tienen los registros separados (tensión en el 0,
-  corriente en el 6, consigna en el 12…).  La forma es una línea por registro, o por grupo
-  seguido, cada una con su variable y su dirección:
+  seguidos: una dirección inicial y una cantidad (MODBUS Application Protocol V1.1b3, 6.3 y
+  6.12).  Si el rango incluye una dirección que el equipo no tiene, contesta error (excepción
+  02).  Para registros separados (tensión en el 0, corriente en el 6, consigna en el 12…),
+  una línea por registro:
 
   ```cpp
   uint16_t tension = 0, corriente = 0;   // registros 0 y 6 del equipo: se leen
@@ -1005,17 +1008,14 @@ equipos del bus estén en 8N1 y, con un MAX485, que DE y RE estén unidos.
   maestro.request(lineaConsigna);   // pending(lineaConsigna) es true hasta que contesten
   ```
 
-  `&tension` es la dirección de la variable: un arreglo de un elemento.  Los registros que *sí*
-  están seguidos (por ejemplo 40 y 41) van en una línea con un arreglo de dos.  Cada línea es
-  una pregunta aparte en el bus.  Leer un rango que cubra los huecos sirve solo si el manual del
-  equipo dice que contesta esas direcciones.  La tabla tiene cuatro líneas y este ejemplo las
-  usa todas, así que es un sketch aparte, no algo para sumarle al maestro de esta guía; para más
-  líneas, `MODBUS_EASY_POLLS` como opción de compilación (`build_flags`), nunca como `#define`
-  en el sketch ([AVR.md](AVR.md) explica por qué).  `examples/EasyRtuMaster` manda una
-  escritura a pedido con reintentos.  También está `maestro.client().writeSingle(MB_UNIT, 12,
-  500)` (función 06): no usa la tabla, contesta `false` mientras otra pregunta está en el bus
-  (probá de nuevo en la vuelta siguiente) y avisa el resultado en una función de aviso; ver
-  [API.md](API.md).
+  - `&tension` es la dirección de la variable: funciona como un arreglo de uno.
+  - Registros seguidos (por ejemplo 40 y 41) van juntos en una línea, con un arreglo de dos.
+  - Este ejemplo usa las 4 líneas de la tabla: es un sketch aparte, no algo para sumarle al
+    maestro de esta guía.  Para más líneas, `MODBUS_EASY_POLLS` como opción de compilación
+    (`build_flags`), no como `#define` en el sketch ([AVR.md](AVR.md)).
+  - Una sola escritura sin usar la tabla: `maestro.client().writeSingle(MB_UNIT, 12, 500)`
+    (función 06).  Devuelve `false` si el bus está ocupado: probá en la vuelta siguiente.  Ver
+    [API.md](API.md).
 - **Otros tipos de datos:** `esclavo.inputs()` para registros de entrada (el maestro solo
   puede leerlos) y `esclavo.discretes()` para entradas discretas (bits que el maestro solo
   puede leer).
@@ -1442,11 +1442,9 @@ mismo renglón que en la parte A, una vez por segundo:
 registros: 41 40 41 1234   bobinas: 1 1 0 1   escrituras aceptadas: si
 ```
 
-y el LED del esclavo parpadea una vez por segundo.  Los primeros renglones pueden decir
-`sin conexion` o `el esclavo no contesta`, y la primera respuesta puede traer `escrituras
-aceptadas: no`, mientras se abre la conexión y salen las primeras escrituras; a los pocos
-segundos todos los renglones dicen `si`.  Como en la parte A, cada tanto un número se repite
-o salta dos.
+y el LED del esclavo parpadea una vez por segundo.  Mientras se conecta, los primeros
+renglones pueden decir `sin conexion`, `el esclavo no contesta` o `escrituras aceptadas: no`;
+a los pocos segundos todos dicen `si`.
 
 ## B5. Si no funciona
 
@@ -1470,5 +1468,6 @@ mbpoll -m rtu -a 1 -b 9600 -P even -0 -t 4 -r 0 -c 4 -1 /dev/ttyUSB0       # esc
 mbpoll -m tcp -a 255 -0 -t 0 -r 0 -1 192.168.1.50 1                          # escribir 1 en la bobina 0
 ```
 
-En un bus RS-485 tiene que haber un solo maestro: desconectá la placa maestra mientras
-pregunta la computadora.
+En Windows el puerto no es `/dev/ttyUSB0` sino `COM3` o el que muestre el Administrador de
+dispositivos.  En un bus RS-485 tiene que haber un solo maestro: desconectá la placa maestra
+mientras pregunta la computadora.

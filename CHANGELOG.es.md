@@ -2,6 +2,11 @@
 
 ## [Sin publicar]
 
+- **Documentación: guía de primeros pasos y README revisados para principiantes.**  Pasos más
+  cortos; cómo cargar, abrir el monitor serie y abrir un ejemplo; cómo alimentar el módulo
+  RS-485 (5 V o 3,3 V, con MAX3485/SP3485 en placas de 3,3 V); la resistencia de 120 ohm que
+  traen los módulos, marcada 121; el puerto COM en Windows; el README manda primero a la guía y
+  marca las funciones 07, 0B, 0C y 11 como solo de línea serie.
 - **Cambiado: por TCP el servidor contesta las funciones 07, 11 (0x0B), 12 (0x0C) y 17 (0x11)
   con la excepción 01.**  MODBUS Application Protocol V1.1b3, 6.7, 6.9, 6.10 y 6.13, las marca
   "Serial Line only"; un equipo que sigue la norma no las manda por TCP.  La función 08 se
