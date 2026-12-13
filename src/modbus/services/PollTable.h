@@ -24,6 +24,8 @@ inline unsigned long pollClockMillis() { return millis(); }
  * The value arrays belong to the sketch and must outlive the table (globals or
  * statics), like every other Client buffer.
  */
+// PollTable changes size with MODBUS_EASY_POLLS: see MODBUS_ABI in Config.h.
+inline namespace MODBUS_ABI {
 class PollTable {
   public:
     /**
@@ -123,4 +125,5 @@ class PollTable {
     int8_t current_ = -1;
     bool busy_ = false;
 };
+}  // inline namespace MODBUS_ABI
 }

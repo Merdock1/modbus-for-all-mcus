@@ -69,15 +69,21 @@ MODBUS_ENABLE_DIAGNOSTICS 0` en un sketch de 32 bits -- el sketch reserva menos 
 librería escribe, y eso es corrupción de memoria.
 
 Desde el 2026-12-11 ese error ya no compila.  `modbus::Server` vive en un espacio de nombres
-en línea cuyo nombre sale de las cuatro opciones, así que un sketch compilado con valores
-distintos de los de la librería le pide al enlazador una clase que la librería no tiene:
+en línea cuyo nombre sale de las opciones, así que un sketch compilado con valores distintos de
+los de la librería le pide al enlazador una clase que la librería no tiene.  Desde el
+2026-12-12 pasa lo mismo con los tamaños que definen la forma de una clase
+(`MODBUS_MAX_PENDING`, `MODBUS_EASY_POLLS`, `MODBUS_MAX_ROUTES`, `MODBUS_MAX_SLAVES`,
+`MODBUS_GATEWAY_PENDING`) y con `MODBUS_RTU_BACKGROUND_TX`; `RtuPort`, `Client`, `PollTable`,
+`Gateway` y `Aggregator` están en el mismo espacio de nombres.  Ponelos como números simples
+(`8`, no `(4 * 2)`), porque pasan a ser parte de un nombre:
 
 ```
-undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0::Server::Server(...)'
+undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0_mp2_ep4_mr4_ms4_gp2::Server::Server(...)'
 ```
 
 El nombre se lee: archivos (file records), identificación (device id), diagnósticos, aviso de
-escritura (on-write) y transmisión RTU en segundo plano.  Acá el sketch dice diagnósticos = 1 y la librería se compiló con 0.  El
+escritura (on-write), transmisión RTU en segundo plano, pedidos pendientes, líneas de la capa
+fácil, rutas, esclavos agregados y pedidos de la pasarela.  Acá el sketch dice diagnósticos = 1 y la librería se compiló con 0.  El
 arreglo es pasar la macro a la compilación, como se indica abajo.  El espacio de nombres es sólo
 un nombre: no cuesta RAM ni flash (medido en un Uno: 694 B y 11 296 B antes y después).
 

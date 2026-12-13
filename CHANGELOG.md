@@ -6,6 +6,15 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: a sketch-level `#define` of a size macro built silently with the wrong layout.**
+  `MODBUS_MAX_PENDING`, `MODBUS_EASY_POLLS`, `MODBUS_MAX_ROUTES`, `MODBUS_MAX_SLAVES` and
+  `MODBUS_GATEWAY_PENDING` size arrays declared in the headers and walked by the library's
+  own code; a different value in the sketch made the two disagree (a smaller value meant the
+  library wrote past the sketch's array).  They are now part of `MODBUS_ABI`, and `Client`,
+  `PollTable`, `Gateway` and `Aggregator` live in that namespace, so the mistake is a link
+  error, like the `MODBUS_ENABLE_*` switches.  Names now read
+  `cfg_fr…_id…_dg…_ow…_bt…_mp…_ep…_mr…_ms…_gp…`.  No RAM or flash change.
+
 - **Getting-started guide: array index against Modbus address.**  A3 explains that
   `aEscribir[0]` goes to holding register 2 because `writeHolding()` ties the array to address 2
   (a reader expected `aEscribir[2]`), and A7 shows how to read and write registers that are not

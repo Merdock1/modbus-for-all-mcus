@@ -21,6 +21,8 @@ struct ClientStats {
     uint32_t badFrames = 0;
     uint32_t transportErrors = 0;
 };
+// Client changes size with MODBUS_MAX_PENDING: see MODBUS_ABI in Config.h.
+inline namespace MODBUS_ABI {
 class Client {
   public:
     typedef void (*Callback)(void* context, Result result, const Frame& response);
@@ -180,4 +182,5 @@ class Client {
     uint8_t lastException_ = 0;
     uint32_t turnaroundUntil_ = 0;
 };
+}  // inline namespace MODBUS_ABI
 }

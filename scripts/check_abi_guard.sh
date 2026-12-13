@@ -24,11 +24,26 @@ mkdir "$TMP/mismatch"
 if "$PIO" ci --board=uno --lib=. "$TMP/mismatch/mismatch.ino" >"$TMP/2.log" 2>&1; then
     echo "FAIL: a sketch-level #define of a build switch still links"; exit 1
 fi
-if ! grep -q "undefined reference to .modbus::cfg_fr0_id0_dg1_ow1_bt0::Server" "$TMP/2.log"; then
+if ! grep -q "undefined reference to .modbus::cfg_fr0_id0_dg1_ow1_bt0_mp2_ep4_mr4_ms4_gp2::Server" "$TMP/2.log"; then
     echo "FAIL: the build broke, but not with the expected link error"; tail -5 "$TMP/2.log"; exit 1
+fi
+
+# 4. A size that sets a class layout (here the poll table of the easy layer) behaves the
+#    same way: a sketch-level #define must not link, as a build option it must.
+EXM=examples/FirstRtuMaster/FirstRtuMaster.ino
+mkdir "$TMP/polls"
+{ echo "#define MODBUS_EASY_POLLS 8"; cat "$EXM"; } > "$TMP/polls/polls.ino"
+if "$PIO" ci --board=uno --lib=. "$TMP/polls/polls.ino" >"$TMP/4.log" 2>&1; then
+    echo "FAIL: a sketch-level #define MODBUS_EASY_POLLS still links"; exit 1
+fi
+if ! grep -q "undefined reference to .modbus::cfg_fr0_id0_dg0_ow1_bt0_mp2_ep8_mr4_ms4_gp2::" "$TMP/4.log"; then
+    echo "FAIL: MODBUS_EASY_POLLS broke the build, but not with the expected link error"; tail -5 "$TMP/4.log"; exit 1
+fi
+if ! "$PIO" ci --board=uno --lib=. -O "build_flags=-DMODBUS_EASY_POLLS=8" "$EXM" >"$TMP/5.log" 2>&1; then
+    echo "FAIL: MODBUS_EASY_POLLS given to the build does not link"; tail -5 "$TMP/5.log"; exit 1
 fi
 
 if ! "$PIO" ci --board=uno --lib=. -O "build_flags=-DMODBUS_ENABLE_DIAGNOSTICS=1" "$EX" >"$TMP/3.log" 2>&1; then
     echo "FAIL: the switch given to the build does not link"; tail -5 "$TMP/3.log"; exit 1
 fi
-echo "  ABI guard: plain build links, sketch-level #define is refused, build option links."
+echo "  ABI guard: plain build links, sketch-level #define is refused (switch and size), build option links."

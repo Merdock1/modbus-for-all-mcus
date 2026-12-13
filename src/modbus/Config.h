@@ -142,15 +142,23 @@
 // turns that disagreement into a link error instead of a silent one: Server lives in an
 // inline namespace named after the switches, so a sketch built with other values asks
 // the linker for a Server the library does not have, e.g.
-//   undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0::Server::Server(...)'
+//   undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0_mp2_ep4_mr4_ms4_gp2::Server::Server(...)'
 // Read the name as: file records, device id, diagnostics, on-write, background RTU
 // transmission (which changes the size of modbus::RtuPort).  It is a name only: no
 // RAM, no flash.
-#define MODBUS_ABI_JOIN_(fr, id, dg, ow, bt) cfg_fr##fr##_id##id##_dg##dg##_ow##ow##_bt##bt
-#define MODBUS_ABI_JOIN(fr, id, dg, ow, bt) MODBUS_ABI_JOIN_(fr, id, dg, ow, bt)
+// The sizes that set the layout of Client, PollTable, Gateway and Aggregator are part of
+// the name too (pending requests, poll lines, routes, aggregated slaves, gateway contexts): their arrays live
+// in the headers and their loops in the library, so a different value in the sketch would
+// silently disagree as well.
+#define MODBUS_ABI_JOIN_(fr, id, dg, ow, bt, mp, ep, mr, ms, gp) \
+    cfg_fr##fr##_id##id##_dg##dg##_ow##ow##_bt##bt##_mp##mp##_ep##ep##_mr##mr##_ms##ms##_gp##gp
+#define MODBUS_ABI_JOIN(fr, id, dg, ow, bt, mp, ep, mr, ms, gp) \
+    MODBUS_ABI_JOIN_(fr, id, dg, ow, bt, mp, ep, mr, ms, gp)
 #define MODBUS_ABI MODBUS_ABI_JOIN(MODBUS_ENABLE_FILE_RECORDS, MODBUS_ENABLE_DEVICE_ID, \
                                    MODBUS_ENABLE_DIAGNOSTICS, MODBUS_ENABLE_ON_WRITE, \
-                                   MODBUS_RTU_BACKGROUND_TX)
+                                   MODBUS_RTU_BACKGROUND_TX, MODBUS_MAX_PENDING, \
+                                   MODBUS_EASY_POLLS, MODBUS_MAX_ROUTES, MODBUS_MAX_SLAVES, \
+                                   MODBUS_GATEWAY_PENDING)
 
 namespace modbus {
 constexpr uint16_t kMaxPdu = 253;

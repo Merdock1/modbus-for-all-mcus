@@ -2,6 +2,16 @@
 
 ## [Sin publicar]
 
+- **Corregido: un `#define` de un tamaño en el sketch compilaba sin aviso con la forma
+  equivocada.**  `MODBUS_MAX_PENDING`, `MODBUS_EASY_POLLS`, `MODBUS_MAX_ROUTES`,
+  `MODBUS_MAX_SLAVES` y `MODBUS_GATEWAY_PENDING` dimensionan arreglos declarados en los
+  encabezados y recorridos por el código de la librería; un valor distinto en el sketch hacía
+  que no coincidieran (con un valor menor, la librería escribía fuera del arreglo del sketch).
+  Ahora forman parte de `MODBUS_ABI`, y `Client`, `PollTable`, `Gateway` y `Aggregator` viven en
+  ese espacio de nombres, así que el error es de enlazado, como con las opciones
+  `MODBUS_ENABLE_*`.  Los nombres quedan `cfg_fr…_id…_dg…_ow…_bt…_mp…_ep…_mr…_ms…_gp…`.  Sin
+  cambio de RAM ni de flash.
+
 - **Guía de primeros pasos: índice del arreglo contra dirección Modbus.**  A3 explica que
   `aEscribir[0]` va al registro holding 2 porque `writeHolding()` ata el arreglo a la dirección
   2 (un lector esperaba `aEscribir[2]`), y A7 muestra cómo leer y escribir registros que no están

@@ -11,6 +11,8 @@ namespace modbus {
  * Forwards raw PDUs between a server-side Port and a client-side Port.
  * Route mapping is per downstream unit id.  No register table is involved.
  */
+// Gateway changes size with MODBUS_MAX_ROUTES: see MODBUS_ABI in Config.h.
+inline namespace MODBUS_ABI {
 class Gateway {
   public:
     /** Explicit clock for both directions. */
@@ -52,4 +54,5 @@ class Gateway {
     uint8_t queueHead_ = 0;
     uint8_t queueCount_ = 0;
 };
+}  // inline namespace MODBUS_ABI
 }

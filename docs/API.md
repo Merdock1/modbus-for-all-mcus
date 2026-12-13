@@ -633,7 +633,9 @@ competes with the sketch for 2 KB of RAM.  Define the macro in the build --
 `build_flags` in PlatformIO, `--build-property` in arduino-cli, or a `build_opt.h`
 next to the sketch in the Arduino IDE.  A `#define` in the sketch itself does not
 reach the library and leaves the two with different definitions of the same class;
-see [AVR.md](AVR.md#configuration).
+see [AVR.md](AVR.md#configuration).  The same goes for the sizes in the table
+(`MODBUS_MAX_PENDING`, `MODBUS_EASY_POLLS`, `MODBUS_MAX_ROUTES`, `MODBUS_MAX_SLAVES`,
+`MODBUS_GATEWAY_PENDING`): a `#define` of them in the sketch is refused at link time.
 `MODBUS_ENABLE_ON_WRITE=0` removes `Server::onWrite` and costs zero RAM/flash;
 it is the only optional switch that does not emit an AVR `#warning`.
 

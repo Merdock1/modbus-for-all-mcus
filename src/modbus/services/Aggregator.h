@@ -11,6 +11,8 @@ namespace modbus {
  * Polls one or more upstream clients and mirrors holding registers into the
  * bank of a local Server.  One outstanding read per slave.
  */
+// Aggregator changes size with MODBUS_MAX_SLAVES: see MODBUS_ABI in Config.h.
+inline namespace MODBUS_ABI {
 class Aggregator {
   public:
     /** Explicit clock (host tests, custom timers). */
@@ -42,4 +44,5 @@ class Aggregator {
     Clock clock_;
     Slave slaves_[MODBUS_MAX_SLAVES];
 };
+}  // inline namespace MODBUS_ABI
 }

@@ -105,14 +105,19 @@ The function stays off and the sketch reserves the wrong amount of RAM.  In the 
 less than the library writes, which is memory corruption.
 
 Since 2026-12-11 the mistake no longer builds.  `modbus::Server` lives in an inline namespace
-named after the four switches, so a sketch compiled with other values than the library asks the
-linker for a class the library does not have:
+named after the switches, so a sketch compiled with other values than the library asks the
+linker for a class the library does not have.  Since 2026-12-12 the same holds for the sizes
+that set the layout of a class (`MODBUS_MAX_PENDING`, `MODBUS_EASY_POLLS`, `MODBUS_MAX_ROUTES`,
+`MODBUS_MAX_SLAVES`, `MODBUS_GATEWAY_PENDING`) and for `MODBUS_RTU_BACKGROUND_TX`; `RtuPort`,
+`Client`, `PollTable`, `Gateway` and `Aggregator` are in the same namespace.  Give them as plain
+numbers (`8`, not `(4 * 2)`), since they become part of a name:
 
 ```
-undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0::Server::Server(...)'
+undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0_mp2_ep4_mr4_ms4_gp2::Server::Server(...)'
 ```
 
-Read the name as file records, device id, diagnostics, on-write, background RTU transmission: here the sketch says
+Read the name as file records, device id, diagnostics, on-write, background RTU transmission,
+max pending, easy polls, max routes, max slaves, gateway pending: here the sketch says
 diagnostics = 1 and the library was built with 0.  The fix is to move the macro to the build,
 as below.  The namespace is a name only; it costs no RAM and no flash (measured on an Uno:
 694 B and 11 296 B before and after).
