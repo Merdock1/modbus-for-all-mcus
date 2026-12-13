@@ -2,6 +2,17 @@
 
 ## [Sin publicar]
 
+- **Corregido: los clientes serie dejaban de enviar durante 24,8 días después de 24,8 días
+  encendidos.**  El turnaround de broadcast se guardaba como un vencimiento comparado con una
+  resta con signo; cuando el reloj pasaba más de 2^31 ms de él (también desde el arranque, sin
+  ningún broadcast) toda petición serie contestaba `Busy`.  Ahora es un tiempo transcurrido
+  desde un inicio, que conserva su duración cuando millis() da la vuelta.
+- **Corregido: el turnaround de broadcast empieza cuando la trama ya salió** (Serial Line
+  V1.02, 2.4.1), no antes de `send()`.  Con `MODBUS_RTU_BACKGROUND_TX=1` un broadcast va por
+  el camino bloqueante para que ese momento sea el fin real de la trama.
+- **Corregido: una línea broadcast de la tabla que falla en forma definitiva (enlace perdido)
+  termina ese pedido** en lugar de volver a la cola en cada vuelta: `pending()` pasa a falso y
+  la falla cuenta una vez.  `Busy` (turnaround) la sigue dejando en cola sin contar falla.
 - **Documentación: columna TCP de CONFORMANCE.md vuelta a correr el 2026-12-13.**  Pasan 68 de
   72; las otras cuatro (07, 11, 12, 17) dan la excepción 01 a propósito (solo línea serie).  La
   columna RTU no cambia.

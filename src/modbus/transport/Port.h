@@ -44,6 +44,12 @@ class Port {
      * in place, which avoids a 264-byte copy on AVR.
      */
     virtual Frame* receive() = 0;
+    /**
+     * Send one frame.  On a serial line, a broadcast (unit 0) must return only
+     * after its last character has left the line, because the client's
+     * turnaround delay starts then (Serial Line V1.02, 2.4.1).  Return false if
+     * the frame did not go out complete.
+     */
     virtual bool send(const Frame& frame) = 0;
     virtual bool usesTransactionIds() const { return false; }
     virtual bool connected() { return true; }

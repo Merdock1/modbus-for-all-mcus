@@ -475,6 +475,59 @@ static void test_client_broadcast_turnaround_and_pending() {
     TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
 }
 
+// MODBUS over Serial Line V1.02, 2.4.1 (figure 7): after a broadcast the master
+// waits the turnaround delay before the next request, counted from the end of the
+// transmission.  This port takes 150 ms to send, as a long frame at 9600 bps does.
+class SlowSendPort : public FakePort {
+  public:
+    SlowSendPort() : FakePort(false, true) {}
+    bool send(const Frame& frame) override {
+        g_now += 150;
+        return FakePort::send(frame);
+    }
+};
+
+static void test_client_broadcast_turnaround_counts_from_end_of_send() {
+    SlowSendPort port;
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_now = 5000;
+    TEST_ASSERT_TRUE(client.writeSingle(0, 0, 1, nullptr, nullptr));
+    // send() returned at 5150: the turnaround runs from there.
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::Busy);
+    g_now += 99;
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::Busy);
+    g_now += 1;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    g_now = 1000;
+}
+
+// millis() wraps every 49.7 days.  The turnaround must keep its length across the
+// wrap, and a client that has not sent a broadcast for more than 24.8 days must not
+// read as "still waiting".
+static void test_client_turnaround_survives_millis_wrap() {
+    FakePort port(false, true);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_now = 0x80000010UL;          // 24.8 days of uptime, never a broadcast
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    g_now += 2000;
+    client.task();                 // timeout frees the slot
+    g_now = 0xFFFFFFC0UL;          // broadcast 64 ms before the wrap
+    TEST_ASSERT_TRUE(client.writeSingle(0, 0, 1, nullptr, nullptr));
+    g_now = 0x00000023UL;          // 99 ms later, past the wrap
+    TEST_ASSERT_FALSE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    TEST_ASSERT_TRUE(client.lastError() == Result::Busy);
+    g_now = 0x00000024UL;          // 100 ms later
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    g_now = 0x00000024UL + 2000 + 0x80000000UL;  // 24.8 days after the broadcast
+    client.task();
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, nullptr, nullptr));
+    g_now = 1000;
+}
+
 static void test_client_file_and_fc17_limits() {
     FakePort port(true);
     Client client(port, &now, 1000);
@@ -2821,6 +2874,68 @@ static void test_poll_broadcast_write_once() {
     TEST_ASSERT_TRUE(table.fails(normal) == 0);
 }
 
+// A broadcast that fails locally for good (link lost) ends that request: it is not
+// queued again on every pass, pending() turns false and the failure counts once.
+static void test_poll_broadcast_definitive_failure_ends_request() {
+    FakePort port(false, true);
+    Client client(port, &now, 1000);
+    PollTable table(client, &now);
+    uint16_t command[1] = {5};
+    const int8_t line = table.writeHolding(0, 7, 1, command, 0);  // on demand
+    port.setConnected(false);
+    port.setFailSend(true);
+    TEST_ASSERT_TRUE(table.request(line));
+    table.task();
+    table.task();
+    table.task();
+    table.task();
+    TEST_ASSERT_FALSE(table.pending(line));
+    TEST_ASSERT_FALSE(table.ok(line));
+    TEST_ASSERT_TRUE(table.lastResult(line) == Result::ConnectionLost);
+    TEST_ASSERT_EQUAL_UINT8(1, table.fails(line));
+    // Only a new request() sends it again.
+    port.setConnected(true);
+    port.setFailSend(false);
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+    TEST_ASSERT_TRUE(table.request(line));
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_TRUE(table.ok(line));
+}
+
+// During the turnaround the client answers Busy: the broadcast request stays queued,
+// no failure is counted, and it goes out once when the turnaround ends.
+static void test_poll_broadcast_busy_keeps_request() {
+    FakePort port(false, true);
+    Client client(port, &now, 1000);
+    PollTable table(client, &now);
+    uint16_t a[1] = {1};
+    uint16_t b[1] = {2};
+    const int8_t first = table.writeHolding(0, 1, 1, a, 0);
+    const int8_t second = table.writeHolding(0, 2, 1, b, 0);
+    g_now = 7000;
+    TEST_ASSERT_TRUE(table.request(first));
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_TRUE(table.request(second));
+    table.task();                          // turnaround: Busy
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    TEST_ASSERT_TRUE(table.pending(second));
+    TEST_ASSERT_EQUAL_UINT8(0, table.fails(second));
+    g_now += 100;
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());
+    TEST_ASSERT_FALSE(table.pending(second));
+    TEST_ASSERT_TRUE(table.ok(second));
+    table.task();
+    g_now += 200;
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());   // sent exactly once
+    g_now = 1000;
+}
+
 static void test_poll_rejects_bad_lines() {
     FakePort port;
     Client client(port, &now, 1000);
@@ -3149,6 +3264,8 @@ int main(int, char**) {
     RUN_TEST(test_client_read_device_id_all_requires_advance);
     RUN_TEST(test_client_read_device_id_all_two_pages);
     RUN_TEST(test_client_broadcast_turnaround_and_pending);
+    RUN_TEST(test_client_broadcast_turnaround_counts_from_end_of_send);
+    RUN_TEST(test_client_turnaround_survives_millis_wrap);
     RUN_TEST(test_client_file_and_fc17_limits);
     RUN_TEST(test_fc10_atomic_on_missing_register);
     RUN_TEST(test_fc17_atomic_on_invalid_read_range);
@@ -3246,6 +3363,8 @@ int main(int, char**) {
     RUN_TEST(test_poll_other_line_keeps_cadence_while_one_fails);
     RUN_TEST(test_poll_busy_is_not_a_failure);
     RUN_TEST(test_poll_broadcast_write_once);
+    RUN_TEST(test_poll_broadcast_definitive_failure_ends_request);
+    RUN_TEST(test_poll_broadcast_busy_keeps_request);
     RUN_TEST(test_poll_rejects_bad_lines);
     RUN_TEST(test_poll_rejects_out_of_range_counts);
     RUN_TEST(test_poll_broadcast_max_frame);

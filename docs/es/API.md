@@ -73,7 +73,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `begin(baud = 9600, config = SERIAL_8E1)` | Configura la UART y arranca la tabla |
 | `begin(baud, config, rxPin, txPin)` | Solo ESP32: igual, en los pines indicados |
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Agrega una línea de sondeo y devuelve su índice o -1 |
-| `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Con unidad 0 es broadcast: se envía una vez y no hay respuesta |
+| `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Con unidad 0 es broadcast: se envía una vez y no hay respuesta.  `ok()` quiere decir que salió de este equipo.  Mientras corren los 100 ms de turnaround, otro broadcast queda en cola (no es falla); si se pierde el enlace, ese pedido termina (`pending()` falso, `lastResult()` `ConnectionLost`) hasta el próximo `request()` |
 | `request(line)` | Ejecuta esa línea apenas el bus esté libre: el único turno de una línea a pedido, un turno extra de una periódica (después sigue su período).  La respuesta llega en `ok()` / `lastResult()` |
 | `pending(line)` | `true` desde `request()` hasta que llega la respuesta o vence el tiempo de ese turno; después `ok()` / `lastResult()` lo describen |
 | `task()` | Completa el intercambio pendiente y arranca el siguiente; no espera respuestas |
@@ -391,7 +391,11 @@ void resetStats();
 - En serie sólo hay una petición pendiente. `discardInput()` se llama antes de
   cada envío serie para que una respuesta tardía no satisfaga la siguiente.
 - Las escrituras broadcast (unidad 0, FC05/06/0F/10/15/16) se envían sin respuesta
-  y bloquean 100 ms de turnaround; las lecturas broadcast se rechazan.
+  y bloquean 100 ms de turnaround (Serial Line V1.02, 2.4.1), contados desde que
+  `send()` vuelve, es decir, después de que el último carácter salió de la UART;
+  con `MODBUS_RTU_BACKGROUND_TX=1` un broadcast sigue por el camino bloqueante por
+  eso.  Un `Port` propio tiene que hacer lo mismo con la unidad 0.  Las lecturas
+  broadcast se rechazan.
 
 ### Vida útil de los búferes y contrato del callback
 

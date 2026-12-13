@@ -206,10 +206,20 @@ void PollTable::task() {
         if (line.broadcast()) {
             const bool sent = startBroadcast(line);
             if (!sent) {
-                // Bus busy is not a slave failure: retry on the next pass.
-                if (client_.lastError() == Result::Busy) line.due = at;
-                else if (line.fails < 255 && ++line.fails > 0) line.last = client_.lastError();
-                if (line.onDemand() || asked) line.flags = static_cast<uint8_t>(line.flags | kQueued);
+                const Result error = client_.lastError();
+                if (error == Result::Busy) {
+                    // Bus busy (turnaround, or the frame did not go out): not a
+                    // failure; keep the request and retry on the next pass.
+                    line.due = at;
+                    if (line.onDemand() || asked) line.flags = static_cast<uint8_t>(line.flags | kQueued);
+                } else {
+                    // Definitive local failure (link lost, bad argument): this
+                    // request is over.  pending() turns false; an on-demand line
+                    // waits for another request(), a periodic one for its turn.
+                    line.last = error;
+                    line.flags = static_cast<uint8_t>(line.flags | kDone);
+                    if (line.fails < 255) ++line.fails;
+                }
                 return;
             }
             line.last = Result::Ok;  // sent once, no answer expected

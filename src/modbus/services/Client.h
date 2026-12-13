@@ -180,7 +180,11 @@ class Client {
     ClientStats stats_;
     Result lastError_ = Result::Ok;
     uint8_t lastException_ = 0;
-    uint32_t turnaroundUntil_ = 0;
+    // SL 2.4.1, figure 7: after a broadcast the master waits a turnaround delay
+    // before the next request, counted from the end of the transmission.  0 means
+    // "not waiting" (a start at clock 0 is stored as 1), so millis() wrapping
+    // never reads as "still waiting" and no extra byte is spent on a flag.
+    uint32_t turnaroundStart_ = 0;
 };
 }  // inline namespace MODBUS_ABI
 }

@@ -72,7 +72,7 @@ void loop()  { slave.task(); reg[ANALOG_IN] = analogRead(A0); }
 | `begin(baud = 9600, config = SERIAL_8E1)` | Configure UART and start the table |
 | `begin(baud, config, rxPin, txPin)` | ESP32 only: the same, on the given UART pins |
 | `readHolding/readInputs/readCoils/readDiscretes(id, address, count, buffer, everyMs)` | Add a polling line, returns its index or -1 |
-| `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Writes to unit 0 are broadcast: sent once, no answer |
+| `writeHolding/writeCoils(id, address, count, buffer, everyMs)` | Writes to unit 0 are broadcast: sent once, no answer.  `ok()` means it left this device.  While the 100 ms turnaround runs, another broadcast stays queued (no failure); if the link is lost, that request ends (`pending()` false, `lastResult()` `ConnectionLost`) until the next `request()` |
 | `request(line)` | Run this line as soon as the bus is free: the only turn of an on-demand line, one extra turn of a periodic one (then its period goes on).  The answer arrives in `ok()` / `lastResult()` |
 | `pending(line)` | `true` from `request()` until the answer or the time-out of that turn arrives; then `ok()` / `lastResult()` describe it |
 | `task()` | Completes the pending exchange and starts the next; no waiting for replies |
@@ -415,7 +415,11 @@ void resetStats();
 - Serial lines allow one outstanding request.  `discardInput()` is called
   before a new serial send, so a late answer cannot satisfy the next request.
 - Broadcast writes (unit 0, FC05/06/0F/10/15/16) are sent without a response and
-  impose a 100 ms turnaround; broadcast reads are rejected as invalid.
+  impose a 100 ms turnaround (Serial Line V1.02, 2.4.1), counted from the moment
+  `send()` returns, that is, after the last character has left the UART; with
+  `MODBUS_RTU_BACKGROUND_TX=1` a broadcast still takes the blocking path for that
+  reason.  A `Port` of your own must do the same for unit 0.  Broadcast reads are
+  rejected as invalid.
 
 ### Buffer lifetime and callback contract
 

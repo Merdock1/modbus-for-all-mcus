@@ -99,7 +99,8 @@ buffer; `readDeviceId` returns a single page.
   executes a broadcast only if it is a write (FC05/06/0F/10/15/16, Serial Line
   V1.02, 2.1: broadcast requests "are necessarily writing commands"); any other
   broadcast, FC17 and FC08 included, is ignored.  The 100 ms are counted from
-  the end of the transmission (`send()` flushes the UART).
+  the end of the transmission (`send()` flushes the UART; with
+  `MODBUS_RTU_BACKGROUND_TX=1` a broadcast still takes the blocking path).
 - A complete RTU frame already buffered while another frame is pending is
   retained for the next `task()`; two complete frames read without a t3.5 gap
   cannot be separated by a polled UART and are dropped by CRC.

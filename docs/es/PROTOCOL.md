@@ -116,7 +116,8 @@ llamador; `readDeviceId` devuelve una sola página.
   servidor ejecuta un broadcast solo si es una escritura (FC05/06/0F/10/15/16;
   Serial Line V1.02, 2.1: los broadcast "son necesariamente órdenes de
   escritura"); cualquier otro, FC17 y FC08 incluidos, se ignora. Los 100 ms se
-  cuentan desde el fin de la emisión (`send()` vacía la UART).
+  cuentan desde el fin de la emisión (`send()` vacía la UART; con
+  `MODBUS_RTU_BACKGROUND_TX=1` un broadcast sigue por el camino bloqueante).
 - Una trama RTU completa ya almacenada mientras hay otra pendiente se conserva
   para el siguiente `task()`; dos tramas completas sin hueco t3.5 no se pueden
   separar con una UART por polling y se descartan por CRC.

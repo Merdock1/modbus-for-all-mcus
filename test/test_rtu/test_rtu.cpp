@@ -544,6 +544,24 @@ static void test_rtu_background_tx_large_frame_blocks() {
     TEST_ASSERT_TRUE(static_cast<uint32_t>(g_modbusMicros) >= wire.lastEnd());
     TEST_ASSERT_EQUAL_INT(LOW, g_rtuLastPinValue);
 }
+
+// A broadcast (unit 0) takes the blocking path even with background TX: send()
+// returns after the last stop bit with the driver released, so the master's
+// turnaround delay (SL 2.4.1) is counted from the real end of the frame.
+static void test_rtu_background_tx_broadcast_blocks() {
+    const uint32_t charUs = 11000000UL / 9600;
+    WireStream wire(64, charUs);
+    RtuPort port(wire, 4, true, 9600);
+    port.begin();
+    advance(10000);
+    Frame f = bgFrame(6);
+    f.unit = 0;
+    f.pdu[0] = 0x06;
+    TEST_ASSERT_TRUE(port.send(f));
+    TEST_ASSERT_FALSE(port.transmitting());
+    TEST_ASSERT_TRUE(static_cast<uint32_t>(g_modbusMicros) >= wire.lastEnd());
+    TEST_ASSERT_EQUAL_INT(LOW, g_rtuLastPinValue);
+}
 #endif
 
 int main(int, char**) {
@@ -567,6 +585,7 @@ int main(int, char**) {
     RUN_TEST(test_rtu_background_tx_buffer_that_hides_the_fifo);
     RUN_TEST(test_rtu_background_tx_second_send_waits);
     RUN_TEST(test_rtu_background_tx_large_frame_blocks);
+    RUN_TEST(test_rtu_background_tx_broadcast_blocks);
 #endif
     return UNITY_END();
 }

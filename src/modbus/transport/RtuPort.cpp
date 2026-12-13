@@ -283,7 +283,9 @@ bool RtuPort::send(const Frame& frame) {
         }
         // Background only when the whole ADU fits in the idle UART buffer: then it
         // leaves as one continuous stream (SL 2.5.1.1, no gap > t1.5) without help.
-        if (txRoom_ > 0 && room >= static_cast<int>(frame.size) + 3) {
+        // A broadcast (unit 0) takes the blocking path: the master's turnaround
+        // delay (SL 2.4.1) is counted from the real end of its transmission.
+        if (address != 0 && txRoom_ > 0 && room >= static_cast<int>(frame.size) + 3) {
             driveDriverLines(true);
             if (dePin_ >= 0 || rePin_ >= 0) delayMicroseconds(50);
             const uint32_t start = static_cast<uint32_t>(micros());

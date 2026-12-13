@@ -4,6 +4,9 @@
 #include "../core/Pdu.h"
 namespace modbus {
 namespace {
+// SL 2.1 / 2.4.1: turnaround delay after a broadcast (typically 100-200 ms at
+// 9600 bps); it must be long enough for every slave to process the request.
+constexpr uint32_t kTurnaroundMs = 100;
 bool fileRecordOk(uint16_t file, uint16_t record) {
     return file >= 1 && record <= 0x270F;
 }
@@ -32,10 +35,13 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         return 0;
     }
     if (port_.isSerialLine()) {
-        const uint32_t now = clock_ ? static_cast<uint32_t>(clock_()) : 0;
-        if (static_cast<int32_t>(turnaroundUntil_ - now) > 0) {
-            lastError_ = Result::Busy;
-            return 0;
+        if (turnaroundStart_ != 0) {
+            const uint32_t now = clock_ ? static_cast<uint32_t>(clock_()) : 0;
+            if (static_cast<uint32_t>(now - turnaroundStart_) < kTurnaroundMs) {
+                lastError_ = Result::Busy;
+                return 0;
+            }
+            turnaroundStart_ = 0;
         }
         if (request.unit == kBroadcastUnit) {
             for (uint8_t i = 0; i < MODBUS_MAX_PENDING; ++i) {
@@ -47,8 +53,11 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         }
     }
     if (port_.isSerialLine() && request.unit == kBroadcastUnit) {
-        const uint32_t now = clock_ ? static_cast<uint32_t>(clock_()) : 0;
         request.transactionId = 0;
+        // The serial ports send a broadcast synchronously: send() returns when the
+        // last character has left the UART (RtuPort keeps unit 0 off its background
+        // path).  A frame that failed part way carries no valid CRC/LRC (SL 2.5.1.2,
+        // 2.5.2.2), so no slave can have executed it and Busy (retry) is safe.
         if (!port_.send(request)) {
             ++stats_.transportErrors;
             lastError_ = port_.connected() ? Result::Busy : Result::ConnectionLost;
@@ -56,7 +65,9 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         }
         ++stats_.requests;
         lastError_ = Result::Ok;
-        turnaroundUntil_ = now + 100;
+        // SL 2.4.1: the turnaround delay starts when the broadcast has been sent.
+        const uint32_t sentAt = clock_ ? static_cast<uint32_t>(clock_()) : 0;
+        turnaroundStart_ = sentAt != 0 ? sentAt : 1;
         if (callback) {
             Frame& response = request_;  // no response frame exists for broadcast
             response.unit = request.unit;

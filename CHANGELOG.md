@@ -6,6 +6,17 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: serial clients stopped sending for 24.8 days after 24.8 days of uptime.**  The
+  broadcast turnaround was kept as a deadline compared with a signed difference; once the
+  clock was more than 2^31 ms past it (also from boot, with no broadcast at all) every
+  serial request answered `Busy`.  It is now an elapsed time from a start, which keeps its
+  length across the millis() wrap.
+- **Fixed: the broadcast turnaround starts when the frame has been sent** (Serial Line
+  V1.02, 2.4.1), not before `send()`.  With `MODBUS_RTU_BACKGROUND_TX=1` a broadcast takes
+  the blocking path so that moment is the real end of the frame.
+- **Fixed: a broadcast line of the poll table that fails for good (link lost) ends that
+  request** instead of being queued again on every pass: `pending()` turns false and the
+  failure counts once.  `Busy` (turnaround) still keeps it queued without a failure.
 - **Docs: CONFORMANCE.md TCP column re-run on 2026-12-13.**  68 of 72 pass; the other four
   (07, 11, 12, 17) get exception 01 by design (serial line only).  RTU column unchanged.
 - **Docs: getting-started guide and README reviewed for beginners.**  Shorter steps; how to
