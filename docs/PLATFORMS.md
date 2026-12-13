@@ -8,7 +8,7 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 |---|---|---|---|---|
 | RTU server/client | yes | yes | yes | yes |
 | ASCII server/client | yes (676/991 B static) | yes | yes | yes |
-| TCP | no (no integrated stack) | with Ethernet shield | with Ethernet stack | yes |
+| TCP | no (no integrated stack) | not yet (Ethernet is planned for 5.1) | not yet (WiFi only on ESP) | yes (WiFi) |
 | TLS | **no** (physical RAM limit) | no practical | depends on TLS stack | client; server ESP8266 |
 | Holding registers | user block (example 32) | user block | user block | user block |
 | FC14/15 file records | compiled out | on | on | on |
@@ -73,6 +73,24 @@ RTOS rules for the current library:
 - Full frequency of advanced diagnostics: holding registers and the base
   read/write FCs are the priority.
 - Large file-record tables: compile them out; use Mega/32-bit boards.
+
+## RP2040: use the Earle Philhower core
+
+RTU on an RP2040 works with the **Earle Philhower core** (arduino-pico), and not with the
+official Mbed-based core.  Measured on a Waveshare RP2040 Zero at 9600 8E1 (2026-12-13):
+
+| Core | How received bytes reach the sketch | Master | Slave |
+|---|---|---|---|
+| Earle Philhower | one by one, every ~1.15 ms | answers, 0 errors | answers FC03/06/05 |
+| Mbed (official) | four at a time, every ~4.4 ms | no answer | no answer |
+
+With the Mbed core the receive buffer stays empty for 4.4 ms in the middle of a frame,
+longer than t3.5 at 9600 (4 ms): no RTU receiver that follows Serial Line V1.02, 2.5.1.1
+can tell that from the end of the frame.  On the Earle core, `Serial1` is a
+`HardwareSerial`, so the library opens the UART itself; the guide sketches put the bus on
+`Serial1` (GP1 RX, GP0 TX) and keep the USB for the monitor.  The board is 3.3 V: power the
+RS-485 module from 3V3.  CI does not build it (the platform lives in a separate repository);
+`MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` does.
 
 ## Adding a new platform
 

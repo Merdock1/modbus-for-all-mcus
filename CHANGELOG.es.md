@@ -2,6 +2,12 @@
 
 ## [Sin publicar]
 
+- **Agregado: RP2040 en la guía de primeros pasos** (núcleo de Earle Philhower): el bus en
+  `Serial1` (GP1 RX, GP0 TX) y el USB libre para el monitor.  `docs/es/PLATFORMS.md` explica por
+  qué el núcleo Mbed no sirve para RTU (entrega los bytes de a cuatro, separados 4,4 ms, más que
+  t3.5 a 9600).  `MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` compila los cuatro sketches de
+  la guía para una RP2040 Zero; CI no.  `docs/es/PLATFORMS.md` ya no dice que hay Modbus TCP por
+  shield Ethernet: por ahora TCP es solo WiFi.
 - **Agregado: Arduino Mega 2560 en la guía de primeros pasos y en la matriz.**  En una Mega,
   los sketches RTU de la guía ponen el bus en `Serial1` (pin 19 RX, pin 18 TX) y el USB queda
   libre para el monitor serie; 4 compilaciones más (175).

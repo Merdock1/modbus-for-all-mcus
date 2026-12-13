@@ -41,6 +41,8 @@
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif

@@ -6,6 +6,12 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Added: RP2040 in the getting-started guide** (Earle Philhower core): the bus on `Serial1`
+  (GP1 RX, GP0 TX), the USB free for the monitor.  `docs/PLATFORMS.md` explains why the Mbed
+  core cannot do RTU (it hands the bytes over four at a time, 4.4 ms apart, longer than t3.5
+  at 9600).  `MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` builds the four guide sketches
+  for an RP2040 Zero; CI does not.  `docs/PLATFORMS.md` no longer claims Modbus TCP over an
+  Ethernet shield: TCP is WiFi only for now.
 - **Added: Arduino Mega 2560 in the getting-started guide and the build matrix.**  The guide's
   RTU sketches put the bus on `Serial1` (pin 19 RX, pin 18 TX) on a Mega, so the USB stays free
   for the serial monitor; 4 more builds (175).

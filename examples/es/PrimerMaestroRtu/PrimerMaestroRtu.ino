@@ -43,13 +43,15 @@
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif
 // ------------------------------------------------------------------------------------
 
 // Solo hay consola donde Serial no es el bus.
-#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || \
+#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || defined(ARDUINO_ARCH_RP2040) || \
     (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
   #define HAY_CONSOLA 1
 #else

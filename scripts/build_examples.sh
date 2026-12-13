@@ -132,5 +132,26 @@ for ex in FirstTcpSlave es/PrimerEsclavoTcp FirstTcpMaster es/PrimerMaestroTcp; 
     done
 done
 
+# RP2040 with the Earle Philhower core (the one that delivers UART bytes one by one; the
+# Mbed core delivers them four at a time, too late for RTU timing).  The platform comes from
+# a separate repository, so CI does not build it: the bench sets MODBUS_MATRIX_RP2040=1.
+if [ "${MODBUS_MATRIX_RP2040:-0}" = "1" ]; then
+    RP_INI="$(mktemp -t modbus_rp2040.XXXXXX)"
+    printf '%s\n' '[env:rp2040zero]' \
+        'platform = https://github.com/maxgerhardt/platform-raspberrypi.git' \
+        'board = waveshare_rp2040_zero' 'framework = arduino' \
+        'board_build.core = earlephilhower' > "$RP_INI"
+    for ex in FirstRtuSlave es/PrimerEsclavoRtu FirstRtuMaster es/PrimerMaestroRtu; do
+        name="${ex##*/}"
+        printf '  %-26s %-22s ' "$ex" "rp2040zero (earle)"
+        if "$PIO" ci -c "$RP_INI" --lib=. "examples/$ex/$name.ino" >"$LOG" 2>&1; then
+            echo OK; ok=$((ok+1))
+        else
+            echo FAIL; bad=$((bad+1)); failed+=("$ex (rp2040 earle)"); tail -12 "$LOG" | sed 's/^/      /'
+        fi
+    done
+    rm -f "$RP_INI"
+fi
+
 echo "OK: $ok | FAIL: $bad"
 if [ "$bad" -ne 0 ]; then printf '  %s\n' "${failed[@]}"; exit 1; fi

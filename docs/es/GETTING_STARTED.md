@@ -97,6 +97,7 @@ por dos cables que se llaman **A** y **B**.
 |---|---|---|---|
 | Uno, Nano | `Serial` | pin 0 | pin 1 |
 | Mega 2560 | `Serial1` (el USB queda libre para el monitor) | pin 19 | pin 18 |
+| RP2040 (núcleo de Earle Philhower) | `Serial1` (el USB queda libre) | GP1 | GP0 |
 | ESP32, ESP32-S3 | `Serial1` | GPIO18 | GPIO17 |
 | ESP8266 (NodeMCU) | `Serial` | RX | TX |
 | STM32 Black Pill | `Serial1` | PA10 | PA9 |
@@ -111,7 +112,7 @@ Después:
   solo: no hay nada que hacer.  Un módulo MAX485 tiene dos pines más, DE y RE: unilos,
   conectalos a un pin libre de la placa (por ejemplo el 2) y escribí ese pin en `MB_DE_PIN`,
   en los ajustes de los dos sketches.  Con `-1` un MAX485 nunca transmite.
-- **Alimentación de cada módulo:** VCC al 5 V de su placa (al 3,3 V en un ESP32 o un STM32,
+- **Alimentación de cada módulo:** VCC al 5 V de su placa (al 3,3 V en un ESP32, un STM32 o una RP2040,
   con un módulo de 3,3 V, como MAX3485 o SP3485) y GND al GND.  Nunca unas directamente una placa de 5 V
   con una de 3,3 V: entre ellas van los módulos.
 
@@ -157,6 +158,8 @@ las placas:
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif
@@ -298,6 +301,8 @@ PrimerEsclavoRtu*:
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif
@@ -502,13 +507,15 @@ El maestro completo (*Archivo → Ejemplos → Modbus for All MCUs → es → Pr
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: el pin 0 recibe, el pin 1 transmite
 #endif
 // ------------------------------------------------------------------------------------
 
 // Solo hay consola donde Serial no es el bus.
-#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || \
+#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || defined(ARDUINO_ARCH_RP2040) || \
     (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
   #define HAY_CONSOLA 1
 #else

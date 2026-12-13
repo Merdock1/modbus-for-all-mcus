@@ -8,7 +8,7 @@ espacio para la aplicación, sobre todo en AVR de 2 KB.
 |---|---|---|---|---|
 | Servidor/cliente RTU | sí | sí | sí | sí |
 | Servidor/cliente ASCII | sí (676/991 B) | sí | sí | sí |
-| TCP | no (sin pila integrada) | con Ethernet | con pila Ethernet | sí |
+| TCP | no (sin pila integrada) | todavía no (Ethernet, previsto para la 5.1) | todavía no (solo WiFi en ESP) | sí (WiFi) |
 | TLS | **no** (límite físico) | no práctico | según pila | cliente; servidor ESP8266 |
 | Holding registers | bloque del usuario (32) | bloque | bloque | bloque |
 | FC14/15 file records | fuera | sí | sí | sí |
@@ -72,6 +72,24 @@ Reglas para RTOS con la librería actual:
 - los transportes llaman a `millis()`/`micros()` directamente; todavía no hay
   reloj inyectable en los puertos;
 - la librería no usa estado global mutable.
+
+## RP2040: usá el núcleo de Earle Philhower
+
+RTU en una RP2040 funciona con el **núcleo de Earle Philhower** (arduino-pico), no con el
+núcleo oficial basado en Mbed.  Medido en una Waveshare RP2040 Zero a 9600 8E1 (2026-12-13):
+
+| Núcleo | Cómo llegan los bytes al sketch | Maestro | Esclavo |
+|---|---|---|---|
+| Earle Philhower | de a uno, cada ~1,15 ms | contesta, 0 errores | contesta FC03/06/05 |
+| Mbed (oficial) | de a cuatro, cada ~4,4 ms | no contesta | no contesta |
+
+Con el núcleo Mbed el búfer de recepción queda vacío 4,4 ms en medio de una trama, más que
+t3.5 a 9600 (4 ms): ningún receptor RTU que cumpla Serial Line V1.02, 2.5.1.1 puede
+distinguir eso del fin de la trama.  En el núcleo de Earle, `Serial1` es un `HardwareSerial`,
+así que la librería abre el UART sola; los sketches de la guía ponen el bus en `Serial1` (GP1
+RX, GP0 TX) y dejan el USB para el monitor.  La placa es de 3,3 V: alimentá el módulo RS-485
+desde 3V3.  CI no la compila (la plataforma está en otro repositorio);
+`MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` sí.
 
 ## Añadir una plataforma
 

@@ -8,7 +8,7 @@ they came from.
 
 ## Boards
 
-Eight devices on 2026-12-13: seven boards and the PC's USB to RS-485 adapter.  Every RS-485
+Nine devices on 2026-12-13: eight boards and the PC's USB to RS-485 adapter.  Every RS-485
 board shares one A/B pair at 9600 baud.
 
 | # | Unit | Board | Modbus interface | RS-485 module | Format | Role |
@@ -21,6 +21,7 @@ board shares one A/B pair at 9600 baud.
 | 6 | — | ESP32-CAM, FTDI | serial over USB | none | — | TCP to serial gateway over WiFi |
 | 7 | — | USB to RS-485 adapter (CH340) | the PC | auto-direction | 8E1 / 8N1 | the PC's master and bus capture |
 | 8 | 8 | Arduino Mega 2560 (Keyestudio) with a W5100 Ethernet shield | Serial1: RX 19, TX 18 | auto-direction | 8E1 | slave; the USB stays free for the monitor |
+| 9 | 9 | Waveshare RP2040 Zero, Earle Philhower core | Serial1: RX GP1, TX GP0 | auto-direction, powered from 3V3 | 8E1 | slave or master (`docs/PLATFORMS.md`) |
 
 Both Nanos carry an ATmega328P (chip marking checked on 2026-12-13).  Modbus TCP over the
 W5100 is not supported yet: the TCP port of the library is WiFi only (ESP8266, ESP32).

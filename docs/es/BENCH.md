@@ -7,7 +7,7 @@ montaje, el cableado, las trampas, y los números con su fecha y su placa.
 
 ## Placas
 
-Ocho equipos al 2026-12-13: siete placas y el adaptador USB a RS-485 de la PC.  Todas las
+Nueve equipos al 2026-12-13: ocho placas y el adaptador USB a RS-485 de la PC.  Todas las
 placas RS-485 comparten un mismo par A/B a 9600 baudios.
 
 | # | Unidad | Placa | Interfaz Modbus | Módulo RS-485 | Formato | Función |
@@ -20,6 +20,7 @@ placas RS-485 comparten un mismo par A/B a 9600 baudios.
 | 6 | — | ESP32-CAM, FTDI | serie por USB | ninguno | — | pasarela TCP a serie por WiFi |
 | 7 | — | Adaptador USB a RS-485 (CH340) | la PC | automático | 8E1 / 8N1 | maestro de la PC y captura del bus |
 | 8 | 8 | Arduino Mega 2560 (Keyestudio) con shield Ethernet W5100 | Serial1: RX 19, TX 18 | automático | 8E1 | esclavo; el USB queda libre para el monitor |
+| 9 | 9 | Waveshare RP2040 Zero, núcleo de Earle Philhower | Serial1: RX GP1, TX GP0 | automático, alimentado desde 3V3 | 8E1 | esclavo o maestro (`docs/es/PLATFORMS.md`) |
 
 Los dos Nano llevan un ATmega328P (marca del chip revisada el 2026-12-13).  Modbus TCP por el
 W5100 todavía no está soportado: el puerto TCP de la librería es solo WiFi (ESP8266, ESP32).

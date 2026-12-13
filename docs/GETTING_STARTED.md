@@ -92,6 +92,7 @@ each other through two wires called **A** and **B**.
 |---|---|---|---|
 | Uno, Nano | `Serial` | pin 0 | pin 1 |
 | Mega 2560 | `Serial1` (the USB stays free for the monitor) | pin 19 | pin 18 |
+| RP2040 (Earle Philhower core) | `Serial1` (the USB stays free) | GP1 | GP0 |
 | ESP32, ESP32-S3 | `Serial1` | GPIO18 | GPIO17 |
 | ESP8266 (NodeMCU) | `Serial` | RX | TX |
 | STM32 Black Pill | `Serial1` | PA10 | PA9 |
@@ -106,7 +107,7 @@ Then:
   itself: nothing to do.  A MAX485 module has two more pins, DE and RE: join them, connect
   them to a free pin of the board (for example pin 2) and write that pin in `MB_DE_PIN`, in
   the settings of both sketches.  With `-1` a MAX485 never transmits.
-- **Power for each module:** VCC to the 5 V of its board (to the 3.3 V on an ESP32 or an
+- **Power for each module:** VCC to the 5 V of its board (to the 3.3 V on an ESP32, an RP2040 or an
   STM32, with a 3.3 V module such as MAX3485 or SP3485) and GND to GND.  Never join a 5 V board and a
   3.3 V board directly: the modules go between them.
 
@@ -151,6 +152,8 @@ port of the table in A1, so the same sketch works on every board:
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 receives, GP0 transmits (Earle Philhower core); USB free
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
 #endif
@@ -292,6 +295,8 @@ The complete slave, the same as *File → Examples → Modbus for All MCUs → F
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 receives, GP0 transmits (Earle Philhower core); USB free
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
 #endif
@@ -494,13 +499,15 @@ The complete master (*File → Examples → Modbus for All MCUs → FirstRtuMast
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
+#elif defined(ARDUINO_ARCH_RP2040)
+  #define MB_SERIAL Serial1  // GP1 receives, GP0 transmits (Earle Philhower core); USB free
 #else
   #define MB_SERIAL Serial   // Uno, Nano, ESP8266: pin 0 receives, pin 1 transmits
 #endif
 // ------------------------------------------------------------------------------------
 
 // A console exists only where Serial is not the bus.
-#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || \
+#if defined(ESP32) || defined(ARDUINO_AVR_MEGA2560) || defined(ARDUINO_ARCH_RP2040) || \
     (defined(ARDUINO_ARCH_STM32) && defined(USBCON) && defined(USBD_USE_CDC))
   #define HAY_CONSOLA 1
 #else
