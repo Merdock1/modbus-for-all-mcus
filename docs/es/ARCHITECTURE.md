@@ -65,7 +65,7 @@ petición rechazada es atómica:
 ```cpp
 bank.addBlock(modbus::Area::Holding, 100, constants, 4,
               modbus::BlockAccess::ReadOnly);
-bank.setWriteValidator(validate, &app); // Ok / IllegalValue / ServerBusy
+bank.setWriteValidator(validate, &app); // Ok / ServerBusy (ocupado) / ServerFailure
 bank.setReadOnly(true);                 // modo mantenimiento
 bank.update(holding(100), value);       // refresco del propietario en mapa ReadOnly
 ```

@@ -10,11 +10,11 @@ indicador de calidad.
 |---|---|
 | `Ok` | respuesta u operación completada |
 | `IllegalFunction` | FC no soportada (excepción 01; estado local 0x20) |
-| `IllegalAddress` | registro/archivo/FIFO/objeto inexistente (excepción 02; 0x21) |
-| `IllegalValue` | cantidad, byte count o PDU inválidos; escritura en bloque de sólo lectura (excepción 03; 0x22) |
+| `IllegalAddress` | registro/archivo/FIFO/objeto inexistente, o escritura en bloque de sólo lectura o banco bloqueado (excepción 02; 0x21) |
+| `IllegalValue` | cantidad, byte count o PDU inválidos (excepción 03; 0x22) |
 | `ServerFailure` | fallo interno (excepción 04; 0x23) |
 | `Acknowledge` | operación aceptada, aún en curso (excepción 05) |
-| `ServerBusy` | validador de escritura rechaza por ocupado (excepción 06; 0x25) |
+| `ServerBusy` | servidor ocupado, reintentar más tarde; un validador puede devolverlo mientras el equipo está ocupado (excepción 06; 0x25) |
 | `MemoryParity` | error de paridad de memoria (excepción 08) |
 | `GatewayPathUnavailable` | ruta de pasarela no disponible (excepción 0A) |
 | `GatewayTargetFailed` | el destino de la pasarela no respondió (excepción 0B) |
@@ -36,9 +36,12 @@ indicador de calidad.
 
 - dirección inexistente -> `IllegalAddress` (cable 02);
 - bloque `BlockAccess::ReadOnly`, o `bank.setReadOnly(true)` ->
-  `IllegalValue` (cable 03);
+  `IllegalAddress` (cable 02; APP V1.1b3, sección 7: dirección no permitida
+  para escribir);
 - `WriteValidator` opcional -> su propio resultado, por ejemplo `ServerBusy`
-  (cable 06) o `ServerFailure` (cable 04).
+  (cable 06, ocupado: reintentar más tarde) o `ServerFailure` (cable 04, fallo
+  real). MODBUS no tiene excepción para un valor rechazado por una regla de la
+  aplicación; ver `docs/es/API.md` para el patrón del registro de estado.
 
 FC05/06/0F/10/16/17 validan la petición completa antes de escribir, de modo que
 un rechazo nunca deja el mapa a medio actualizar. `bank.write()` directo también

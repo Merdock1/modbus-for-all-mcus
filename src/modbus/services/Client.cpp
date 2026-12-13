@@ -22,6 +22,12 @@ uint16_t Client::submit(Op op, Callback callback, void* context,
         lastError_ = Result::InvalidArgument;
         return 0;
     }
+    // MODBUS over Serial Line V1.02, 2.2: addresses 248-255 are reserved, so a
+    // serial master never sends a request to them.
+    if (port_.isSerialLine() && request.unit > 247) {
+        lastError_ = Result::InvalidArgument;
+        return 0;
+    }
     if (port_.isSerialLine() && request.unit == kBroadcastUnit &&
         !isBroadcastWrite(request.pdu[0])) {
         lastError_ = Result::InvalidArgument;

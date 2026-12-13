@@ -6,6 +6,38 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: unused-parameter warning in `Pdu::process()` on ATmega328P** (diagnostics
+  compiled out) when a sketch builds with `-Wextra`.
+
+- **Documented: `request()` does not count.**  Calls made before the line goes out merge
+  into one turn; a call made while the line is on the bus adds one more turn.  `docs/API.md`
+  says how to send each order once (wait for `pending()` to be `false`, check `ok()`), and
+  a host test pins the behavior.  Found by an external review of `ab6c8d0`.
+
+- **Fixed: a serial master sent requests to units 248-255.**  MODBUS over Serial Line V1.02,
+  2.2, reserves those addresses.  `Client` now refuses them on a serial line with
+  `InvalidArgument` and sends nothing; over TCP unit 255 is still allowed.  Found by an
+  external review of `ab6c8d0`.
+
+- **Fixed: FC43/14 stream access did not restart at object 0 for an unknown Object Id.**
+  MODBUS Application Protocol V1.1b3, 6.21: "If the Object Id does not match any known
+  object, the server responds as if object 0 were pointed out".  The server started at the
+  requested id and returned the next objects, or exception 02.  A read code above the
+  conformity level is now answered at the actual level, as 6.21 asks.  The default
+  `deviceIdConformity()` no longer claims 0x83 for every device: it follows the objects
+  `deviceId()` returns (0x81, 0x82 or 0x83).  A device that overrides it keeps its value.
+  Found by an external review of `ab6c8d0`.
+
+- **Changed: a write to a read-only block or to a locked bank answers exception 02, not 03.**
+  MODBUS Application Protocol V1.1b3, section 7: 02 means the address is not an allowable
+  address for that request, and 03 means a malformed request; the same section says 03
+  does not mean that a value submitted for storage is outside what the application
+  expects.  A master that tested for 03 on a read-only register must test for 02.  The
+  documentation of `WriteValidator` now says that the protocol has no exception for a
+  value refused by an application rule, that 06 means busy (retry later) and 04 a real
+  failure, and suggests reporting the refusal in a status register.  Found by an external
+  review of `ab6c8d0`.
+
 - **Fixed: `EasyRtuMaster` and `EasyRtuSlave` did not work together as they came.**  The
   master asked unit 2 for HR0–HR8 and wrote HR6; the slave is unit 1 with HR0–HR2 and COIL0,
   and `examples/README.md` said they ran against each other.  Now both are unit 1, the master

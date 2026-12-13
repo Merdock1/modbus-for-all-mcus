@@ -8,7 +8,7 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **174** reported (121 core/services + 53 transport), ASan/UBSan; 171 distinct, because 3 configuration tests run in both environments |
+| Host tests | **178** reported (125 core/services + 53 transport), ASan/UBSan; 175 distinct, because 3 configuration tests run in both environments |
 | Example builds | **26/26** scripted (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR budget | RTU server 668 B; RTU client 983 B; ASCII server 679 B; ASCII client 994 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |
@@ -38,8 +38,9 @@ exceptions/echo/broadcast, TCP tokens, FC15/FC2B.  A9 was re-opened by the
   connection slot, TLS flag, application role); TCP/TLS ports fill it.  X.509
   role extraction on the server remains pending.
 - **T2/G1**: read-only blocks, global `setReadOnly()`, per-value
-  `WriteValidator`; FC05/06/0F/10/16/17 reject with 03/04/06 before changing
-  the bank (atomic).
+  `WriteValidator`; FC05/06/0F/10/16/17 reject before changing the bank
+  (atomic): read-only/locked -> 02 (03 up to 5.0.0-beta.3), validator -> its
+  own result.
 - **T4**: a rejected `begin()` blocks `task()` until a successful begin.
 - **T5**: FC2B reports one stable conformity byte; objects that cannot fit a
   PDU are skipped instead of creating an unreachable next page.
@@ -72,7 +73,7 @@ block-A defects are fixed with regression tests:
 
 Block B/C fixes: **MF-04** server blocked until `begin()`; **MF-05** overrun
 counter is delta-accumulated; **MF-06** `RegisterBank::update()` lets the owner
-refresh a read-only map while remote writes still answer 03; **MF-07** FC15
+refresh a read-only map while remote writes still answer 02 (03 up to 5.0.0-beta.3); **MF-07** FC15
 validates every sub-request before writing; **MF-08** FC08 validates length,
 restart data and the ASCII delimiter; **MF-10** TCP slots are round-robin;
 **MF-11** `peer==0` no longer selects a client; **MF-12** multiregister wrap

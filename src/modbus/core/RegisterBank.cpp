@@ -66,7 +66,9 @@ BlockAccess RegisterBank::access(Address address) const {
 Result RegisterBank::checkWrite(Address address, uint16_t value) const {
     const Block* b = findBlock(address);
     if (!b) return Result::IllegalAddress;
-    if (readOnly_ || b->access == BlockAccess::ReadOnly) return Result::IllegalValue;
+    // APP V1.1b3 §7: a read-only item is "not an allowable address" for a write
+    // (02); 03 is only for a malformed request.
+    if (readOnly_ || b->access == BlockAccess::ReadOnly) return Result::IllegalAddress;
     if (writeValidator_) {
         const Result result = writeValidator_(writeValidatorContext_, address.area,
                                               address.offset, value);

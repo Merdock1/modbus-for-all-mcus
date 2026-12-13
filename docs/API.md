@@ -83,7 +83,11 @@ Polling rules: one transaction at a time, round-robin between lines (a fast
 line cannot starve a slow one), `everyMs = 0` means on demand, a line that
 fails `MODBUS_EASY_SLOW_AFTER` times in a row is polled at most every
 `MODBUS_EASY_SLOW_MS` until it answers (it is never stopped), and a `Busy`
-rejection is retried without counting a failure.  Sizes: `MODBUS_EASY_POLLS`
+rejection is retried without counting a failure.  `request()` does not count:
+calls made before the line goes out merge into one turn, and a call made while
+the line is on the bus adds one more turn after it.  For each order that must
+reach the slave, wait until `pending()` is `false` and check `ok()` before the
+next `request()` (as `EasyRtuMaster` does).  Sizes: `MODBUS_EASY_POLLS`
 lines and `MODBUS_EASY_BLOCKS` blocks, 4 each by default.
 
 > **Stream variant.** The `Stream&` constructor keeps no UART handle: the
@@ -197,8 +201,8 @@ class RegisterBank {
 - Blocks are contiguous ranges owned by the application; `addBlock` rejects
   overlap, zero length and ranges beyond address 0xFFFF.
 - `addBlock` without `BlockAccess` is read/write.
-- `checkWrite` returns `IllegalAddress` for an unmapped address,
-  `IllegalValue` for a read-only/locked block, or the validator's result.
+- `checkWrite` returns `IllegalAddress` for an unmapped address or a
+  read-only/locked block, or the validator's result.
 - `write` returns `false` for unmapped/read-only/locked addresses; it does not
   run the validator (the PDU layer does).
 - `update` is the owner-side update path: it validates the mapped range but
@@ -285,9 +289,18 @@ Serial ports leave `PeerInfo` zeroed and return `false` from `Port::peerInfo`.
 TCP/TLS ports fill IPv4/port/slot; TLS role is set by the sketch after
 certificate validation.
 
-A read-only block or `bank.setReadOnly(true)` answers exception 03; a
-`WriteValidator` can answer 03/04/06.  Multi-register writes are validated
-before any value changes.
+A read-only block or `bank.setReadOnly(true)` answers exception 02: for a
+write, that address is "not an allowable address" (APP V1.1b3, section 7).
+Exception 03 is kept for a malformed request; the same section says it does
+not mean that a value submitted for storage is outside what the application
+expects.  Multi-register writes are validated before any value changes.
+
+`WriteValidator` returns any `Result` and the server sends it as is.  The
+protocol has no exception for "value refused by an application rule": 04 is an
+unrecoverable failure and 06 means busy, retransmit later.  Return 06 only when
+the device is really busy for a while and 04 only for a real failure.  To
+refuse a value by a rule, accept the write and report the refusal in a status
+register that the master reads, or clamp the value in the application.
 
 ### Master-write notification (`onWrite`)
 
@@ -382,7 +395,9 @@ void resetStats();
   full pending table or an immediate send failure.  A send failure is reported
   once via the return value/`lastError()`; the callback is **not** invoked.
 - Invalid arguments set `lastError() = InvalidArgument` even though nothing is
-  queued.
+  queued.  On a serial line that includes a request to unit 248-255 (reserved,
+  MODBUS over Serial Line V1.02, 2.2) and a broadcast (unit 0) that is not a
+  write.
 - For a completed transaction the callback receives `Ok`,
   `ExceptionReceived`, `BadFrame`, `Timeout` or `ConnectionLost`.
 - `Result::ExceptionReceived` means the remote answered with an exception;
@@ -423,7 +438,7 @@ virtual Result serverId(uint8_t* out, uint16_t capacity, uint16_t& length);
 virtual uint8_t runIndicator();       // 0xFF = ON, 0x00 = OFF
 virtual Result additionalData(uint8_t* out, uint16_t capacity, uint16_t& length);
 virtual const char* deviceId(uint8_t objectId);
-virtual uint8_t deviceIdConformity(); // 0x81/0x82/0x83
+virtual uint8_t deviceIdConformity(); // 0x81/0x82/0x83; default: from deviceId()
 ```
 
 The legacy `serverId(uint8_t*, uint16_t&)` is obsolete: the capacity-aware

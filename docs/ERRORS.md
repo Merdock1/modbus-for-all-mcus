@@ -10,10 +10,10 @@ retry, raise an alarm or expose a SCADA quality flag.
 |---|---|
 | `Ok` | response/operation completed |
 | `IllegalFunction` | FC not supported (server-generated exception 01; local status 0x20) |
-| `IllegalAddress` | register/file/FIFO/object missing (server exception 02; local status 0x21) |
-| `IllegalValue` | quantity, byte count, PDU structure invalid, or write to a read-only/locked block (server exception 03; local status 0x22) |
+| `IllegalAddress` | register/file/FIFO/object missing, or write to a read-only/locked block (server exception 02; local status 0x21) |
+| `IllegalValue` | quantity, byte count or PDU structure invalid (server exception 03; local status 0x22) |
 | `ServerFailure` | internal failure while processing (server exception 04; local status 0x23) |
-| `ServerBusy` | application validator rejected the write (server exception 06; local status 0x25) |
+| `ServerBusy` | server busy, retry later; a validator may return it while the device is busy (server exception 06; local status 0x25) |
 | `BadFrame` | response does not match the request (length/FC/byte count) |
 | `Timeout` | no response within the client timeout |
 | `Busy` | port/transaction table is busy |
@@ -32,9 +32,12 @@ retry, raise an alarm or expose a SCADA quality flag.
 
 - missing address -> `IllegalAddress` (wire 02);
 - block marked `BlockAccess::ReadOnly`, or `bank.setReadOnly(true)` ->
-  `IllegalValue` (wire 03);
+  `IllegalAddress` (wire 02; APP V1.1b3, section 7: not an allowable address
+  for a write);
 - optional `WriteValidator` -> its own result, for example `ServerBusy`
-  (wire 06) or `ServerFailure` (wire 04).
+  (wire 06, busy: retry later) or `ServerFailure` (wire 04, real failure).
+  MODBUS has no exception for a value refused by an application rule; see
+  `docs/API.md` for the status-register pattern.
 
 FC05/06/0F/10/16/17 validate the complete request first, so a rejected write
 never applies a partial map.  Direct `bank.write()` also refuses read-only

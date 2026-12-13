@@ -84,7 +84,11 @@ Reglas de sondeo: una transacción a la vez, reparto rotatorio (una línea rápi
 no deja sin turno a una lenta), `everyMs = 0` es a pedido, una línea que falla
 `MODBUS_EASY_SLOW_AFTER` veces seguidas se consulta como mucho cada
 `MODBUS_EASY_SLOW_MS` hasta que responda (nunca se detiene) y un rechazo `Busy`
-se reintenta sin contar fallo. Tamaños: `MODBUS_EASY_POLLS` líneas y
+se reintenta sin contar fallo. `request()` no cuenta: las llamadas hechas antes
+de que la línea salga se funden en un solo turno, y una llamada hecha mientras
+la línea está en el bus agrega un turno más después. Para cada orden que tenga
+que llegar al esclavo, esperá a que `pending()` sea `false` y mirá `ok()` antes
+del siguiente `request()` (como hace `EasyRtuMaster`). Tamaños: `MODBUS_EASY_POLLS` líneas y
 `MODBUS_EASY_BLOCKS` bloques, 4 por defecto.
 
 > **Variante `Stream`.** El constructor de `Stream&` no guarda la UART: el
@@ -193,8 +197,8 @@ class RegisterBank {
 - Los bloques son rangos contiguos propiedad de la aplicación; `addBlock`
   rechaza solapamientos, longitud cero y rangos más allá de 0xFFFF.
 - `addBlock` sin `BlockAccess` es lectura/escritura.
-- `checkWrite` devuelve `IllegalAddress` si la dirección no está mapeada,
-  `IllegalValue` si el bloque es de sólo lectura o el banco está bloqueado, o el
+- `checkWrite` devuelve `IllegalAddress` si la dirección no está mapeada, si
+  el bloque es de sólo lectura o si el banco está bloqueado; si no, el
   resultado del validador.
 - `write` devuelve `false` para direcciones no mapeadas, de sólo lectura o con
   el banco bloqueado; no ejecuta el validador (lo hace la capa PDU).
@@ -283,9 +287,20 @@ Los puertos serie dejan `PeerInfo` a cero y `Port::peerInfo` devuelve `false`.
 TCP/TLS rellenan IPv4/puerto/slot; el rol TLS lo asigna el sketch tras validar
 el certificado.
 
-Un bloque de sólo lectura o `bank.setReadOnly(true)` responde excepción 03; un
-`WriteValidator` puede responder 03/04/06. Las escrituras múltiples se validan
-antes de cambiar cualquier valor.
+Un bloque de sólo lectura o `bank.setReadOnly(true)` responde excepción 02:
+para una escritura, esa dirección "no es una dirección permitida" (APP V1.1b3,
+sección 7). La excepción 03 queda para una petición mal formada; la misma
+sección aclara que no significa que un valor enviado para guardar esté fuera de
+lo que espera la aplicación. Las escrituras múltiples se validan antes de
+cambiar cualquier valor.
+
+`WriteValidator` devuelve cualquier `Result` y el servidor lo manda tal cual. El
+protocolo no tiene excepción para "valor rechazado por una regla de la
+aplicación": 04 es un fallo irrecuperable y 06 significa ocupado, reintentar
+más tarde. Devolvé 06 solo cuando el equipo de verdad está ocupado un rato y 04
+solo ante un fallo real. Para rechazar un valor por una regla, aceptá la
+escritura e informá el rechazo en un registro de estado que lea el maestro, o
+acotá el valor en la aplicación.
 
 ### Aviso de escritura del maestro (`onWrite`)
 
@@ -355,7 +370,9 @@ void resetStats();
   tabla de pendientes llena o fallo inmediato de envío. Un fallo de envío se
   informa **una vez** por el retorno/`lastError()`; **no** se invoca el callback.
 - Los argumentos inválidos fijan `lastError() = InvalidArgument` aunque no se
-  encole nada.
+  encole nada. En línea serie eso incluye una petición a la unidad 248-255
+  (reservadas, MODBUS over Serial Line V1.02, 2.2) y un broadcast (unidad 0)
+  que no sea una escritura.
 - Al completar una transacción el callback recibe `Ok`,
   `ExceptionReceived`, `BadFrame`, `Timeout` o `ConnectionLost`.
 - `Result::ExceptionReceived` significa que el remoto respondió con excepción;
@@ -396,7 +413,7 @@ virtual Result serverId(uint8_t* out, uint16_t capacity, uint16_t& length);
 virtual uint8_t runIndicator();       // 0xFF = ON, 0x00 = OFF
 virtual Result additionalData(uint8_t* out, uint16_t capacity, uint16_t& length);
 virtual const char* deviceId(uint8_t objectId);
-virtual uint8_t deviceIdConformity(); // 0x81/0x82/0x83
+virtual uint8_t deviceIdConformity(); // 0x81/0x82/0x83; por defecto: según deviceId()
 ```
 
 La forma heredada `serverId(uint8_t*, uint16_t&)` está obsoleta: la sobrecarga

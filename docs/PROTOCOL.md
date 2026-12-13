@@ -63,9 +63,9 @@ buffer; `readDeviceId` returns a single page.
 ## Exceptions and limits
 
 - 01 IllegalFunction: unknown function code or unsupported optional code.
-- 02 IllegalAddress: missing register, file, object or FIFO.
-- 03 IllegalValue: bad quantity, byte count, PDU length, record structure, or
-  a write to a read-only/locked block.
+- 02 IllegalAddress: missing register, file, object or FIFO, or a write to a
+  read-only/locked block.
+- 03 IllegalValue: bad quantity, byte count, PDU length or record structure.
 - 04 ServerFailure: allocation/internal callback failure.
 - PDU <= 253 bytes; RTU ADU <= 256; TCP ADU <= 260; MBAP length 2..254.
 - FC01/02 <= 2000 bits; FC03/04 <= 125 words; FC0F <= 1968 bits;
@@ -74,7 +74,13 @@ buffer; `readDeviceId` returns a single page.
   device ID response <= 253.  File records are compiled out on ATmega328P.
 - FC2B/0E reports the same conformity byte for every read code (APP §6.21);
   an object longer than 244 characters is skipped and, if no object fits,
-  the response is exception 04.
+  the response is exception 04.  In stream access (read codes 01-03) an Object
+  Id that matches no known object restarts at object 0, and a read code above
+  the conformity level is answered at the actual level; in individual access
+  (04) an unknown object is exception 02.  The default `deviceIdConformity()`
+  follows the objects `deviceId()` returns (0x83 if any 0x80-0xFF, else 0x82
+  if any 0x03-0x06, else 0x81).  Objects 0x00-0x02 are mandatory: the
+  application must return them.
 
 ## Transport notes
 

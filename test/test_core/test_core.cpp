@@ -1456,6 +1456,26 @@ static void test_integration_tcp_to_tcp() {
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, value);
 }
 
+// MODBUS over Serial Line V1.02, 2.2: 248-255 are reserved; a serial master
+// sends no request to them.  TCP has no such rule (unit 0xFF is common).
+static void test_client_serial_rejects_reserved_units() {
+    FakePort serial(false, true);
+    Client client(serial, &now, 1000);
+    uint16_t value = 0;
+    TEST_ASSERT_FALSE(client.readHolding(248, 0, 1, &value));
+    TEST_ASSERT_TRUE(client.lastError() == Result::InvalidArgument);
+    TEST_ASSERT_FALSE(client.writeSingle(255, 0, 1));
+    TEST_ASSERT_TRUE(client.lastError() == Result::InvalidArgument);
+    TEST_ASSERT_EQUAL_UINT32(0, serial.tx.size());
+    TEST_ASSERT_TRUE(client.readHolding(247, 0, 1, &value));
+    TEST_ASSERT_EQUAL_UINT32(1, serial.tx.size());
+
+    FakePort tcp(true, false);
+    Client tcpClient(tcp, &now, 1000);
+    TEST_ASSERT_TRUE(tcpClient.readHolding(255, 0, 1, &value));
+    TEST_ASSERT_EQUAL_UINT32(1, tcp.tx.size());
+}
+
 static void test_gateway_forwards_tcp_to_rtu() {
     FakePort down(true);
     FakePort up(false);
@@ -1611,7 +1631,7 @@ static void test_aggregator_updates_read_only_map() {
     localPort.push(request(0, write, sizeof(write)));
     local.task();
     TEST_ASSERT_EQUAL_UINT8(0x86, localPort.tx[0].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x03, localPort.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, localPort.tx[0].pdu[1]);
 }
 
 static void test_write_protection_and_global_lock() {
@@ -1626,7 +1646,7 @@ static void test_write_protection_and_global_lock() {
     port.push(request(1, single, sizeof(single)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x86, port.tx[0].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[0].pdu[1]);
     uint16_t value = 0;
     TEST_ASSERT_TRUE(bank.read(holding(20), value));
     TEST_ASSERT_EQUAL_HEX16(0x2222, value);
@@ -1635,7 +1655,7 @@ static void test_write_protection_and_global_lock() {
     port.push(request(1, multi, sizeof(multi)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x90, port.tx[1].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[1].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[1].pdu[1]);
     TEST_ASSERT_TRUE(bank.read(holding(21), value));
     TEST_ASSERT_EQUAL_HEX16(0x2222, value);  // atomic rejection
 
@@ -1643,14 +1663,14 @@ static void test_write_protection_and_global_lock() {
     port.push(request(1, coil, sizeof(coil)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x85, port.tx[2].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[2].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[2].pdu[1]);
 
     bank.setReadOnly(true);
     const uint8_t write[] = {0x06, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, write, sizeof(write)));
     server.task();
     TEST_ASSERT_EQUAL_UINT8(0x86, port.tx[3].pdu[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[3].pdu[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, port.tx[3].pdu[1]);
     const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     port.push(request(1, read, sizeof(read)));
     server.task();
@@ -2070,6 +2090,79 @@ class LongIdHooks : public DeviceHooks {
     }
 };
 
+class GapIdHooks : public DeviceHooks {
+  public:
+    const char* deviceId(uint8_t objectId) override {
+        static const char* values[] = {"V", "P", "1", nullptr, "N", "M", "A"};
+        if (objectId < 7) return values[objectId];
+        if (objectId == 0x80 && private_) return "X";
+        return nullptr;
+    }
+    uint8_t deviceIdConformity() override {
+        return fixed_ ? fixed_ : DeviceHooks::deviceIdConformity();
+    }
+    bool private_ = false;
+    uint8_t fixed_ = 0;
+};
+
+// APP V1.1b3 6.21: an Object Id that matches no known object restarts the
+// stream at object 0.
+static void test_fc2b_unknown_object_restarts_stream() {
+    StaticBank<128, 32> bank;
+    GapIdHooks hooks;
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x02, 0x03};  // object 3 does not exist
+    Frame frame = request(1, pdu, sizeof(pdu));
+    Pdu::process(frame, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(0x2B, frame.pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, frame.pdu[2]);
+    TEST_ASSERT_EQUAL_UINT8(6, frame.pdu[6]);     // objects 0,1,2,4,5,6
+    TEST_ASSERT_EQUAL_UINT8(0x00, frame.pdu[7]);  // starts at object 0
+
+    const uint8_t beyond[] = {0x2B, 0x0E, 0x01, 0x05};  // 5 is not a basic object
+    Frame second = request(1, beyond, sizeof(beyond));
+    Pdu::process(second, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(3, second.pdu[6]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, second.pdu[7]);
+
+    const uint8_t known[] = {0x2B, 0x0E, 0x02, 0x04};  // a known object starts there
+    Frame third = request(1, known, sizeof(known));
+    Pdu::process(third, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(3, third.pdu[6]);
+    TEST_ASSERT_EQUAL_UINT8(0x04, third.pdu[7]);
+
+    const uint8_t single[] = {0x2B, 0x0E, 0x04, 0x03};  // individual access -> 02
+    Frame fourth = request(1, single, sizeof(single));
+    Pdu::process(fourth, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(0xAB, fourth.pdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, fourth.pdu[1]);
+}
+
+// APP V1.1b3 6.21: asked for a level above its conformity level, the device
+// answers at its actual level; the default level follows the objects it has.
+static void test_fc2b_answers_at_actual_conformity_level() {
+    StaticBank<128, 32> bank;
+    GapIdHooks hooks;
+    const uint8_t extended[] = {0x2B, 0x0E, 0x03, 0x00};
+    Frame frame = request(1, extended, sizeof(extended));
+    Pdu::process(frame, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(0x82, frame.pdu[3]);  // regular objects, no private ones
+    TEST_ASSERT_EQUAL_UINT8(0x03, frame.pdu[2]);  // read code echoed
+    TEST_ASSERT_EQUAL_UINT8(6, frame.pdu[6]);
+
+    hooks.private_ = true;
+    Frame withPrivate = request(1, extended, sizeof(extended));
+    Pdu::process(withPrivate, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(0x83, withPrivate.pdu[3]);
+    TEST_ASSERT_EQUAL_UINT8(7, withPrivate.pdu[6]);
+
+    hooks.fixed_ = 0x81;  // the device declares basic only
+    const uint8_t regular[] = {0x2B, 0x0E, 0x02, 0x00};
+    Frame basic = request(1, regular, sizeof(regular));
+    Pdu::process(basic, bank, &hooks);
+    TEST_ASSERT_EQUAL_UINT8(0x81, basic.pdu[3]);
+    TEST_ASSERT_EQUAL_UINT8(3, basic.pdu[6]);  // objects 0,1,2 only
+}
+
 static void test_fc2b_conformity_stable_and_long_object() {
     FakePort port;
     StaticBank<128, 32> bank;
@@ -2079,14 +2172,14 @@ static void test_fc2b_conformity_stable_and_long_object() {
     const uint8_t basic[] = {0x2B, 0x0E, 0x01, 0x00};
     port.push(request(1, basic, sizeof(basic)));
     server.task();
-    TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[0].pdu[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x81, port.tx[0].pdu[3]);  // only basic objects -> 0x81
     TEST_ASSERT_EQUAL_UINT8(1, port.tx[0].pdu[6]);  // object 0 skipped, object 1 returned
     TEST_ASSERT_EQUAL_UINT8(1, port.tx[0].pdu[7]);
 
     const uint8_t regular[] = {0x2B, 0x0E, 0x02, 0x00};
     port.push(request(1, regular, sizeof(regular)));
     server.task();
-    TEST_ASSERT_EQUAL_UINT8(0x83, port.tx[1].pdu[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x81, port.tx[1].pdu[3]);
 
     const uint8_t specific[] = {0x2B, 0x0E, 0x04, 0x00};
     port.push(request(1, specific, sizeof(specific)));
@@ -2712,6 +2805,32 @@ static void test_poll_pending_until_the_confirmation() {
     TEST_ASSERT_FALSE(table.request(5));
 }
 
+// request() does not count: calls before the line goes out merge into one turn;
+// a call while the line is on the bus adds exactly one more turn.
+static void test_poll_requests_merge_until_sent() {
+    FakePort port;
+    Client client(port, &now, 100);
+    PollTable table(client, &now);
+    uint16_t values[1] = {0};
+    const int8_t line = table.writeHolding(1, 0, 1, values, 0);   // on demand
+    const uint8_t echo[] = {0x06, 0x00, 0x00, 0x00, 0x00};
+    table.request(line);
+    table.request(line);
+    table.request(line);
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());
+    table.request(line);                          // while on the bus
+    port.push(response(1, 0, echo, sizeof(echo)));
+    table.task();
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());  // one more turn
+    port.push(response(1, 0, echo, sizeof(echo)));
+    table.task();
+    table.task();
+    TEST_ASSERT_EQUAL_UINT32(2, port.tx.size());  // and no more
+    TEST_ASSERT_FALSE(table.pending(line));
+}
+
 static void test_poll_clock_wrap() {
     FakePort port;
     Client client(port, &now, 1000);
@@ -2885,6 +3004,7 @@ int main(int, char**) {
     RUN_TEST(test_integration_rtu_to_rtu);
     RUN_TEST(test_integration_tcp_to_tcp);
     RUN_TEST(test_gateway_forwards_tcp_to_rtu);
+    RUN_TEST(test_client_serial_rejects_reserved_units);
     RUN_TEST(test_aggregator_multi_slave_into_server_bank);
     RUN_TEST(test_aggregator_rejects_address_wrap);
     RUN_TEST(test_aggregator_updates_read_only_map);
@@ -2908,6 +3028,8 @@ int main(int, char**) {
     RUN_TEST(test_fc07_without_hooks_is_illegal_function);
     RUN_TEST(test_fc11_field_order_and_capacity);
     RUN_TEST(test_fc2b_conformity_stable_and_long_object);
+    RUN_TEST(test_fc2b_unknown_object_restarts_stream);
+    RUN_TEST(test_fc2b_answers_at_actual_conformity_level);
     RUN_TEST(test_file_record_address_validation);
     RUN_TEST(test_client_send_failure_does_not_callback);
     RUN_TEST(test_client_next_request_timeout);
@@ -2936,6 +3058,7 @@ int main(int, char**) {
     RUN_TEST(test_poll_request_runs_a_periodic_line_now);
     RUN_TEST(test_poll_request_runs_a_slowed_line_now);
     RUN_TEST(test_poll_pending_until_the_confirmation);
+    RUN_TEST(test_poll_requests_merge_until_sent);
     RUN_TEST(test_poll_clock_wrap);
     RUN_TEST(test_poll_each_table_has_its_own_clock);
     RUN_TEST(test_poll_coils_and_discretes);

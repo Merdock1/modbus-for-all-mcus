@@ -8,7 +8,7 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **174** informados (121 core/servicios + 53 transporte), ASan/UBSan; 171 distintos, porque 3 pruebas de configuración corren en los dos entornos |
+| Tests host | **178** informados (125 core/servicios + 53 transporte), ASan/UBSan; 175 distintos, porque 3 pruebas de configuración corren en los dos entornos |
 | Ejemplos | **26/26** del script (Nano, Uno, Blue Pill, ESP32, ESP8266) |
 | AVR | RTU servidor 665 B; cliente 980 B; ASCII servidor 676 B; cliente 991 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
@@ -39,8 +39,9 @@ del núcleo listo para producción.
   de conexión, TLS y rol de aplicación); TCP/TLS lo rellenan. La extracción del
   rol X.509 en el servidor sigue pendiente.
 - **T2/G1**: bloques de sólo lectura, `setReadOnly()` global y
-  `WriteValidator` por valor; FC05/06/0F/10/16/17 rechazan con 03/04/06 antes de
-  cambiar el banco (atómico).
+  `WriteValidator` por valor; FC05/06/0F/10/16/17 rechazan antes de cambiar el
+  banco (atómico): sólo lectura o bloqueado -> 02 (03 hasta 5.0.0-beta.3),
+  validador -> su propio resultado.
 - **T4**: un `begin()` rechazado bloquea `task()` hasta un begin correcto.
 - **T5**: FC2B informa un único byte de conformidad; los objetos que no caben en
   una PDU se omiten en vez de crear una página siguiente inalcanzable.

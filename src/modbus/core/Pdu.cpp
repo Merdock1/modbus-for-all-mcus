@@ -56,6 +56,7 @@ Result applyWrite(RegisterBank& bank, Address address, uint16_t value) {
 }
 }
 Result Pdu::process(Frame& frame, RegisterBank& bank, DeviceHooks* hooks, ServerState* state) {
+    (void)state;  // unused when MODBUS_ENABLE_DIAGNOSTICS is 0 (ATmega328P)
     if (frame.size < 1) return Result::NoResponse;
     const uint8_t fc = frame.pdu[0];
     if (fc == 0 || fc >= 0x80) {
@@ -503,16 +504,20 @@ case 0x2B:
             // next made the same device look like two different devices.
             const uint8_t conformity = hooks->deviceIdConformity();
             uint8_t first = 0;
-            uint8_t last = 6;
-            if (readCode == 1) last = 0x02;
-            else if (readCode == 2) last = 0x06;
-            else if (readCode == 3) last = 0xFF;
+            uint8_t last = 0;
             if (readCode == 4) {
                 first = last = requested;
-            } else if (requested != 0xFF) {
-                first = requested;
+            } else {
+                // APP §6.21: a device asked for a level above its conformity
+                // level answers at its actual level.
+                const uint8_t level = static_cast<uint8_t>(conformity & 0x7F);
+                const uint8_t code = (level >= 1 && level < readCode) ? level : readCode;
+                last = code == 1 ? 0x02 : (code == 2 ? 0x06 : 0xFF);
+                // APP §6.21: an Object Id that matches no known object restarts
+                // the stream at object 0.
+                const char* start = requested <= last ? hooks->deviceId(requested) : nullptr;
+                first = (start && start[0] != '\0') ? requested : 0;
             }
-            if (first > last) first = 0;
             frame.pdu[0] = 0x2B;
             frame.pdu[1] = 0x0E;
             frame.pdu[2] = readCode;

@@ -64,7 +64,7 @@ so a rejected request is atomic):
 ```cpp
 bank.addBlock(modbus::Area::Holding, 100, constants, 4,
               modbus::BlockAccess::ReadOnly);
-bank.setWriteValidator(validate, &app); // Ok / IllegalValue / ServerBusy
+bank.setWriteValidator(validate, &app); // Ok / ServerBusy (busy) / ServerFailure
 bank.setReadOnly(true);                 // service mode
 bank.update(holding(100), value);       // owner-side refresh of a read-only map
 ```

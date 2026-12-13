@@ -2,6 +2,39 @@
 
 ## [Sin publicar]
 
+- **Corregido: aviso de parámetro sin usar en `Pdu::process()` en ATmega328P**
+  (diagnósticos fuera) cuando un sketch compila con `-Wextra`.
+
+- **Documentado: `request()` no cuenta.**  Las llamadas hechas antes de que la línea salga
+  se funden en un solo turno; una llamada hecha mientras la línea está en el bus agrega un
+  turno más.  `docs/es/API.md` explica cómo mandar cada orden una vez (esperar a que
+  `pending()` sea `false`, mirar `ok()`), y una prueba de host fija el comportamiento.  Lo
+  encontró una revisión externa de `ab6c8d0`.
+
+- **Corregido: un maestro serie mandaba peticiones a las unidades 248-255.**  MODBUS over
+  Serial Line V1.02, 2.2, reserva esas direcciones.  `Client` ahora las rechaza en línea
+  serie con `InvalidArgument` y no manda nada; por TCP la unidad 255 sigue permitida.  Lo
+  encontró una revisión externa de `ab6c8d0`.
+
+- **Corregido: el acceso por flujo de FC43/14 no reiniciaba en el objeto 0 ante un Object Id
+  desconocido.**  MODBUS Application Protocol V1.1b3, 6.21: si el Object Id no coincide con
+  ningún objeto conocido, el servidor responde como si se hubiera pedido el objeto 0.  El
+  servidor empezaba en el id pedido y devolvía los objetos siguientes, o la excepción 02.
+  Un read code por encima del nivel de conformidad ahora se responde al nivel real, como
+  pide 6.21.  `deviceIdConformity()` por defecto ya no declara 0x83 para cualquier equipo:
+  sigue los objetos que devuelve `deviceId()` (0x81, 0x82 o 0x83).  Un equipo que lo
+  redefine conserva su valor.  Lo encontró una revisión externa de `ab6c8d0`.
+
+- **Cambiado: escribir en un bloque de sólo lectura o con el banco bloqueado responde la
+  excepción 02, no la 03.**  MODBUS Application Protocol V1.1b3, sección 7: 02 significa que
+  la dirección no es permitida para esa petición y 03 que la petición está mal formada; la
+  misma sección aclara que 03 no significa que un valor enviado para guardar esté fuera de
+  lo que espera la aplicación.  Un maestro que esperaba 03 en un registro de sólo lectura
+  tiene que esperar 02.  La documentación de `WriteValidator` ahora dice que el protocolo no
+  tiene excepción para un valor rechazado por una regla de la aplicación, que 06 significa
+  ocupado (reintentar más tarde) y 04 un fallo real, y sugiere informar el rechazo en un
+  registro de estado.  Lo encontró una revisión externa de `ab6c8d0`.
+
 - **Corregido: `EasyRtuMaster` y `EasyRtuSlave` no andaban juntos tal como venían.**  El
   maestro le pedía a la unidad 2 HR0–HR8 y escribía HR6; el esclavo es la unidad 1 con
   HR0–HR2 y COIL0, y `examples/README.md` decía que corrían uno contra el otro.  Ahora los

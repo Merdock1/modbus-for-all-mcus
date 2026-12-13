@@ -11,13 +11,13 @@ MODBUS Messaging on TCP/IP V1.0b, en `docs/modbus/`.
 | 0x02 | Leer entradas discretas | `RegisterBank` |
 | 0x03 | Leer holding registers | `RegisterBank` |
 | 0x04 | Leer input registers | `RegisterBank` |
-| 0x05 | Escribir bobina | `RegisterBank`; sólo lectura -> 03 |
-| 0x06 | Escribir registro | `RegisterBank`; sólo lectura -> 03 |
+| 0x05 | Escribir bobina | `RegisterBank`; sólo lectura -> 02 |
+| 0x06 | Escribir registro | `RegisterBank`; sólo lectura -> 02 |
 | 0x07 | Leer estado de excepción | `DeviceHooks::exceptionStatus()`; sin hooks -> 01 |
 | 0x08 | Diagnóstico | 0x00 eco, 0x01 restart (00 00 conserva el log, FF00 lo borra), 0x02 registro, 0x03 delimitador ASCII validado, 0x04 listen-only, 0x0A clear, 0x0B–0x12 contadores, 0x14 clear overrun; las subfunciones que no son eco exigen exactamente 5 bytes y dato 0 |
 | 0x0B | Contador de eventos | estado + contador de `ServerState` |
 | 0x0C | Registro de eventos | estado, contador, mensajes y hasta 64 bytes de eventos |
-| 0x0F | Escribir varias bobinas | `RegisterBank`, límite 1968; sólo lectura -> 03 |
+| 0x0F | Escribir varias bobinas | `RegisterBank`, límite 1968; sólo lectura -> 02 |
 | 0x10 | Escribir varios registros | `RegisterBank`, límite 123; validación atómica |
 | 0x11 | Report Server ID | `serverId()` con capacidad, `runIndicator()` y `additionalData()` en el orden de la norma |
 | 0x14 | Leer file record | `readFile()`, archivo 1..0xFFFF y registro 0..0x270F; un tipo de referencia distinto de 6 es excepción 02 (APP, figura 24) |
@@ -62,12 +62,13 @@ llamador; `readDeviceId` devuelve una sola página.
 
 - **01 IllegalFunction**: función desconocida o función opcional no soportada.
 - **02 IllegalAddress**: registro, archivo, objeto o FIFO inexistente; archivo 0
-  o registro > 0x270F.
+  o registro > 0x270F; escritura en bloque de sólo lectura o banco bloqueado.
 - **03 IllegalValue**: cantidad, byte count, longitud de PDU o estructura de
-  registro inválidos; escritura en bloque de sólo lectura o banco bloqueado.
+  registro inválidos.
 - **04 ServerFailure**: fallo interno o callback; objeto de identificación que no
   cabe en una PDU.
-- **06 ServerBusy**: validador de escritura que rechaza por equipo ocupado.
+- **06 ServerBusy**: equipo ocupado, reintentar más tarde (por ejemplo, un validador
+  de escritura mientras el equipo está ocupado).
 - PDU ≤ 253 bytes; RTU ≤ 256; TCP ≤ 260; MBAP longitud 2..254.
 - FC01/02 ≤ 2000 bits; FC03/04 ≤ 125 palabras; FC0F ≤ 1968 bits;
   FC10 ≤ 123 palabras; FC17 lectura ≤ 125 / escritura ≤ 121; FC14 lectura ≤ 124
@@ -75,7 +76,14 @@ llamador; `readDeviceId` devuelve una sola página.
   respuesta de device ID ≤ 253. FC14/15 se compilan fuera en ATmega328P.
 - FC2B/0E devuelve el mismo byte de conformidad para todos los read codes
   (APP §6.21). Un objeto de más de 244 caracteres se omite; si no cabe ninguno,
-  la respuesta es excepción 04, sin bloquear los objetos siguientes.
+  la respuesta es excepción 04, sin bloquear los objetos siguientes. En acceso
+  por flujo (read codes 01-03) un Object Id que no coincide con ningún objeto
+  conocido reinicia en el objeto 0, y un read code por encima del nivel de
+  conformidad se responde al nivel real; en acceso individual (04) un objeto
+  desconocido da excepción 02. `deviceIdConformity()` por defecto sigue los
+  objetos que devuelve `deviceId()` (0x83 si hay alguno 0x80-0xFF, si no 0x82
+  si hay alguno 0x03-0x06, si no 0x81). Los objetos 0x00-0x02 son
+  obligatorios: la aplicación tiene que devolverlos.
 
 ## Transportes
 
