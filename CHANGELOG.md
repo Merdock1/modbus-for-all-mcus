@@ -15,9 +15,11 @@ the audit of 2026-11-30, which is not published.
 - **Added: Arduino Mega 2560 in the getting-started guide and the build matrix.**  The guide's
   RTU sketches put the bus on `Serial1` (pin 19 RX, pin 18 TX) on a Mega, so the USB stays free
   for the serial monitor; 4 more builds (175).
-- **Docs: `docs/BENCH.md` lists the eight bench devices as they are** (both Nanos are
-  ATmega328P, not LGT8F328P clones; MAX485 with DE, ESP8266 and the Mega are on the bench), and
-  `docs/TEST_MATRIX.md` moves what has since been measured out of "not measured".
+- **Docs: `docs/BENCH.md` lists the nine bench devices as they are** (both Nanos are
+  ATmega328P, not LGT8F328P clones; MAX485 with DE, ESP8266, the Mega and the RP2040 are on the
+  bench), its wiring section describes the bus as it is today, and the Spanish version has the
+  sections it was missing.  `docs/TEST_MATRIX.md` moves what has since been measured out of
+  "not measured" and says which boards ran each guide sketch.
 - **Fixed (third external review): client timing and checks.**
   - A broadcast that ends with the clock exactly at 0 keeps its full turnaround (explicit
     flag; RTU/ASCII client +1 B of RAM on AVR).

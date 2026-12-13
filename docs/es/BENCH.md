@@ -14,7 +14,7 @@ placas RS-485 comparten un mismo par A/B a 9600 baudios.
 |---|---|---|---|---|---|---|
 | 1 | 1 | Arduino Nano V3 (ELEGOO), ATmega328P, puente USB Holtek | SoftwareSerial: DI D8, RO D11 | MAX485, DE+RE unidos en D9 | 8N1 | esclavo |
 | 2 | 2 | Arduino Nano clon, ATmega328P, CH340, bootloader viejo (57600) | UART de hardware D0/D1 | automático | 8E1 | esclavo |
-| 3 | 3 | ESP8266 (NodeMCU), CP2102 | UART0 | automático | 8E1 | esclavo; Modbus TCP por WiFi; actualización por aire |
+| 3 | 3 | ESP8266, CP2102 | UART0 | automático | 8E1 | esclavo; Modbus TCP por WiFi; actualización por aire |
 | 4 | 4 | STM32F411 Black Pill | Serial1: RO PA10, DI PA9 | automático | 8E1 | esclavo; corrida de conformidad RTU |
 | 5 | 5 | ESP32-S3 DevKitC-1, CH343 | UART1: RX GPIO18, TX GPIO17 | automático | 8E1 | esclavo o maestro; Modbus TCP por WiFi; corrida de conformidad TCP |
 | 6 | — | ESP32-CAM, FTDI | serie por USB | ninguno | — | pasarela TCP a serie por WiFi |
@@ -27,34 +27,58 @@ W5100 todavía no está soportado: el puerto TCP de la librería es solo WiFi (E
 
 ## Cableado
 
-El S3 y el F411 están cableados **TTL con TTL, sin transceptor RS-485 en medio**
-(medido el 2026-12-06: 1000 de 1000 peticiones).  Un par RS-485 también sirve; lo
-que importa son los tres cables que usa hoy el banco.
+Todas las placas RS-485 cuelgan del mismo par A/B a través de su módulo (tabla de arriba),
+con masa común.  Hasta el 2026-12-11 el S3 y el F411 estaban cableados TTL con TTL (GPIO17
+del S3 a A3 del F411, GPIO18 a A2, GND con GND; 1000 de 1000 peticiones el 2026-12-06).
+Desde entonces el F411 usa PA10/PA9 con un módulo RS-485 como los demás.
+
+El Nano de la unidad 1 maneja su MAX485 a mano:
 
 ```
-ESP32-S3 (pasarela o maestro)        STM32F411 (esclavo)
-  GPIO17 (TX)  ───────────────────▶  A3 (RX)
-  GPIO18 (RX)  ◀───────────────────  A2 (TX)
-  GND          ────────────────────  GND          <- imprescindible
-  WiFi :502 ◀── the PC
+MAX485 DI ──▶ D8    DE+RE ──▶ D9    RO ──▶ D11
+A/B ──▶ A/B del bus                  GND ── GND
 ```
 
-Cruce de TX/RX y **masa común**; sin la masa no llega nada y el receptor ve ruido.
-Las dos placas son de 3.3 V, así que no hace falta adaptar niveles.
+Funciona a 9600 8N1 (fuera de Serial Line V1.02, 2.5.1): SoftwareSerial no puede con
+paridad en AVR.  DE y RE están unidos con un cable, como pide docs/es/GETTING_STARTED.md
+(A1, A6), así que los sketches de la guía manejan los dos con MB_DE_PIN 9.  Hasta el
+2026-12-12 RE estaba en D10, movido por `RtuPort::setReceiverEnablePin(10)`; las
+mediciones del 2026-12-08 se hicieron así.  Con RE suelto el receptor queda apagado y el
+esclavo nunca contesta (medido el 2026-12-12).  La placa es un Nano V3 con ATmega328P y
+Optiboot a 115200 (atmelavr/nanoatmega328new).
 
-Arduino Nano + MAX485 (esclavo, driver enable manual; DE y RE unidos desde el 2026-12-12)
-  MAX485 DI ──▶ D8    DE+RE ──▶ D9    RO ──▶ D11
-  A/B ──▶ adaptador USB-RS485 A/B      GND ── GND
-  9600 8N1 (fuera de Serial Line V1.02, 2.5.1): SoftwareSerial no puede con paridad en AVR.
-  DE y RE están unidos con un cable, como pide docs/es/GETTING_STARTED.md (A1, A6), así
-  que los sketches de la guía manejan los dos con MB_DE_PIN 9.  Hasta el 2026-12-12 RE
-  estaba en D10, movido por `RtuPort::setReceiverEnablePin(10)`; las mediciones del
-  2026-12-08 se hicieron así.  Con RE suelto el receptor queda apagado y el esclavo nunca
-  contesta (medido el 2026-12-12).  La placa es un Nano V3 con ATmega328P y Optiboot a
-  115200 (atmelavr/nanoatmega328new).
+Todo va a 9600 8E1 del lado RS-485 y 8N1 en SoftwareSerial, que no puede con paridad
+(8N1 está fuera de Serial Line V1.02, 2.5.1, que pide 8E1 u 8N2).  Los cables son cortos;
+una trama partida o un byte corrupto en este banco es un problema de cableado o de
+compilación del firmware, no de largo de línea.
 
-ESP32-WROOM (esclavo)
-  GPIO17 (TX) ──▶ RX del adaptador   GPIO18 (RX) ◀── TX del adaptador  GND ── GND
+## Cada firmware del banco dice qué placa es
+
+El banco trabajó con varias placas en un mismo bus, así que un firmware que no pudiera
+decir qué placa contestó no era una medición.  Todos llevaban su identidad en el registro
+holding 0 (`0xB0xx`) y en la etiqueta de consola, y un script rechazaba la corrida si no.
+Ese script es del banco, no de este repositorio.
+
+## Trampas que costaron tiempo en este banco
+
+- **Los adaptadores se mueven.**  Mapealos con `whois.py` antes de creer en una falla; una
+  pasarela que contesta `0x0B` después de 500 ms es un lado RTU desconectado, no un error.
+- **Un firmware viejo parece un enlace roto.**  Una pasarela se grabó con una mezcla de
+  opciones de compilación; recompilar con `rm -rf .pio/build/<env>` bajó la pérdida del
+  25 % a 0 en 4781 peticiones.
+- **El Nano necesita tiempo después de un reset.**  Preguntando 0,5 s después del reset
+  contesta 5 de 6; preguntando a los 5 s contesta 6 de 6.
+- **El USB del Nano es la línea Modbus** cuando corre `nano_slave_hw`: no hay consola.
+- **TLS entrante necesita una regla de firewall** en el PC (`ufw` descarta lo entrante por
+  defecto) y el puerto tiene que ser mayor que 1024 si no se corre como root.
+- **Dos maestros en un par corrompen las tramas.**  No preguntes a un bus RS-485 desde un
+  adaptador mientras la pasarela también lo maneja.
+
+## Lo que no está en el banco
+
+Un tramo largo de RS-485 (los cables son cortos), un equipo Modbus que no esté hecho con
+esta librería, Modbus TCP por Ethernet (el W5100 está en el banco pero la librería todavía
+no lo maneja) y un servidor TLS en una placa.
 
 ### Dos esclavos en un bus: paridad mixta es una observación de banco, no una configuración soportada
 

@@ -48,12 +48,12 @@ not published; the measurements and the traps it found are in `docs/BENCH.md`.
 
 - A manual DE pin with a classic MAX485 (DE and RE joined), a Nano on SoftwareSerial (guide A6).
 - Five RTU slaves on one bus, plus a Mega 2560 on Serial1 (`docs/BENCH.md`).
-- The easy layer and `PollTable` in the guide sketches (STM32F411 + ESP32-S3, Nano for A6).
+- The easy layer in the RTU sketches of the guide (STM32F411 + ESP32-S3, Nano for A6, Mega 2560,
+  RP2040 Zero) and `PollTable` in its TCP master (ESP32-S3 + ESP32-CAM).
 
 ## Still not measured in hardware
 
 
-- ASCII on a board;
 - TLS with a TLS *server* on a board (Arduino-ESP32 has no secure server socket);
 - the gateway rows 8-12 above.
 

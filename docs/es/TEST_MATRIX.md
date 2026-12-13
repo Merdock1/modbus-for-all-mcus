@@ -49,12 +49,12 @@ del banco y no se publica; las mediciones y las trampas están en `docs/es/BENCH
 
 - Pin DE manual con un MAX485 clásico (DE y RE unidos), en un Nano con SoftwareSerial (guía A6).
 - Cinco esclavos RTU en el mismo bus, más una Mega 2560 en Serial1 (`docs/es/BENCH.md`).
-- La capa fácil y `PollTable` en los sketches de la guía (STM32F411 + ESP32-S3, Nano en A6).
+- La capa fácil en los sketches RTU de la guía (STM32F411 + ESP32-S3, Nano en A6, Mega 2560,
+  RP2040 Zero) y `PollTable` en su maestro TCP (ESP32-S3 + ESP32-CAM).
 
 ## Todavía sin medir en hardware
 
 
-- ASCII en una placa;
 - TLS con un *servidor* TLS en placa (Arduino-ESP32 no tiene socket seguro de servidor);
 - las filas 8-12 de la pasarela.
 

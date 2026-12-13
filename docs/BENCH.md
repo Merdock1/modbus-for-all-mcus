@@ -15,7 +15,7 @@ board shares one A/B pair at 9600 baud.
 |---|---|---|---|---|---|---|
 | 1 | 1 | Arduino Nano V3 (ELEGOO), ATmega328P, Holtek USB bridge | SoftwareSerial: DI D8, RO D11 | MAX485, DE+RE joined on D9 | 8N1 | slave |
 | 2 | 2 | Arduino Nano clone, ATmega328P, CH340, old bootloader (57600) | hardware UART D0/D1 | auto-direction | 8E1 | slave |
-| 3 | 3 | ESP8266 (NodeMCU), CP2102 | UART0 | auto-direction | 8E1 | slave; Modbus TCP over WiFi; updates over the air |
+| 3 | 3 | ESP8266, CP2102 | UART0 | auto-direction | 8E1 | slave; Modbus TCP over WiFi; updates over the air |
 | 4 | 4 | STM32F411 Black Pill | Serial1: RO PA10, DI PA9 | auto-direction | 8E1 | slave; RTU conformance run |
 | 5 | 5 | ESP32-S3 DevKitC-1, CH343 | UART1: RX GPIO18, TX GPIO17 | auto-direction | 8E1 | slave or master; Modbus TCP over WiFi; TCP conformance run |
 | 6 | — | ESP32-CAM, FTDI | serial over USB | none | — | TCP to serial gateway over WiFi |
@@ -28,35 +28,25 @@ W5100 is not supported yet: the TCP port of the library is WiFi only (ESP8266, E
 
 ## Wiring
 
-The S3 and the F411 are wired **TTL to TTL, with no RS-485 transceiver between
-them** (measured 2026-12-06: 1000 of 1000 requests).  An RS-485 pair also works;
-the point is that the three wires below are what the bench currently uses.
+Every RS-485 board hangs on the one A/B pair through its module (table above), with a
+common ground.  Until 2026-12-11 the S3 and the F411 were wired TTL to TTL instead (S3
+GPIO17 to F411 A3, GPIO18 to A2, GND to GND; 1000 of 1000 requests on 2026-12-06).  Since
+then the F411 uses PA10/PA9 with an RS-485 module like the others.
+
+The Nano of unit 1 drives its MAX485 by hand:
 
 ```
-ESP32-S3 (gateway or master)        STM32F411 (slave)
-  GPIO17 (TX)  ───────────────────▶  A3 (RX)
-  GPIO18 (RX)  ◀───────────────────  A2 (TX)
-  GND          ────────────────────  GND          <- required, not optional
-  WiFi :502 ◀── the PC
+MAX485 DI ──▶ D8    DE+RE ──▶ D9    RO ──▶ D11
+A/B ──▶ the bus A/B                  GND ── GND
 ```
 
-A cross of TX/RX and a **common ground**; without the ground nothing arrives and
-the receiver sees noise instead.  Both boards are 3.3 V, so no level shifting.
-
-Arduino Nano + MAX485 (slave, manual driver enable; DE and RE joined since 2026-12-12)
-  MAX485 DI ──▶ D8    DE+RE ──▶ D9    RO ──▶ D11
-  A/B ──▶ USB-RS485 adapter A/B      GND ── GND
-  9600 8N1 (outside Serial Line V1.02, 2.5.1): SoftwareSerial cannot do parity on AVR.
-  DE and RE are joined with a wire, as docs/GETTING_STARTED.md (A1, A6) asks, so the
-  sketches of the guide drive both with MB_DE_PIN 9.  Until 2026-12-12 RE was on D10,
-  driven by `RtuPort::setReceiverEnablePin(10)`; the measurements of 2026-12-08 were
-  taken that way.  With RE loose the receiver stays off and the slave never answers
-  (measured 2026-12-12).  The board is an ATmega328P Nano V3 with Optiboot at
-  115200 (atmelavr/nanoatmega328new).
-
-ESP32-WROOM (slave)
-  GPIO17 (TX) ──▶ adapter RX   GPIO18 (RX) ◀── adapter TX  GND ── GND
-```
+It runs 9600 8N1 (outside Serial Line V1.02, 2.5.1): SoftwareSerial cannot do parity on
+AVR.  DE and RE are joined with a wire, as docs/GETTING_STARTED.md (A1, A6) asks, so the
+sketches of the guide drive both with MB_DE_PIN 9.  Until 2026-12-12 RE was on D10,
+driven by `RtuPort::setReceiverEnablePin(10)`; the measurements of 2026-12-08 were taken
+that way.  With RE loose the receiver stays off and the slave never answers (measured
+2026-12-12).  The board is an ATmega328P Nano V3 with Optiboot at 115200
+(atmelavr/nanoatmega328new).
 
 Everything is 9600 8E1 on the RS-485 side and 8N1 on SoftwareSerial, which cannot
 do parity (8N1 is outside Serial Line V1.02, 2.5.1, which asks for 8E1 or 8N2).  The cables are short; a split frame or a corrupted byte on this bench
