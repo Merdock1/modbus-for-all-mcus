@@ -6,6 +6,14 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Added: background RTU transmission, optional and off by default.**  Build option
+  `MODBUS_RTU_BACKGROUND_TX=1`: `RtuPort::send()` hands the frame to the UART buffer and
+  returns, and `task()` releases the driver-enable pin once the last stop bit is out (MODBUS
+  over Serial Line V1.02, 2.5.1.1), so `loop()` is not held for the length of the frame.  Only
+  when the whole frame fits in the UART buffer; otherwise, and with 0, `send()` blocks as
+  before.  With 0 the code and RAM are unchanged; the switch is part of `MODBUS_ABI`, so
+  namespace names now end in `_bt0`/`_bt1`.  See `docs/PROTOCOL.md`.
+
 - **Docs: citations checked against the official documents.**  `docs/TLS.md`: the rule for
   exception 01 on an authorization rejection is R-31 (it said R-65, which is "one role per
   certificate"); R-48/49 and R-53 added.  SoftwareSerial's 8N1 is labelled in the same way

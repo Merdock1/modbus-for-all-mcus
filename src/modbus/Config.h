@@ -113,6 +113,16 @@
   #define MODBUS_ENABLE_ON_WRITE 1
 #endif
 
+// Background RTU transmission (off by default).  With 1, RtuPort::send() hands
+// the frame to the UART buffer and returns; task() releases the driver-enable
+// pin once the last character has left (see docs/PROTOCOL.md).  Only on a port
+// whose UART reports free transmit space (availableForWrite()) and only when
+// the whole frame fits in it; otherwise send() blocks as with 0.  With 0 the
+// code and RAM are exactly those of the blocking port.
+#ifndef MODBUS_RTU_BACKGROUND_TX
+  #define MODBUS_RTU_BACKGROUND_TX 0
+#endif
+
 #if MODBUS_SMALL_RAM
   #if MODBUS_ENABLE_FILE_RECORDS
     #warning "MODBUS_ENABLE_FILE_RECORDS consumes AVR stack/RAM; keep it disabled on 2 KB boards"
@@ -125,20 +135,22 @@
   #endif
 #endif
 
-// The four switches above decide what the compiled library is, and two of them change
-// the size of modbus::Server.  They only work as build options that reach every file
+// The switches above decide what the compiled library is, and three of them change
+// the size of modbus::Server or modbus::RtuPort.  They only work as build options that reach every file
 // (build_flags, --build-property): a #define written in the sketch reaches the sketch
 // and not the library, and the two then disagree about the same class.  MODBUS_ABI
 // turns that disagreement into a link error instead of a silent one: Server lives in an
 // inline namespace named after the switches, so a sketch built with other values asks
 // the linker for a Server the library does not have, e.g.
-//   undefined reference to `modbus::cfg_fr0_id0_dg1_ow1::Server::Server(...)'
-// Read the name as: file records, device id, diagnostics, on-write.  It is a name only:
-// no RAM, no flash.
-#define MODBUS_ABI_JOIN_(fr, id, dg, ow) cfg_fr##fr##_id##id##_dg##dg##_ow##ow
-#define MODBUS_ABI_JOIN(fr, id, dg, ow) MODBUS_ABI_JOIN_(fr, id, dg, ow)
+//   undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0::Server::Server(...)'
+// Read the name as: file records, device id, diagnostics, on-write, background RTU
+// transmission (which changes the size of modbus::RtuPort).  It is a name only: no
+// RAM, no flash.
+#define MODBUS_ABI_JOIN_(fr, id, dg, ow, bt) cfg_fr##fr##_id##id##_dg##dg##_ow##ow##_bt##bt
+#define MODBUS_ABI_JOIN(fr, id, dg, ow, bt) MODBUS_ABI_JOIN_(fr, id, dg, ow, bt)
 #define MODBUS_ABI MODBUS_ABI_JOIN(MODBUS_ENABLE_FILE_RECORDS, MODBUS_ENABLE_DEVICE_ID, \
-                                   MODBUS_ENABLE_DIAGNOSTICS, MODBUS_ENABLE_ON_WRITE)
+                                   MODBUS_ENABLE_DIAGNOSTICS, MODBUS_ENABLE_ON_WRITE, \
+                                   MODBUS_RTU_BACKGROUND_TX)
 
 namespace modbus {
 constexpr uint16_t kMaxPdu = 253;

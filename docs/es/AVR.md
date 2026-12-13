@@ -73,11 +73,11 @@ en línea cuyo nombre sale de las cuatro opciones, así que un sketch compilado 
 distintos de los de la librería le pide al enlazador una clase que la librería no tiene:
 
 ```
-undefined reference to `modbus::cfg_fr0_id0_dg1_ow1::Server::Server(...)'
+undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0::Server::Server(...)'
 ```
 
-El nombre se lee: archivos (file records), identificación (device id), diagnósticos y aviso de
-escritura (on-write).  Acá el sketch dice diagnósticos = 1 y la librería se compiló con 0.  El
+El nombre se lee: archivos (file records), identificación (device id), diagnósticos, aviso de
+escritura (on-write) y transmisión RTU en segundo plano.  Acá el sketch dice diagnósticos = 1 y la librería se compiló con 0.  El
 arreglo es pasar la macro a la compilación, como se indica abajo.  El espacio de nombres es sólo
 un nombre: no cuesta RAM ni flash (medido en un Uno: 694 B y 11 296 B antes y después).
 

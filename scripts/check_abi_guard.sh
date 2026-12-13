@@ -24,7 +24,7 @@ mkdir "$TMP/mismatch"
 if "$PIO" ci --board=uno --lib=. "$TMP/mismatch/mismatch.ino" >"$TMP/2.log" 2>&1; then
     echo "FAIL: a sketch-level #define of a build switch still links"; exit 1
 fi
-if ! grep -q "undefined reference to .modbus::cfg_fr0_id0_dg1_ow1::Server" "$TMP/2.log"; then
+if ! grep -q "undefined reference to .modbus::cfg_fr0_id0_dg1_ow1_bt0::Server" "$TMP/2.log"; then
     echo "FAIL: the build broke, but not with the expected link error"; tail -5 "$TMP/2.log"; exit 1
 fi
 

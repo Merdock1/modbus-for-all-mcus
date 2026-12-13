@@ -469,6 +469,9 @@ void setInterCharacterTimeout(uint32_t milliseconds); // ASCII
 // las dos líneas juntas: transmitir => DE activo y RE liberado, recibir => lo
 // contrario.  reDirect sigue el mismo sentido que deDirect.
 void setReceiverEnablePin(int16_t rePin, bool reDirect = false);
+
+// Solo si la librería se compila con MODBUS_RTU_BACKGROUND_TX=1 (ver PROTOCOL.md):
+bool transmitting() const;   // RtuPort: una trama todavía está saliendo del UART
 ```
 
 RTU usa CRC-16, ADU de 4..256 bytes, framing t3.5 y guarda t1.5 intra-trama.

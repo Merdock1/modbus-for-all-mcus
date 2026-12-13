@@ -134,6 +134,39 @@ Consecuencia: no uses `delay()` en el `loop()` y mantén el bucle rápido; una
 tarea bloqueante del usuario retrasa la respuesta y puede hacer que el maestro
 agote su tiempo.
 
+### Transmisión en segundo plano (opcional, apagada por defecto)
+
+Opción de compilación `MODBUS_RTU_BACKGROUND_TX=1` (en `build_flags`, como los
+demás interruptores `MODBUS_*`; un `#define` en el sketch se rechaza al enlazar).
+Con ella, `RtuPort::send()` deja la trama en el búfer del UART y vuelve, y
+`task()` suelta el pin de habilitación del driver cuando la trama salió; el
+`loop()` sigue corriendo mientras tanto (a 9600, una respuesta de 125 registros
+son unos 270 ms en la línea).
+
+- El driver queda activo hasta que sale el último bit de parada (MODBUS over
+  Serial Line V1.02, 2.5.1.1). Se suelta cuando se cumplen **las dos**: pasó el
+  tiempo de la trama (11 bits por carácter: 8E1, 8O1 u 8N2, más un carácter) y
+  el búfer del UART se vio vacío durante dos caracteres. La primera cubre un
+  búfer que no muestra el FIFO de hardware; la segunda, un error de baudios.
+- La trama sale en segundo plano solo si la ADU entera entra de una vez en el
+  búfer libre del UART, así sale como un flujo continuo (sin huecos > t1.5). Una
+  trama más grande, o un puerto que no informa espacio libre
+  (`availableForWrite()`, por ejemplo SoftwareSerial), se manda bloqueando,
+  como con 0. En un `HardwareSerial` de AVR el búfer es de 63 bytes; en un ESP32
+  sin ring buffer de transmisión, el FIFO de 128 bytes.
+- Una trama a la vez: un `send()` mientras la anterior sale espera a que termine
+  y a t3.5. No se recibe nada mientras se transmite.
+- El driver se suelta hasta unos dos caracteres más un período de `loop()`
+  después del último bit. El otro equipo espera al menos t3.5 antes de
+  contestar, así que con esto activo mantené el `loop()` por debajo de un tiempo
+  de carácter (alrededor de 1 ms a 9600), o dejalo apagado.
+- El cliente arranca su tiempo de espera de respuesta cuando vuelve `send()`,
+  así que con esto activo ese tiempo también cubre la transmisión del pedido.
+- Con un puerto 8N1 (fuera de 2.5.1) la estimación de 11 bits mantiene el driver
+  un 10 % más de lo necesario: no uses este modo ahí.
+- Costo: ninguno con 0 (mismo código y RAM); con 1, 13 bytes de RAM por
+  `RtuPort` en un Uno.
+
 ### Cuán lento puede ser el bucle
 
 Desde el 2026-12-05 el receptor mide los silencios sólo cuando `task()` encuentra

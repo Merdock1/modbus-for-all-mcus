@@ -2,6 +2,15 @@
 
 ## [Sin publicar]
 
+- **Agregado: transmisión RTU en segundo plano, opcional y apagada por defecto.**  Opción de
+  compilación `MODBUS_RTU_BACKGROUND_TX=1`: `RtuPort::send()` deja la trama en el búfer del UART
+  y vuelve, y `task()` suelta el pin de habilitación del driver cuando salió el último bit de
+  parada (MODBUS over Serial Line V1.02, 2.5.1.1), así el `loop()` no queda quieto lo que dura
+  la trama.  Solo si la trama entera entra en el búfer del UART; si no, y con 0, `send()`
+  bloquea como antes.  Con 0 el código y la RAM no cambian; el interruptor forma parte de
+  `MODBUS_ABI`, así que los nombres de espacio terminan en `_bt0`/`_bt1`.  Ver
+  `docs/es/PROTOCOL.md`.
+
 - **Documentación: citas verificadas contra los documentos oficiales.**  `docs/es/TLS.md`: la
   regla de la excepción 01 ante un rechazo de autorización es R-31 (decía R-65, que es "un solo
   rol por certificado"); se agregan R-48/49 y R-53.  El 8N1 de SoftwareSerial se rotula igual en

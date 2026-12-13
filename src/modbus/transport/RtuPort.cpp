@@ -67,6 +67,13 @@ bool RtuPort::begin() {
     // the first frame after a restart could count one extra framing error.
     gapSeen_ = false;
     lastByteUs_ = static_cast<uint32_t>(micros());
+#if MODBUS_RTU_BACKGROUND_TX
+    txBusy_ = false;
+    {
+        const int room = stream_.availableForWrite();
+        txRoom_ = room <= 0 ? 0 : (room > 255 ? 255 : static_cast<uint8_t>(room));
+    }
+#endif
     resetStats();
     return true;
 }
@@ -116,6 +123,13 @@ void RtuPort::parse() {
     ++stats_.rxFrames;
 }
 void RtuPort::task() {
+#if MODBUS_RTU_BACKGROUND_TX
+    // A frame still leaving owns the line: nothing is read until it is out.
+    if (txBusy_) {
+        serviceTx();
+        if (txBusy_) return;
+    }
+#endif
     // The service owns the last delivered frame until it calls receive().
     // Never read into pending_ while a validated frame is still pending.
     if (hasPending_) return;
@@ -205,8 +219,53 @@ void RtuPort::task() {
         tailLen_ = 0;
     }
 }
+#if MODBUS_RTU_BACKGROUND_TX
+bool RtuPort::txIdle() const {
+    return const_cast<Stream&>(stream_).availableForWrite() >= static_cast<int>(txRoom_);
+}
+void RtuPort::serviceTx() {
+    // The driver stays on until the last stop bit has left (SL 2.5.1.1, 2.4.1).
+    // Two conditions, so neither a baud-rate error nor a buffer that hides the
+    // hardware FIFO can release it early: the time of the frame has passed, and
+    // the UART buffer has been seen empty for two characters (what can still sit
+    // in the transmit register and the shift register).
+    const uint32_t now = static_cast<uint32_t>(micros());
+    if (!txIdle()) {
+        txIdleSeen_ = false;
+        return;
+    }
+    if (!txIdleSeen_) {
+        txIdleSeen_ = true;
+        txIdleUs_ = now;
+    }
+    if (static_cast<int32_t>(now - txEndUs_) < 0) return;
+    if ((now - txIdleUs_) < 2U * charUs_) return;
+    if (dePin_ >= 0 || rePin_ >= 0) driveDriverLines(false);
+    lastByteUs_ = now;   // the next frame waits t3.5 from here
+    ++stats_.txFrames;
+    stats_.txBytes += txBytes_;
+    txBusy_ = false;
+}
+void RtuPort::finishTx() {
+    stream_.flush();
+    const uint32_t now = static_cast<uint32_t>(micros());
+    if (static_cast<int32_t>(txEndUs_ - now) > 0) delayMicroseconds(txEndUs_ - now);
+    if (dePin_ >= 0 || rePin_ >= 0) {
+        delayMicroseconds(50);
+        driveDriverLines(false);
+    }
+    lastByteUs_ = static_cast<uint32_t>(micros());
+    ++stats_.txFrames;
+    stats_.txBytes += txBytes_;
+    txBusy_ = false;
+}
+#endif
 bool RtuPort::send(const Frame& frame) {
     if (frame.size < 1 || frame.size > kMaxPdu) return false;
+#if MODBUS_RTU_BACKGROUND_TX
+    // One frame at a time on the line: finish the previous one first.
+    if (txBusy_) finishTx();
+#endif
     // SL §2.5.1.1: keep the line silent for t3.5 before driving the driver
     // enable.  Without this a fast reply can collide with the last request
     // byte (M3).
@@ -216,6 +275,41 @@ bool RtuPort::send(const Frame& frame) {
     }
     const uint8_t address = frame.unit;
     const uint16_t crc = crc16(address, frame.pdu, frame.size);
+#if MODBUS_RTU_BACKGROUND_TX
+    {
+        const int room = stream_.availableForWrite();
+        if (room > static_cast<int>(txRoom_)) {
+            txRoom_ = room > 255 ? 255 : static_cast<uint8_t>(room);
+        }
+        // Background only when the whole ADU fits in the idle UART buffer: then it
+        // leaves as one continuous stream (SL 2.5.1.1, no gap > t1.5) without help.
+        if (txRoom_ > 0 && room >= static_cast<int>(frame.size) + 3) {
+            driveDriverLines(true);
+            if (dePin_ >= 0 || rePin_ >= 0) delayMicroseconds(50);
+            const uint32_t start = static_cast<uint32_t>(micros());
+            bool sent = stream_.write(address) == 1;
+            if (sent) sent = stream_.write(frame.pdu, frame.size) == frame.size;
+            if (sent) sent = stream_.write(static_cast<uint8_t>(crc & 0xFF)) == 1;
+            if (sent) sent = stream_.write(static_cast<uint8_t>(crc >> 8)) == 1;
+            // 11 bits per character (SL 2.5.1: 8E1, 8O1 or 8N2), plus one of margin.
+            txEndUs_ = start + (static_cast<uint32_t>(frame.size) + 4U) * charUs_;
+            txBytes_ = static_cast<uint16_t>(frame.size + 3U);
+            txIdleSeen_ = false;
+            txBusy_ = true;
+            if (!sent) {
+                // Release at once, as the blocking path does on a failed write.
+                stream_.flush();
+                if (dePin_ >= 0 || rePin_ >= 0) {
+                    delayMicroseconds(50);
+                    driveDriverLines(false);
+                }
+                lastByteUs_ = static_cast<uint32_t>(micros());
+                txBusy_ = false;
+            }
+            return sent;
+        }
+    }
+#endif
     driveDriverLines(true);
     if (dePin_ >= 0 || rePin_ >= 0) delayMicroseconds(50);
     bool ok = stream_.write(address) == 1;

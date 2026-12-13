@@ -109,10 +109,10 @@ named after the four switches, so a sketch compiled with other values than the l
 linker for a class the library does not have:
 
 ```
-undefined reference to `modbus::cfg_fr0_id0_dg1_ow1::Server::Server(...)'
+undefined reference to `modbus::cfg_fr0_id0_dg1_ow1_bt0::Server::Server(...)'
 ```
 
-Read the name as file records, device id, diagnostics, on-write: here the sketch says
+Read the name as file records, device id, diagnostics, on-write, background RTU transmission: here the sketch says
 diagnostics = 1 and the library was built with 0.  The fix is to move the macro to the build,
 as below.  The namespace is a name only; it costs no RAM and no flash (measured on an Uno:
 694 B and 11 296 B before and after).

@@ -4,6 +4,8 @@
 #include "../core/Frame.h"
 #include "Port.h"
 namespace modbus {
+// RtuPort changes size with MODBUS_RTU_BACKGROUND_TX: see MODBUS_ABI in Config.h.
+inline namespace MODBUS_ABI {
 class RtuPort : public Port {
   public:
     /** dePin = -1 means no driver-enable pin (auto-direction module). */
@@ -44,6 +46,10 @@ class RtuPort : public Port {
     int16_t receiverEnablePin() const { return rePin_; }
     void setBaudrate(uint32_t baud);
     void setInterFrameTime(uint32_t microseconds) { interFrameUs_ = microseconds; }
+#if MODBUS_RTU_BACKGROUND_TX
+    /** True while a frame handed over by send() is still leaving the UART. */
+    bool transmitting() const { return txBusy_; }
+#endif
   private:
     void parse();
     /** Drive DE and RE for transmit (true) or receive (false). */
@@ -69,5 +75,19 @@ class RtuPort : public Port {
     bool hasPending_ = false;
     bool gapSeen_ = false;
     PortStats stats_;
+#if MODBUS_RTU_BACKGROUND_TX
+    /** Releases the driver once the frame handed to the UART has left. */
+    void serviceTx();
+    /** Waits for the frame handed to the UART, then releases the driver. */
+    void finishTx();
+    bool txIdle() const;
+    uint32_t txEndUs_ = 0;     // earliest end: start + characters x 11 bits + 1 character
+    uint32_t txIdleUs_ = 0;    // when the UART buffer was first seen empty
+    uint16_t txBytes_ = 0;     // bytes of the frame in flight, for the statistics
+    uint8_t txRoom_ = 0;       // free transmit space of the idle UART, read in begin()
+    bool txBusy_ = false;
+    bool txIdleSeen_ = false;
+#endif
 };
+}  // inline namespace MODBUS_ABI
 }

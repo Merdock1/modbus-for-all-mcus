@@ -403,6 +403,149 @@ static void test_rtu_de_polarity() {
 void setup() {}
 void loop() {}
 #else
+#if MODBUS_RTU_BACKGROUND_TX
+// A UART with a transmit buffer of `room` bytes that empties at the wire speed.
+// Like the AVR HardwareSerial, availableForWrite() does not count the character
+// already in the shift register.  `charUs` is the real time of one character on
+// the wire, which may differ from the port's own estimate (baud-rate error).
+class WireStream : public Stream {
+  public:
+    WireStream(int room, uint32_t charUs) : room_(room), charUs_(charUs) {}
+    int available() override { return 0; }
+    int read() override { return -1; }
+    size_t write(uint8_t) override {
+        const uint32_t now = static_cast<uint32_t>(g_modbusMicros);
+        const uint32_t start = busyUntil_ > now ? busyUntil_ : now;
+        starts.push_back(start);
+        busyUntil_ = start + charUs_;
+        ends.push_back(busyUntil_);
+        return 1;
+    }
+    using Stream::write;
+    size_t write(const uint8_t* data, size_t size) override {
+        for (size_t i = 0; i < size; ++i) write(data[i]);
+        return size;
+    }
+    void flush() override {
+        if (busyUntil_ > g_modbusMicros) g_modbusMicros = busyUntil_;
+    }
+    int availableForWrite() override {
+        if (hidesFifo) return room_;  // a buffer that does not count the hardware FIFO
+        const uint32_t now = static_cast<uint32_t>(g_modbusMicros);
+        int inside = 0;
+        for (uint32_t end : ends) if (end > now) ++inside;
+        if (inside > 0) --inside;  // the shift register is not in the buffer
+        return room_ - inside;
+    }
+    uint32_t lastEnd() const { return ends.empty() ? 0 : ends.back(); }
+    std::vector<uint32_t> starts;
+    std::vector<uint32_t> ends;
+    bool hidesFifo = false;
+  private:
+    int room_;
+    uint32_t charUs_;
+    uint32_t busyUntil_ = 0;
+};
+
+static Frame bgFrame(uint16_t size) {
+    Frame f;
+    f.unit = 1;
+    f.size = size;
+    for (uint16_t i = 0; i < size; ++i) f.pdu[i] = static_cast<uint8_t>(i);
+    f.pdu[0] = 0x03;
+    return f;
+}
+
+// Steps task() every `stepUs` until the port lets the frame go; returns when.
+static uint32_t releaseTime(RtuPort& port, uint32_t stepUs) {
+    for (int i = 0; i < 100000 && port.transmitting(); ++i) {
+        advance(stepUs);
+        port.task();
+    }
+    return static_cast<uint32_t>(g_modbusMicros);
+}
+
+// send() returns at once; the driver stays on until the last stop bit is out
+// (MODBUS over Serial Line V1.02, 2.5.1.1) and is released soon after.
+static void test_rtu_background_tx_holds_de_to_the_last_bit() {
+    const uint32_t charUs = 11000000UL / 9600;
+    WireStream wire(64, charUs);
+    RtuPort port(wire, 4, true, 9600);
+    port.begin();
+    advance(10000);
+    const Frame f = bgFrame(20);
+    const uint32_t before = static_cast<uint32_t>(g_modbusMicros);
+    TEST_ASSERT_TRUE(port.send(f));
+    TEST_ASSERT_TRUE(static_cast<uint32_t>(g_modbusMicros) - before < 200);  // did not wait
+    TEST_ASSERT_TRUE(port.transmitting());
+    TEST_ASSERT_EQUAL_INT(HIGH, g_rtuLastPinValue);
+    TEST_ASSERT_EQUAL_UINT32(23, wire.ends.size());
+    // One continuous stream: each character starts where the previous one ended.
+    for (size_t i = 1; i < wire.starts.size(); ++i) {
+        TEST_ASSERT_EQUAL_UINT32(wire.ends[i - 1], wire.starts[i]);
+    }
+    const uint32_t released = releaseTime(port, 100);
+    TEST_ASSERT_TRUE(released >= wire.lastEnd());
+    TEST_ASSERT_TRUE(released <= wire.lastEnd() + 3 * charUs + 100);
+    TEST_ASSERT_EQUAL_INT(LOW, g_rtuLastPinValue);
+    TEST_ASSERT_EQUAL_UINT32(1, port.stats().txFrames);
+}
+
+// A wire 4 % slower than the port believes (baud-rate error): the driver is
+// still not released before the last bit, because the UART buffer is watched too.
+static void test_rtu_background_tx_survives_a_slow_wire() {
+    const uint32_t charUs = 11000000UL / 9600;
+    WireStream wire(64, charUs + charUs / 25);
+    RtuPort port(wire, 4, true, 9600);
+    port.begin();
+    advance(10000);
+    TEST_ASSERT_TRUE(port.send(bgFrame(60)));
+    const uint32_t released = releaseTime(port, 100);
+    TEST_ASSERT_TRUE(released >= wire.lastEnd());
+}
+
+// A buffer that reports empty while the hardware FIFO still sends (ESP32 with a
+// transmit ring buffer): the time of the frame still holds the driver.
+static void test_rtu_background_tx_buffer_that_hides_the_fifo() {
+    const uint32_t charUs = 11000000UL / 9600;
+    WireStream wire(128, charUs);
+    wire.hidesFifo = true;
+    RtuPort port(wire, 4, true, 9600);
+    port.begin();
+    advance(10000);
+    TEST_ASSERT_TRUE(port.send(bgFrame(60)));
+    const uint32_t released = releaseTime(port, 100);
+    TEST_ASSERT_TRUE(released >= wire.lastEnd());
+}
+
+// A second frame while the first is leaving waits for it and for t3.5: frames
+// never overlap (SL 2.4.1, 2.5.1.1).
+static void test_rtu_background_tx_second_send_waits() {
+    const uint32_t charUs = 11000000UL / 9600;
+    WireStream wire(64, charUs);
+    RtuPort port(wire, 4, true, 9600);
+    port.begin();
+    advance(10000);
+    TEST_ASSERT_TRUE(port.send(bgFrame(10)));
+    const uint32_t firstEnd = wire.lastEnd();
+    TEST_ASSERT_TRUE(port.send(bgFrame(10)));
+    TEST_ASSERT_TRUE(wire.starts[13] >= firstEnd + 38500000UL / 9600);
+}
+
+// A frame larger than the free buffer is sent the blocking way, as with 0.
+static void test_rtu_background_tx_large_frame_blocks() {
+    const uint32_t charUs = 11000000UL / 9600;
+    WireStream wire(16, charUs);
+    RtuPort port(wire, 4, true, 9600);
+    port.begin();
+    advance(10000);
+    TEST_ASSERT_TRUE(port.send(bgFrame(40)));
+    TEST_ASSERT_FALSE(port.transmitting());
+    TEST_ASSERT_TRUE(static_cast<uint32_t>(g_modbusMicros) >= wire.lastEnd());
+    TEST_ASSERT_EQUAL_INT(LOW, g_rtuLastPinValue);
+}
+#endif
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_rtu_to_rtu_read_holding);
@@ -418,6 +561,13 @@ int main(int, char**) {
     RUN_TEST(test_rtu_receiver_enable_follows_de);
     RUN_TEST(test_rtu_receiver_enable_can_be_active_high);
     RUN_TEST(test_rtu_de_polarity);
+#if MODBUS_RTU_BACKGROUND_TX
+    RUN_TEST(test_rtu_background_tx_holds_de_to_the_last_bit);
+    RUN_TEST(test_rtu_background_tx_survives_a_slow_wire);
+    RUN_TEST(test_rtu_background_tx_buffer_that_hides_the_fifo);
+    RUN_TEST(test_rtu_background_tx_second_send_waits);
+    RUN_TEST(test_rtu_background_tx_large_frame_blocks);
+#endif
     return UNITY_END();
 }
 #endif

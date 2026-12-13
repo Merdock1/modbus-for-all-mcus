@@ -130,6 +130,38 @@ are deliberate and happen inside `send()`:
 Consequence: do not put `delay()` in the sketch's `loop()` and keep the loop
 fast; a blocking user task delays the response and can make the master time out.
 
+### Background transmission (optional, off by default)
+
+Build option `MODBUS_RTU_BACKGROUND_TX=1` (in `build_flags`, like the other
+`MODBUS_*` switches; a `#define` in the sketch is refused at link time).  Then
+`RtuPort::send()` hands the frame to the UART buffer and returns, and `task()`
+releases the driver-enable pin when the frame is out; `loop()` keeps running
+meanwhile (at 9600, a 125-register answer is about 270 ms on the wire).
+
+- The driver stays on until the last stop bit has left (MODBUS over Serial
+  Line V1.02, 2.5.1.1).  It is released when **both** hold: the time of the
+  frame has passed (11 bits per character: 8E1, 8O1 or 8N2, plus one character),
+  and the UART buffer has been seen empty for two characters.  The first covers
+  a buffer that hides the hardware FIFO, the second a baud-rate error.
+- The frame goes in the background only if the whole ADU fits in the free UART
+  buffer at once, so it leaves as one continuous stream (no gap > t1.5).  A
+  larger frame, or a port that reports no free space (`availableForWrite()`,
+  SoftwareSerial for instance), is sent the blocking way, as with 0.  On an AVR
+  `HardwareSerial` the buffer is 63 bytes; on an ESP32 without a transmit ring
+  buffer, the 128-byte FIFO.
+- One frame at a time: a `send()` while the previous frame is leaving waits for
+  it and for t3.5.  Nothing is received while transmitting.
+- The driver is released up to about two characters plus one `loop()` period
+  after the last bit.  The other device waits at least t3.5 before answering,
+  so keep `loop()` shorter than one character time (about 1 ms at 9600) when
+  this is on, or leave it off.
+- The client starts its response time-out when `send()` returns, so with this
+  on the time-out also covers the transmission of the request.
+- With an 8N1 port (outside 2.5.1) the 11-bit estimate holds the driver about
+  10 % longer than needed: do not use this mode there.
+- Cost: none with 0 (same code and RAM); with 1, 13 bytes of RAM per `RtuPort`
+  on an Uno.
+
 ### How slow may the loop be
 
 Since 2026-12-05 the receiver measures silence only when `task()` finds the

@@ -43,6 +43,8 @@ class Stream {
     virtual size_t write(uint8_t value) = 0;
     virtual size_t write(const uint8_t* data, size_t size) = 0;
     virtual void flush() {}
+    // Print::availableForWrite() on the Arduino cores: 0 when the port cannot tell.
+    virtual int availableForWrite() { return 0; }
 };
 
 extern unsigned long g_modbusMicros;
