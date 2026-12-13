@@ -41,8 +41,16 @@
   #define LED_BUILTIN 2      // some cores do not name the on-board LED
 #endif
 
-uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
-uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+// The map by name: each name is the address of one register or one coil.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[BOBINA_TOTAL];   // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // another name for registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // another name for registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // coil 0, used like a bool
+bool listo = false;               // true when starting found nothing wrong
 
 // Three objects instead of the one of the RTU slave: the port, the map and the slave.
 modbus::TcpServer puerto(TCP_PORT);
@@ -54,15 +62,15 @@ bool arrancado = false;      // the slave starts listening once the WiFi is up
 
 // The library calls this after a master wrote.  Optional.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 void setup() {
     Serial.begin(115200);
     pinMode(MB_LED, OUTPUT);
 
-    banco.addHolding(0, registros, 4);   // holding registers 0..3 are this array
-    banco.addCoils(0, bobinas, 4);       // coils 0..3 are this array
+    listo = banco.addHolding(0, registros, REG_TOTAL);   // holding registers 0..3 are this array
+    listo = banco.addCoils(0, bobinas, BOBINA_TOTAL) && listo;   // coils 0..3 are this array
     esclavo.onWrite(alEscribir);
 
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // no waiting here: loop() goes on when it is up
@@ -71,7 +79,7 @@ void setup() {
 void loop() {
     if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to serve
     if (!arrancado) {                                    // first pass with WiFi: start once
-        esclavo.begin();
+        listo = esclavo.begin() && listo;
         arrancado = true;
         Serial.print("slave ready at ");
         Serial.print(WiFi.localIP());
@@ -79,8 +87,13 @@ void loop() {
         Serial.println(TCP_PORT);
     }
 
+    if (!listo) {                                        // something failed while starting:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see B5)
+        return;
+    }
+
     esclavo.task();                                      // answers the master
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publish: the master reads it
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // use: coil 0 is the LED
 }

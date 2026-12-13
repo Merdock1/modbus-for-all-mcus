@@ -48,34 +48,47 @@
   #define LED_BUILTIN 2      // some cores do not name the on-board LED
 #endif
 
-uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
-uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+// The map by name: each name is the address of one register or one coil.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[BOBINA_TOTAL];   // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // another name for registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // another name for registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // coil 0, used like a bool
+bool listo = false;               // true when setup() found nothing wrong
 
 ModbusRtuSlave esclavo(MB_SERIAL, MB_UNIT, MB_DE_PIN);
 
 // The library calls this after the master wrote.  Optional: delete it and its line in
 // setup() and the slave still works.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 void setup() {
     pinMode(MB_LED, OUTPUT);
 
-    esclavo.holding(0, registros, 4);    // holding registers 0..3 are this array
-    esclavo.coils(0, bobinas, 4);        // coils 0..3 are this array
+    listo = esclavo.holding(0, registros, REG_TOTAL);   // holding registers 0..3 are this array
+    listo = esclavo.coils(0, bobinas, BOBINA_TOTAL) && listo;   // coils 0..3 are this array
     esclavo.onWrite(alEscribir);
 
 #if defined(ESP32)
-    esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX) && listo;
 #else
-    esclavo.begin(MB_BAUD, SERIAL_8E1);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1) && listo;
 #endif
 }
 
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     esclavo.task();                                      // answers the master; nothing else uses the bus
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publish: the master reads it
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // use: coil 0 is the LED
 }

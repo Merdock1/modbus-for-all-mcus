@@ -6,6 +6,26 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Getting-started guide: array index against Modbus address.**  A3 explains that
+  `aEscribir[0]` goes to holding register 2 because `writeHolding()` ties the array to address 2
+  (a reader expected `aEscribir[2]`), and A7 shows how to read and write registers that are not
+  next to each other (one line per register or per group in a row, on-demand writes with
+  `request()`, or `client().writeSingle()`), since a Modbus range must be continuous and a gap
+  in it answers exception 02 (APP V1.1b3, 6.3, 6.12, 7).
+
+- **Getting-started guide, A5 and A6, from the bench test of A6.**  A5's "still no answer" asked
+  for `SERIAL_8E1` on both boards, while A6 runs every device at 8N1; it now names the format of
+  each part.  A6 says what happens when a MAX485 has DE and RE on separate pins and they are not
+  joined (the receiver stays off and the slave never answers, measured).
+
+- **Getting-started guide: names for the map and checked returns.**  The twelve sketches of
+  the guide (`First*` and `es/Primer*`) name the map with an `enum` (`REG_SEGUNDOS`,
+  `REG_VALOR`, …), use references (`segundos`, `valor`) and `modbus::Coil` for coil 0, and
+  check what `holding()`, `coils()`, `begin()` and the table lines return: if something fails,
+  the LED blinks fast (timed with `millis()`) and the guide's A5/B5 say what it means.  The guide
+  also warns that the first lines of the TCP master may say `the slave does not answer` or
+  `writes accepted: no` while it starts, as seen on the bench.  RAM on an Uno: +1 to +3 B.
+
 - **Added: background RTU transmission, optional and off by default.**  Build option
   `MODBUS_RTU_BACKGROUND_TX=1`: `RtuPort::send()` hands the frame to the UART buffer and
   returns, and `task()` releases the driver-enable pin once the last stop bit is out (MODBUS

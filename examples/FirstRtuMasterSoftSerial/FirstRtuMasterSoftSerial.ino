@@ -19,7 +19,7 @@
 #if !defined(__AVR__)
   #error "This sketch is for a Uno or a Nano. Other boards have a second hardware port: use FirstRtuMaster."
 #endif
-#include <SoftwareSerial.h>        // after the check: other boards do not have it
+#include <SoftwareSerial.h>        // AVR only; elsewhere the #error above comes first
 
 // ---- USER SETTINGS ---------------------------------------------------------------
 #ifndef MB_UNIT
@@ -39,10 +39,16 @@
 #define MB_PERIODO 1000      // milliseconds between two rounds of questions
 // ------------------------------------------------------------------------------------
 
-uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+// The slave's map by name: the same names as in the slave sketch.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+
+uint16_t leidos[REG_TOTAL];  // holding registers 0..3 of the slave land here
 bool bobinasLeidas[4];       // coils 0..3 of the slave land here
 uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+uint16_t& valor     = aEscribir[0];   // goes to REG_VALOR (holding register 2)
+uint16_t& otroValor = aEscribir[1];   // goes to REG_OTRO_VALOR (holding register 3)
 bool bobinasAEscribir[4];    // these four go to coils 0..3
+bool listo = false;          // true when setup() found nothing wrong
 
 int8_t lineaLeer = -1;       // the four "lines" of the table, one per question
 int8_t lineaLeerBobinas = -1;
@@ -62,7 +68,7 @@ void mostrar() {
         return;
     }
     Serial.print("registers:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(leidos[i]); }
     Serial.print("   coils:");
     for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
     Serial.print("   writes accepted: ");
@@ -74,21 +80,28 @@ void setup() {
     pinMode(MB_LED, OUTPUT);
 
     bus.begin(MB_BAUD);                  // SoftwareSerial is always 8N1
-    maestro.begin(MB_BAUD);
+    listo = maestro.begin(MB_BAUD);
 
     // Describe the questions once.  Nothing is sent here: task() sends them, one at a time.
-    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
     lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
-    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, REG_VALOR, 2, aEscribir, MB_PERIODO);
     lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+    listo = listo && lineaLeer >= 0 && lineaLeerBobinas >= 0 &&
+            lineaEscribir >= 0 && lineaEscribirBobinas >= 0;
 }
 
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     maestro.task();                                      // the only place the bus is used
 
     const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
-    aEscribir[0] = segundos;                             // goes to holding register 2
-    aEscribir[1] = 1234;                                 // goes to holding register 3
+    valor = segundos;                                    // goes to holding register 2
+    otroValor = 1234;                                    // goes to holding register 3
     bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
     bobinasAEscribir[1] = true;
     bobinasAEscribir[2] = false;

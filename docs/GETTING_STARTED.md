@@ -142,13 +142,28 @@ port of the table in A1, so the same sketch works on every board:
 // ------------------------------------------------------------------------------------
 ```
 
-**Step 3 — where the registers live.**  The registers and the coils are two ordinary arrays
-of your program.  There is no function that "writes a register": `registros[0] = 7;` *is*
-writing holding register 0.  Coils are kept in `uint16_t` too, one per element, each 0 or 1.
+**Step 3 — where the registers live, and their names.**  The registers and the coils are two
+ordinary arrays of your program.  There is no function that "writes a register":
+`registros[0] = 7;` *is* writing holding register 0.  Coils are kept in `uint16_t` too, one
+per element, each 0 or 1.
+
+Numbers are easy to mix up, so the map gets names.  Each `enum` line numbers its names from 0:
+`REG_SEGUNDOS` is 0, `REG_ESCRITURAS` is 1, and so on, and the last one (`REG_TOTAL`) is how
+many there are.  `segundos` and `escrituras` are *references*: other names for
+`registros[0]` and `registros[1]`, the same memory, no extra RAM.  `led` does the same for
+coil 0 and reads like a `bool`.  `listo` will say whether `setup()` went well.
 
 ```cpp
-uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
-uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+// The map by name: each name is the address of one register or one coil.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[BOBINA_TOTAL];   // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // another name for registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // another name for registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // coil 0, used like a bool
+bool listo = false;               // true when setup() found nothing wrong
 ```
 
 **Step 4 — the slave.**  One object: which serial port, which unit number, and the direction
@@ -164,12 +179,13 @@ master can see that its writes arrive.
 
 ```cpp
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 ```
 
 **Step 6 — `setup()`.**  Hand the two arrays to the slave (address of the first one, the
-array, how many), register the optional function, and open the port.  `SERIAL_8E1` is 8 data
+array, how many), register the optional function, and open the port.  `holding()`, `coils()`
+and `begin()` answer `true` when all went right; `listo` keeps the result of all three.  `SERIAL_8E1` is 8 data
 bits, **even parity**, 1 stop bit: the default of the Modbus serial specification.  An ESP32
 also needs its two pins here.
 
@@ -177,29 +193,36 @@ also needs its two pins here.
 void setup() {
     pinMode(MB_LED, OUTPUT);
 
-    esclavo.holding(0, registros, 4);    // holding registers 0..3 are this array
-    esclavo.coils(0, bobinas, 4);        // coils 0..3 are this array
+    listo = esclavo.holding(0, registros, REG_TOTAL);   // holding registers 0..3 are this array
+    listo = esclavo.coils(0, bobinas, BOBINA_TOTAL) && listo;   // coils 0..3 are this array
     esclavo.onWrite(alEscribir);
 
 #if defined(ESP32)
-    esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX) && listo;
 #else
-    esclavo.begin(MB_BAUD, SERIAL_8E1);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1) && listo;
 #endif
 }
 ```
 
-**Step 7 — `loop()`.**  `task()` answers the master: everything that travels on the wire
-happens inside it, so it must run on every pass and nothing may block `loop()` (no
-`delay()`).  The other two lines are your program: it **publishes** a value by assigning it,
-and **uses** what the master wrote by reading it.
+**Step 7 — `loop()`.**  If `setup()` failed, the LED blinks fast and the slave does not
+answer (see A5); the blink is timed with `millis()`, never with `delay()`.  Otherwise `task()`
+answers the master: everything that travels on the wire happens inside it, so it must run on
+every pass and nothing may block `loop()`.  The other two lines are your program: it
+**publishes** a value by assigning it, and **uses** what the master wrote by reading it, both
+by name.
 
 ```cpp
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     esclavo.task();                                      // answers the master; nothing else uses the bus
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publish: the master reads it
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // use: coil 0 is the LED
 }
 ```
 
@@ -260,36 +283,49 @@ The complete slave, the same as *File → Examples → Modbus for All MCUs → F
   #define LED_BUILTIN 2      // some cores do not name the on-board LED
 #endif
 
-uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
-uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+// The map by name: each name is the address of one register or one coil.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[BOBINA_TOTAL];   // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // another name for registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // another name for registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // coil 0, used like a bool
+bool listo = false;               // true when setup() found nothing wrong
 
 ModbusRtuSlave esclavo(MB_SERIAL, MB_UNIT, MB_DE_PIN);
 
 // The library calls this after the master wrote.  Optional: delete it and its line in
 // setup() and the slave still works.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 void setup() {
     pinMode(MB_LED, OUTPUT);
 
-    esclavo.holding(0, registros, 4);    // holding registers 0..3 are this array
-    esclavo.coils(0, bobinas, 4);        // coils 0..3 are this array
+    listo = esclavo.holding(0, registros, REG_TOTAL);   // holding registers 0..3 are this array
+    listo = esclavo.coils(0, bobinas, BOBINA_TOTAL) && listo;   // coils 0..3 are this array
     esclavo.onWrite(alEscribir);
 
 #if defined(ESP32)
-    esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX) && listo;
 #else
-    esclavo.begin(MB_BAUD, SERIAL_8E1);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1) && listo;
 #endif
 }
 
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     esclavo.task();                                      // answers the master; nothing else uses the bus
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publish: the master reads it
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // use: coil 0 is the LED
 }
 ```
 
@@ -315,14 +351,27 @@ to ask, so it must match the slave's.  `MB_PERIODO` is how often the master asks
 #define MB_PERIODO 1000      // milliseconds between two rounds of questions
 ```
 
-**Step 2 — where the answers land, and what to send.**  Four arrays: two receive what the
-master reads, two hold what it writes.  On the master side coils are `bool`.
+**Step 2 — where the answers land, and what to send.**  The same names as the slave's map,
+so both sketches speak of `REG_VALOR` and not of "register 2".  Four arrays: two receive what
+the master reads, two hold what it writes; `valor` and `otroValor` are names for the two
+values it writes.  On the master side coils are `bool`.
+
+The index of an array counts from the first address it is tied to, not from 0 in the slave:
+`aEscribir` has only two elements, and `writeHolding()` in step 4 ties them to registers 2
+and 3, so `aEscribir[0]` goes to register 2 and `aEscribir[1]` to register 3.
+`aEscribir[2]` does not exist: writing it would overwrite other memory of the program.
 
 ```cpp
-uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+// The slave's map by name: the same names as in the slave sketch.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+
+uint16_t leidos[REG_TOTAL];  // holding registers 0..3 of the slave land here
 bool bobinasLeidas[4];       // coils 0..3 of the slave land here
 uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+uint16_t& valor     = aEscribir[0];   // goes to REG_VALOR (holding register 2)
+uint16_t& otroValor = aEscribir[1];   // goes to REG_OTRO_VALOR (holding register 3)
 bool bobinasAEscribir[4];    // these four go to coils 0..3
+bool listo = false;          // true when setup() found nothing wrong
 ```
 
 **Step 3 — the master.**  `MB_DE_PIN` is the setting of A1: `-1` for a module that changes
@@ -334,28 +383,37 @@ ModbusRtuMaster maestro(MB_SERIAL, MB_DE_PIN);
 
 **Step 4 — describe the questions once, in `setup()`.**  Each call adds a *line* to a table:
 which unit, which first address, how many, which array, and every how many milliseconds.
-Nothing is sent here.  The table holds four lines by default; to grow it see
-`MODBUS_EASY_POLLS` in [API.md](API.md).
+Nothing is sent here.  Each call answers the number of its line, or `-1` if the table is
+full; `begin()` answers `true` if the port opened.  `listo` collects all of it.  The table
+holds four lines by default; to grow it see `MODBUS_EASY_POLLS` in [API.md](API.md).
 
 ```cpp
-    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
     lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
-    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, REG_VALOR, 2, aEscribir, MB_PERIODO);
     lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+    listo = listo && lineaLeer >= 0 && lineaLeerBobinas >= 0 &&
+            lineaEscribir >= 0 && lineaEscribirBobinas >= 0;
 ```
 
-**Step 5 — `loop()`.**  `task()` sends the questions, one at a time, and stores each answer
+**Step 5 — `loop()`.**  If `setup()` failed, the LED blinks fast and nothing is sent.
+Otherwise `task()` sends the questions, one at a time, and stores each answer
 in its array.  To write a new value you only change the array: the next turn of its line
 takes it.  `ok(line)` says whether the last answer of that line arrived.  The console line is
 printed once a second with `millis()`, never with `delay()`.
 
 ```cpp
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     maestro.task();                                      // the only place the bus is used
 
     const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
-    aEscribir[0] = segundos;                             // goes to holding register 2
-    aEscribir[1] = 1234;                                 // goes to holding register 3
+    valor = segundos;                                    // goes to holding register 2
+    otroValor = 1234;                                    // goes to holding register 3
     bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
     bobinasAEscribir[1] = true;
     bobinasAEscribir[2] = false;
@@ -434,10 +492,16 @@ The complete master (*File → Examples → Modbus for All MCUs → FirstRtuMast
   #define LED_BUILTIN 2      // some cores do not name the on-board LED
 #endif
 
-uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+// The slave's map by name: the same names as in the slave sketch.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+
+uint16_t leidos[REG_TOTAL];  // holding registers 0..3 of the slave land here
 bool bobinasLeidas[4];       // coils 0..3 of the slave land here
 uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+uint16_t& valor     = aEscribir[0];   // goes to REG_VALOR (holding register 2)
+uint16_t& otroValor = aEscribir[1];   // goes to REG_OTRO_VALOR (holding register 3)
 bool bobinasAEscribir[4];    // these four go to coils 0..3
+bool listo = false;          // true when setup() found nothing wrong
 
 int8_t lineaLeer = -1;       // the four "lines" of the table, one per question
 int8_t lineaLeerBobinas = -1;
@@ -457,7 +521,7 @@ void mostrar() {
         return;
     }
     Serial.print("registers:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(leidos[i]); }
     Serial.print("   coils:");
     for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
     Serial.print("   writes accepted: ");
@@ -474,24 +538,31 @@ void setup() {
     pinMode(MB_LED, OUTPUT);
 
 #if defined(ESP32)
-    maestro.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    listo = maestro.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
 #else
-    maestro.begin(MB_BAUD, SERIAL_8E1);
+    listo = maestro.begin(MB_BAUD, SERIAL_8E1);
 #endif
 
     // Describe the questions once.  Nothing is sent here: task() sends them, one at a time.
-    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
     lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
-    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, REG_VALOR, 2, aEscribir, MB_PERIODO);
     lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+    listo = listo && lineaLeer >= 0 && lineaLeerBobinas >= 0 &&
+            lineaEscribir >= 0 && lineaEscribirBobinas >= 0;
 }
 
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     maestro.task();                                      // the only place the bus is used
 
     const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
-    aEscribir[0] = segundos;                             // goes to holding register 2
-    aEscribir[1] = 1234;                                 // goes to holding register 3
+    valor = segundos;                                    // goes to holding register 2
+    otroValor = 1234;                                    // goes to holding register 3
     bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
     bobinasAEscribir[1] = true;
     bobinasAEscribir[2] = false;
@@ -539,8 +610,9 @@ Go down this list in order; most problems are in the first three lines.
 
 | You see | Check |
 |---|---|
+| a LED blinks fast, several times a second | `setup()` of that board failed.  On the slave: `holding()` or `coils()` got more arrays than the library has room for (see `MODBUS_EASY_BLOCKS` in [API.md](API.md)) or two arrays that share addresses; on the master: more lines than the table holds (`MODBUS_EASY_POLLS`).  With the sketches as they come it does not happen. |
 | `unit 1 does not answer` | GND joined between the boards; A to A and B to B (try swapping them: it is the most common mistake); the module powered. |
-| still no answer | The same `MB_BAUD` and the same `SERIAL_8E1` on both; the master's `MB_UNIT` equal to the slave's. |
+| still no answer | The same `MB_BAUD` and the same serial format on both (`SERIAL_8E1` as in A2 and A3; `SERIAL_8N1` on every device in A6); the master's `MB_UNIT` equal to the slave's. |
 | works with the USB cable out, not with it in | On a Uno or a Nano, pins 0 and 1 are shared with USB: the serial monitor must stay closed and the module's RO wire out while uploading.  To keep the monitor, see A6. |
 | answers sometimes | The 120 ohm resistors at the two ends; a long pair twisted; only one master on the bus. |
 | reads work, `writes accepted: no` | The master writes an address the slave does not have (the slave of this guide has registers and coils 0 to 3 only). |
@@ -576,12 +648,16 @@ sketches ready for that: `FirstRtuSlaveSoftSerial` and `FirstRtuMasterSoftSerial
 |---|---|
 | RO | pin 2 (`MB_RX`) |
 | DI | pin 3 (`MB_TX`) |
-| DE and RE joined (MAX485 only) | a free pin, for example 4, written in `MB_DE_PIN` |
+| DE and RE joined (MAX485 only) | a free pin, for example 4, written in `MB_DE_PIN` of both sketches |
 
-**What changes in the slave.**  The library of SoftwareSerial:
+If your MAX485 brings DE and RE out on separate pins, join them with a short wire.  With RE
+loose the receiver stays off: the slave never answers and the only sign is
+`unit 1 does not answer` on the master.
+
+**What changes in the slave.**  The SoftwareSerial library:
 
 ```cpp
-#include <SoftwareSerial.h>        // after the check: other boards do not have it
+#include <SoftwareSerial.h>        // AVR only; elsewhere the #error above comes first
 ```
 
 The two pins of the bus are settings, so you can use others:
@@ -610,7 +686,7 @@ In `setup()`, `Serial` is the monitor, and the bus is opened on its own:
 
 ```cpp
     bus.begin(MB_BAUD);                  // SoftwareSerial is always 8N1
-    esclavo.begin(MB_BAUD);
+    listo = esclavo.begin(MB_BAUD) && listo;
 ```
 
 And since the monitor is free, the slave prints once a second what the master left in its
@@ -619,9 +695,9 @@ registers and coils — that is debugging:
 ```cpp
 void mostrar() {
     Serial.print("registers:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(registros[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(registros[i]); }
     Serial.print("   coils:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
+    for (uint8_t i = 0; i < BOBINA_TOTAL; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
     Serial.println();
 }
 ```
@@ -660,7 +736,7 @@ ModbusRtuMaster maestro(bus, MB_BAUD, MB_DE_PIN);
 #if !defined(__AVR__)
   #error "This sketch is for a Uno or a Nano. Other boards have a second hardware port: use FirstRtuSlave."
 #endif
-#include <SoftwareSerial.h>        // after the check: other boards do not have it
+#include <SoftwareSerial.h>        // AVR only; elsewhere the #error above comes first
 
 // ---- USER SETTINGS ---------------------------------------------------------------
 #ifndef MB_UNIT
@@ -679,8 +755,16 @@ ModbusRtuMaster maestro(bus, MB_BAUD, MB_DE_PIN);
 #define MB_LED LED_BUILTIN   // the LED that shows coil 0
 // ------------------------------------------------------------------------------------
 
-uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
-uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+// The map by name: each name is the address of one register or one coil.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[BOBINA_TOTAL];   // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // another name for registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // another name for registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // coil 0, used like a bool
+bool listo = false;               // true when setup() found nothing wrong
 uint32_t ultimoMostrar = 0;
 
 SoftwareSerial bus(MB_RX, MB_TX);                        // the second serial port, in software
@@ -688,15 +772,15 @@ ModbusRtuSlave esclavo(bus, MB_UNIT, MB_BAUD, MB_DE_PIN);
 
 // The library calls this after the master wrote.  Optional.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 // Prints what the registers and the coils hold right now.
 void mostrar() {
     Serial.print("registers:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(registros[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(registros[i]); }
     Serial.print("   coils:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
+    for (uint8_t i = 0; i < BOBINA_TOTAL; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
     Serial.println();
 }
 
@@ -706,19 +790,24 @@ void setup() {
     Serial.println(MB_UNIT);
     pinMode(MB_LED, OUTPUT);
 
-    esclavo.holding(0, registros, 4);    // holding registers 0..3 are this array
-    esclavo.coils(0, bobinas, 4);        // coils 0..3 are this array
+    listo = esclavo.holding(0, registros, REG_TOTAL);   // holding registers 0..3 are this array
+    listo = esclavo.coils(0, bobinas, BOBINA_TOTAL) && listo;   // coils 0..3 are this array
     esclavo.onWrite(alEscribir);
 
     bus.begin(MB_BAUD);                  // SoftwareSerial is always 8N1
-    esclavo.begin(MB_BAUD);
+    listo = esclavo.begin(MB_BAUD) && listo;
 }
 
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     esclavo.task();                                      // answers the master; nothing else uses the bus
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);            // use: coil 0 is the LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publish: the master reads it
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // use: coil 0 is the LED
 
     if (millis() - ultimoMostrar >= 1000) {              // once a second, without delay()
         ultimoMostrar = millis();
@@ -755,7 +844,7 @@ void loop() {
 #if !defined(__AVR__)
   #error "This sketch is for a Uno or a Nano. Other boards have a second hardware port: use FirstRtuMaster."
 #endif
-#include <SoftwareSerial.h>        // after the check: other boards do not have it
+#include <SoftwareSerial.h>        // AVR only; elsewhere the #error above comes first
 
 // ---- USER SETTINGS ---------------------------------------------------------------
 #ifndef MB_UNIT
@@ -775,10 +864,16 @@ void loop() {
 #define MB_PERIODO 1000      // milliseconds between two rounds of questions
 // ------------------------------------------------------------------------------------
 
-uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+// The slave's map by name: the same names as in the slave sketch.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+
+uint16_t leidos[REG_TOTAL];  // holding registers 0..3 of the slave land here
 bool bobinasLeidas[4];       // coils 0..3 of the slave land here
 uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+uint16_t& valor     = aEscribir[0];   // goes to REG_VALOR (holding register 2)
+uint16_t& otroValor = aEscribir[1];   // goes to REG_OTRO_VALOR (holding register 3)
 bool bobinasAEscribir[4];    // these four go to coils 0..3
+bool listo = false;          // true when setup() found nothing wrong
 
 int8_t lineaLeer = -1;       // the four "lines" of the table, one per question
 int8_t lineaLeerBobinas = -1;
@@ -798,7 +893,7 @@ void mostrar() {
         return;
     }
     Serial.print("registers:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(leidos[i]); }
     Serial.print("   coils:");
     for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
     Serial.print("   writes accepted: ");
@@ -810,21 +905,28 @@ void setup() {
     pinMode(MB_LED, OUTPUT);
 
     bus.begin(MB_BAUD);                  // SoftwareSerial is always 8N1
-    maestro.begin(MB_BAUD);
+    listo = maestro.begin(MB_BAUD);
 
     // Describe the questions once.  Nothing is sent here: task() sends them, one at a time.
-    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
     lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
-    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, REG_VALOR, 2, aEscribir, MB_PERIODO);
     lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+    listo = listo && lineaLeer >= 0 && lineaLeerBobinas >= 0 &&
+            lineaEscribir >= 0 && lineaEscribirBobinas >= 0;
 }
 
 void loop() {
+    if (!listo) {                                        // something in setup() failed:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see A5)
+        return;
+    }
+
     maestro.task();                                      // the only place the bus is used
 
     const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
-    aEscribir[0] = segundos;                             // goes to holding register 2
-    aEscribir[1] = 1234;                                 // goes to holding register 3
+    valor = segundos;                                    // goes to holding register 2
+    otroValor = 1234;                                    // goes to holding register 3
     bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
     bobinasAEscribir[1] = true;
     bobinasAEscribir[2] = false;
@@ -856,14 +958,47 @@ registers: 37 36 37 1234   coils: 1 1 0 1
 ```
 
 Registers 2 and 3 and the coils are what the master wrote; registers 0 and 1 are the
-slave's own.  If the master says `unit 1 does not answer`, check A5 and, above all, that
-**every** device of the bus is at 8N1.
+slave's own.  If the master says `unit 1 does not answer`, check A5, that **every** device of
+the bus is at 8N1, and, with a MAX485, that DE and RE are joined.
 
 ## A7. Make it yours
 
-- **More registers:** make the array bigger and give the same number to `holding()`, for
-  example `uint16_t registros[10];` and `esclavo.holding(0, registros, 10);`.  On the master,
-  ask for the same count.
+- **More registers:** add a name to the `enum` before `REG_TOTAL`, for example
+  `REG_TEMPERATURA`.  The array and `holding()` grow by themselves, because they use
+  `REG_TOTAL`.  On the master add the same name in the same place.
+- **Registers that are not next to each other (reading and writing):** Modbus reads and writes
+  ranges in a row (a first address and a count, MODBUS Application Protocol V1.1b3, 6.3 and
+  6.12), and if the range touches an address the device does not have, the device answers
+  exception 02 to all of it.  Many real devices keep their registers apart (voltage in 0,
+  current in 6, setpoint in 12…).  The way is one line per register, or per group in a row,
+  each with its own variable and its own address:
+
+  ```cpp
+  uint16_t tension = 0, corriente = 0;   // registers 0 and 6 of the device: read
+  uint16_t consigna = 0, modo = 0;       // registers 12 and 30 of the device: written
+  int8_t lineaTension = -1, lineaCorriente = -1, lineaConsigna = -1, lineaModo = -1;
+
+  // in setup():
+  lineaTension   = maestro.readHolding(MB_UNIT, 0, 1, &tension, 1000);     // every second
+  lineaCorriente = maestro.readHolding(MB_UNIT, 6, 1, &corriente, 1000);
+  lineaConsigna  = maestro.writeHolding(MB_UNIT, 12, 1, &consigna, 0);     // 0: on demand
+  lineaModo      = maestro.writeHolding(MB_UNIT, 30, 1, &modo, 0);
+
+  // in loop(), when what you want to send changes:
+  consigna = 500;
+  maestro.request(lineaConsigna);   // pending(lineaConsigna) is true until it is answered
+  ```
+
+  `&tension` is the address of the variable: an array of one element.  Registers that *are*
+  in a row (say 40 and 41) go in one line with an array of two.  Each line is a question of
+  its own on the bus.  Reading one range that covers the gaps works only if the device's
+  manual says it answers those addresses.  The table holds four lines, and this example uses
+  them all, so it is a sketch of its own, not an addition to the master of this guide; for
+  more lines, `MODBUS_EASY_POLLS` as a build option (`build_flags`), never as a `#define` in
+  the sketch ([AVR.md](AVR.md) explains why).  `examples/EasyRtuMaster` sends an on-demand
+  write with retries.  There is also `maestro.client().writeSingle(MB_UNIT, 12, 500)`
+  (function 06): it does not use the table, answers `false` while another question is on the
+  bus (try again on the next pass) and tells the result in a callback; see [API.md](API.md).
 - **Other kinds of data:** `esclavo.inputs()` for input registers (the master can only read
   them) and `esclavo.discretes()` for discrete inputs (bits the master can only read).
 - **Next examples:** `SlaveReadWrite` and `MasterReadWrite` do the same with real inputs and
@@ -920,8 +1055,8 @@ void setup() {
     Serial.begin(115200);
     pinMode(MB_LED, OUTPUT);
 
-    banco.addHolding(0, registros, 4);   // holding registers 0..3 are this array
-    banco.addCoils(0, bobinas, 4);       // coils 0..3 are this array
+    listo = banco.addHolding(0, registros, REG_TOTAL);   // holding registers 0..3 are this array
+    listo = banco.addCoils(0, bobinas, BOBINA_TOTAL) && listo;   // coils 0..3 are this array
     esclavo.onWrite(alEscribir);
 
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // no waiting here: loop() goes on when it is up
@@ -929,13 +1064,14 @@ void setup() {
 ```
 
 In `loop()`, nothing happens until the WiFi is up.  The first time it is, the slave starts
-listening and **prints its IP address**: write it down, the master needs it.
+listening and **prints its IP address**: write it down, the master needs it.  As in part A,
+`listo` keeps whether everything started, and the LED blinks fast if not.
 
 ```cpp
 void loop() {
     if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to serve
     if (!arrancado) {                                    // first pass with WiFi: start once
-        esclavo.begin();
+        listo = esclavo.begin() && listo;
         arrancado = true;
         Serial.print("slave ready at ");
         Serial.print(WiFi.localIP());
@@ -943,10 +1079,15 @@ void loop() {
         Serial.println(TCP_PORT);
     }
 
+    if (!listo) {                                        // something failed while starting:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see B5)
+        return;
+    }
+
     esclavo.task();                                      // answers the master
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publish: the master reads it
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // use: coil 0 is the LED
 }
 ```
 
@@ -1000,8 +1141,16 @@ Never publish a sketch with your real network name and password in it.
   #define LED_BUILTIN 2      // some cores do not name the on-board LED
 #endif
 
-uint16_t registros[4];       // holding registers 0, 1, 2 and 3 live here
-uint16_t bobinas[4];         // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+// The map by name: each name is the address of one register or one coil.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // holding registers 0, 1, 2 and 3 live here
+uint16_t bobinas[BOBINA_TOTAL];   // coils 0, 1, 2 and 3 live here (each one is 0 or 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // another name for registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // another name for registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // coil 0, used like a bool
+bool listo = false;               // true when starting found nothing wrong
 
 // Three objects instead of the one of the RTU slave: the port, the map and the slave.
 modbus::TcpServer puerto(TCP_PORT);
@@ -1013,15 +1162,15 @@ bool arrancado = false;      // the slave starts listening once the WiFi is up
 
 // The library calls this after a master wrote.  Optional.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 void setup() {
     Serial.begin(115200);
     pinMode(MB_LED, OUTPUT);
 
-    banco.addHolding(0, registros, 4);   // holding registers 0..3 are this array
-    banco.addCoils(0, bobinas, 4);       // coils 0..3 are this array
+    listo = banco.addHolding(0, registros, REG_TOTAL);   // holding registers 0..3 are this array
+    listo = banco.addCoils(0, bobinas, BOBINA_TOTAL) && listo;   // coils 0..3 are this array
     esclavo.onWrite(alEscribir);
 
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // no waiting here: loop() goes on when it is up
@@ -1030,7 +1179,7 @@ void setup() {
 void loop() {
     if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to serve
     if (!arrancado) {                                    // first pass with WiFi: start once
-        esclavo.begin();
+        listo = esclavo.begin() && listo;
         arrancado = true;
         Serial.print("slave ready at ");
         Serial.print(WiFi.localIP());
@@ -1038,10 +1187,15 @@ void loop() {
         Serial.println(TCP_PORT);
     }
 
+    if (!listo) {                                        // something failed while starting:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see B5)
+        return;
+    }
+
     esclavo.task();                                      // answers the master
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publish: the master reads it
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // use: coil 0 is the LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publish: the master reads it
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // use: coil 0 is the LED
 }
 ```
 
@@ -1092,17 +1246,23 @@ part A.
 ```cpp
 void loop() {
     if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to ask
-    if (!arrancado) { cliente.begin(); arrancado = true; }
+    if (!arrancado) { listo = cliente.begin() && listo; arrancado = true; }
 
     if (!puerto.connected() && millis() - ultimoIntento >= REINTENTO_MS) {
         ultimoIntento = millis();                        // not on every pass: it can take seconds
         puerto.connect(SLAVE_IP, TCP_PORT);
     }
+
+    if (!listo) {                                        // something failed while starting:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see B5)
+        return;
+    }
+
     maestro.task();                                      // sends the questions, one at a time
 
     const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
-    aEscribir[0] = segundos;                             // goes to holding register 2
-    aEscribir[1] = 1234;                                 // goes to holding register 3
+    valor = segundos;                                    // goes to holding register 2
+    otroValor = 1234;                                    // goes to holding register 3
     bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
     bobinasAEscribir[1] = true;
     bobinasAEscribir[2] = false;
@@ -1165,10 +1325,16 @@ void loop() {
   #define LED_BUILTIN 2      // some cores do not name the on-board LED
 #endif
 
-uint16_t leidos[4];          // holding registers 0..3 of the slave land here
+// The slave's map by name: the same names as in the slave sketch.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+
+uint16_t leidos[REG_TOTAL];  // holding registers 0..3 of the slave land here
 bool bobinasLeidas[4];       // coils 0..3 of the slave land here
 uint16_t aEscribir[2];       // these two go to holding registers 2 and 3
+uint16_t& valor     = aEscribir[0];   // goes to REG_VALOR (holding register 2)
+uint16_t& otroValor = aEscribir[1];   // goes to REG_OTRO_VALOR (holding register 3)
 bool bobinasAEscribir[4];    // these four go to coils 0..3
+bool listo = false;          // true when starting found nothing wrong
 
 int8_t lineaLeer = -1;       // the four "lines" of the table, one per question
 int8_t lineaLeerBobinas = -1;
@@ -1191,7 +1357,7 @@ void mostrar() {
         return;
     }
     Serial.print("registers:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(leidos[i]); }
     Serial.print("   coils:");
     for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
     Serial.print("   writes accepted: ");
@@ -1203,27 +1369,35 @@ void setup() {
     pinMode(MB_LED, OUTPUT);
 
     // Describe the questions once.  Nothing is sent here: task() sends them, one at a time.
-    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
     lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
-    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, REG_VALOR, 2, aEscribir, MB_PERIODO);
     lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+    listo = lineaLeer >= 0 && lineaLeerBobinas >= 0 &&
+            lineaEscribir >= 0 && lineaEscribirBobinas >= 0;
 
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // no waiting here: loop() goes on when it is up
 }
 
 void loop() {
     if (WiFi.status() != WL_CONNECTED) return;           // no WiFi yet: nothing to ask
-    if (!arrancado) { cliente.begin(); arrancado = true; }
+    if (!arrancado) { listo = cliente.begin() && listo; arrancado = true; }
 
     if (!puerto.connected() && millis() - ultimoIntento >= REINTENTO_MS) {
         ultimoIntento = millis();                        // not on every pass: it can take seconds
         puerto.connect(SLAVE_IP, TCP_PORT);
     }
+
+    if (!listo) {                                        // something failed while starting:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // the LED blinks fast (see B5)
+        return;
+    }
+
     maestro.task();                                      // sends the questions, one at a time
 
     const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
-    aEscribir[0] = segundos;                             // goes to holding register 2
-    aEscribir[1] = 1234;                                 // goes to holding register 3
+    valor = segundos;                                    // goes to holding register 2
+    otroValor = 1234;                                    // goes to holding register 3
     bobinasAEscribir[0] = (segundos % 2) == 0;           // coil 0: the slave's LED blinks
     bobinasAEscribir[1] = true;
     bobinasAEscribir[2] = false;
@@ -1248,13 +1422,16 @@ same line as in part A appears once a second:
 registers: 41 40 41 1234   coils: 1 1 0 1   writes accepted: yes
 ```
 
-and the slave's LED blinks once a second.  The first lines may say `not connected` while the
-connection opens, and, as in part A, a number may repeat or jump by two now and then.
+and the slave's LED blinks once a second.  The first lines may say `not connected` or
+`the slave does not answer`, and the first answer may show `writes accepted: no`, while the
+connection opens and the first writes go out; after a few seconds every line says `yes`.  As
+in part A, a number may repeat or jump by two now and then.
 
 ## B5. If it does not work
 
 | You see | Check |
 |---|---|
+| a LED blinks fast, several times a second | Something failed while starting: see the same line in A5. |
 | the slave never prints its address | Network name and password; the network must be 2.4 GHz. |
 | `not connected` | `SLAVE_IP` is the address the slave printed, with commas; both boards on the same network.  Guest networks often forbid one device to reach another. |
 | `the slave does not answer` | The slave was restarted and got another address: look at its console again. |

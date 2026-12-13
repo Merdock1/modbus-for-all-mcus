@@ -48,34 +48,47 @@
   #define LED_BUILTIN 2      // algunos núcleos no le ponen nombre al LED de la placa
 #endif
 
-uint16_t registros[4];       // acá viven los registros holding 0, 1, 2 y 3
-uint16_t bobinas[4];         // acá viven las bobinas 0, 1, 2 y 3 (cada una vale 0 o 1)
+// El mapa con nombres: cada nombre es la dirección de un registro o de una bobina.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // acá viven los registros holding 0, 1, 2 y 3
+uint16_t bobinas[BOBINA_TOTAL];   // acá viven las bobinas 0, 1, 2 y 3 (cada una vale 0 o 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // otro nombre para registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // otro nombre para registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // la bobina 0, se usa como un bool
+bool listo = false;               // true si setup() no encontró nada mal
 
 ModbusRtuSlave esclavo(MB_SERIAL, MB_UNIT, MB_DE_PIN);
 
 // La librería la llama después de que el maestro escribió.  Opcional: si la borrás junto
 // con su renglón en setup(), el esclavo funciona igual.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 void setup() {
     pinMode(MB_LED, OUTPUT);
 
-    esclavo.holding(0, registros, 4);    // los registros holding 0..3 son este arreglo
-    esclavo.coils(0, bobinas, 4);        // las bobinas 0..3 son este arreglo
+    listo = esclavo.holding(0, registros, REG_TOTAL);   // los registros holding 0..3 son este arreglo
+    listo = esclavo.coils(0, bobinas, BOBINA_TOTAL) && listo;   // las bobinas 0..3 son este arreglo
     esclavo.onWrite(alEscribir);
 
 #if defined(ESP32)
-    esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX) && listo;
 #else
-    esclavo.begin(MB_BAUD, SERIAL_8E1);
+    listo = esclavo.begin(MB_BAUD, SERIAL_8E1) && listo;
 #endif
 }
 
 void loop() {
+    if (!listo) {                                        // algo falló en setup():
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // el LED parpadea rápido (ver A5)
+        return;
+    }
+
     esclavo.task();                                      // contesta al maestro; nada más usa el bus
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publicar: el maestro lo lee
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // usar: la bobina 0 es el LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publicar: el maestro lo lee
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // usar: la bobina 0 es el LED
 }

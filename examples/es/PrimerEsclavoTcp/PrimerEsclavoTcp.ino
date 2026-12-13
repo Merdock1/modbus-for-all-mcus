@@ -41,8 +41,16 @@
   #define LED_BUILTIN 2      // algunos núcleos no le ponen nombre al LED de la placa
 #endif
 
-uint16_t registros[4];       // acá viven los registros holding 0, 1, 2 y 3
-uint16_t bobinas[4];         // acá viven las bobinas 0, 1, 2 y 3 (cada una vale 0 o 1)
+// El mapa con nombres: cada nombre es la dirección de un registro o de una bobina.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // acá viven los registros holding 0, 1, 2 y 3
+uint16_t bobinas[BOBINA_TOTAL];   // acá viven las bobinas 0, 1, 2 y 3 (cada una vale 0 o 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // otro nombre para registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // otro nombre para registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // la bobina 0, se usa como un bool
+bool listo = false;               // true si al arrancar no hubo nada mal
 
 // Tres objetos en lugar del único del esclavo RTU: el puerto, el mapa y el esclavo.
 modbus::TcpServer puerto(TCP_PORT);
@@ -54,15 +62,15 @@ bool arrancado = false;      // el esclavo empieza a escuchar cuando el WiFi est
 
 // La librería la llama después de que un maestro escribió.  Opcional.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 void setup() {
     Serial.begin(115200);
     pinMode(MB_LED, OUTPUT);
 
-    banco.addHolding(0, registros, 4);   // los registros holding 0..3 son este arreglo
-    banco.addCoils(0, bobinas, 4);       // las bobinas 0..3 son este arreglo
+    listo = banco.addHolding(0, registros, REG_TOTAL);   // los registros holding 0..3 son este arreglo
+    listo = banco.addCoils(0, bobinas, BOBINA_TOTAL) && listo;   // las bobinas 0..3 son este arreglo
     esclavo.onWrite(alEscribir);
 
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // acá no se espera: loop() sigue cuando conecta
@@ -71,7 +79,7 @@ void setup() {
 void loop() {
     if (WiFi.status() != WL_CONNECTED) return;           // sin WiFi todavía: nada que atender
     if (!arrancado) {                                    // primera vuelta con WiFi: arranca una vez
-        esclavo.begin();
+        listo = esclavo.begin() && listo;
         arrancado = true;
         Serial.print("esclavo listo en ");
         Serial.print(WiFi.localIP());
@@ -79,8 +87,13 @@ void loop() {
         Serial.println(TCP_PORT);
     }
 
+    if (!listo) {                                        // algo falló al arrancar:
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // el LED parpadea rápido (ver B5)
+        return;
+    }
+
     esclavo.task();                                      // contesta al maestro
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publicar: el maestro lo lee
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);       // usar: la bobina 0 es el LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publicar: el maestro lo lee
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // usar: la bobina 0 es el LED
 }

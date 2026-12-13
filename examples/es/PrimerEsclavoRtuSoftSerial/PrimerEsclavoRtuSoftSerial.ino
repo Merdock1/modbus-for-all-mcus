@@ -21,7 +21,7 @@
 #if !defined(__AVR__)
   #error "Este sketch es para un Uno o un Nano. Las otras placas tienen un segundo puerto de hardware: usa PrimerEsclavoRtu."
 #endif
-#include <SoftwareSerial.h>        // después del control: las otras placas no la tienen
+#include <SoftwareSerial.h>        // solo AVR; en otras placas sale antes el #error de arriba
 
 // ---- AJUSTES DEL USUARIO -----------------------------------------------------------
 #ifndef MB_UNIT
@@ -40,8 +40,16 @@
 #define MB_LED LED_BUILTIN   // el LED que muestra la bobina 0
 // ------------------------------------------------------------------------------------
 
-uint16_t registros[4];       // acá viven los registros holding 0, 1, 2 y 3
-uint16_t bobinas[4];         // acá viven las bobinas 0, 1, 2 y 3 (cada una vale 0 o 1)
+// El mapa con nombres: cada nombre es la dirección de un registro o de una bobina.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+enum : uint16_t { BOBINA_LED, BOBINA_1, BOBINA_2, BOBINA_3, BOBINA_TOTAL };
+
+uint16_t registros[REG_TOTAL];    // acá viven los registros holding 0, 1, 2 y 3
+uint16_t bobinas[BOBINA_TOTAL];   // acá viven las bobinas 0, 1, 2 y 3 (cada una vale 0 o 1)
+uint16_t& segundos   = registros[REG_SEGUNDOS];     // otro nombre para registros[0]
+uint16_t& escrituras = registros[REG_ESCRITURAS];   // otro nombre para registros[1]
+modbus::Coil led(bobinas[BOBINA_LED]);              // la bobina 0, se usa como un bool
+bool listo = false;               // true si setup() no encontró nada mal
 uint32_t ultimoMostrar = 0;
 
 SoftwareSerial bus(MB_RX, MB_TX);                        // el segundo puerto serie, por software
@@ -49,15 +57,15 @@ ModbusRtuSlave esclavo(bus, MB_UNIT, MB_BAUD, MB_DE_PIN);
 
 // La librería la llama después de que el maestro escribió.  Opcional.
 void alEscribir(void*, modbus::Area area, uint16_t, uint16_t) {
-    if (area == modbus::Area::Holding) registros[1]++;
+    if (area == modbus::Area::Holding) escrituras++;
 }
 
 // Muestra lo que tienen ahora los registros y las bobinas.
 void mostrar() {
     Serial.print("registros:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(registros[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(registros[i]); }
     Serial.print("   bobinas:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
+    for (uint8_t i = 0; i < BOBINA_TOTAL; i++) { Serial.print(' '); Serial.print(bobinas[i]); }
     Serial.println();
 }
 
@@ -67,19 +75,24 @@ void setup() {
     Serial.println(MB_UNIT);
     pinMode(MB_LED, OUTPUT);
 
-    esclavo.holding(0, registros, 4);    // los registros holding 0..3 son este arreglo
-    esclavo.coils(0, bobinas, 4);        // las bobinas 0..3 son este arreglo
+    listo = esclavo.holding(0, registros, REG_TOTAL);   // los registros holding 0..3 son este arreglo
+    listo = esclavo.coils(0, bobinas, BOBINA_TOTAL) && listo;   // las bobinas 0..3 son este arreglo
     esclavo.onWrite(alEscribir);
 
     bus.begin(MB_BAUD);                  // SoftwareSerial siempre es 8N1
-    esclavo.begin(MB_BAUD);
+    listo = esclavo.begin(MB_BAUD) && listo;
 }
 
 void loop() {
+    if (!listo) {                                        // algo falló en setup():
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // el LED parpadea rápido (ver A5)
+        return;
+    }
+
     esclavo.task();                                      // contesta al maestro; nada más usa el bus
 
-    registros[0] = static_cast<uint16_t>(millis() / 1000);   // publicar: el maestro lo lee
-    digitalWrite(MB_LED, bobinas[0] ? HIGH : LOW);            // usar: la bobina 0 es el LED
+    segundos = static_cast<uint16_t>(millis() / 1000);    // publicar: el maestro lo lee
+    digitalWrite(MB_LED, led ? HIGH : LOW);                // usar: la bobina 0 es el LED
 
     if (millis() - ultimoMostrar >= 1000) {              // una vez por segundo, sin delay()
         ultimoMostrar = millis();

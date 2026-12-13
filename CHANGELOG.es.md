@@ -2,6 +2,28 @@
 
 ## [Sin publicar]
 
+- **Guía de primeros pasos: índice del arreglo contra dirección Modbus.**  A3 explica que
+  `aEscribir[0]` va al registro holding 2 porque `writeHolding()` ata el arreglo a la dirección
+  2 (un lector esperaba `aEscribir[2]`), y A7 muestra cómo leer y escribir registros que no están
+  seguidos (una línea por registro o por grupo seguido, escrituras a pedido con `request()`, o
+  `client().writeSingle()`), porque un rango Modbus tiene que ser continuo y un hueco en él
+  responde la excepción 02 (APP V1.1b3, 6.3, 6.12, 7).
+
+- **Guía de primeros pasos, A5 y A6, por la prueba de A6 en el banco.**  El renglón "sigue sin
+  contestar" de A5 pedía `SERIAL_8E1` en las dos placas, mientras que A6 pone todos los equipos
+  en 8N1; ahora nombra el formato de cada parte.  A6 dice qué pasa cuando un MAX485 trae DE y RE
+  en pines separados y no se unen (el receptor queda apagado y el esclavo nunca contesta,
+  medido).
+
+- **Guía de primeros pasos: nombres para el mapa y retornos comprobados.**  Los doce sketches
+  de la guía (`First*` y `es/Primer*`) nombran el mapa con un `enum` (`REG_SEGUNDOS`,
+  `REG_VALOR`, …), usan referencias (`segundos`, `valor`) y `modbus::Coil` para la bobina 0, y
+  comprueban lo que devuelven `holding()`, `coils()`, `begin()` y las líneas de la tabla: si
+  algo falla, el LED parpadea rápido (medido con `millis()`) y A5/B5 de la guía dicen qué
+  significa.  La guía también avisa que los primeros renglones del maestro TCP pueden decir
+  `el esclavo no contesta` o `escrituras aceptadas: no` mientras arranca, como se vio en el
+  banco.  RAM en un Uno: de +1 a +3 B.
+
 - **Agregado: transmisión RTU en segundo plano, opcional y apagada por defecto.**  Opción de
   compilación `MODBUS_RTU_BACKGROUND_TX=1`: `RtuPort::send()` deja la trama en el búfer del UART
   y vuelve, y `task()` suelta el pin de habilitación del driver cuando salió el último bit de

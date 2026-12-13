@@ -56,10 +56,16 @@
   #define LED_BUILTIN 2      // algunos núcleos no le ponen nombre al LED de la placa
 #endif
 
-uint16_t leidos[4];          // acá llegan los registros holding 0..3 del esclavo
+// El mapa del esclavo con nombres: los mismos que en el sketch del esclavo.
+enum : uint16_t { REG_SEGUNDOS, REG_ESCRITURAS, REG_VALOR, REG_OTRO_VALOR, REG_TOTAL };
+
+uint16_t leidos[REG_TOTAL];  // acá llegan los registros holding 0..3 del esclavo
 bool bobinasLeidas[4];       // acá llegan las bobinas 0..3 del esclavo
 uint16_t aEscribir[2];       // estos dos van a los registros holding 2 y 3
+uint16_t& valor     = aEscribir[0];   // va a REG_VALOR (registro holding 2)
+uint16_t& otroValor = aEscribir[1];   // va a REG_OTRO_VALOR (registro holding 3)
 bool bobinasAEscribir[4];    // estas cuatro van a las bobinas 0..3
+bool listo = false;          // true si setup() no encontró nada mal
 
 int8_t lineaLeer = -1;       // las cuatro "líneas" de la tabla, una por pregunta
 int8_t lineaLeerBobinas = -1;
@@ -79,7 +85,7 @@ void mostrar() {
         return;
     }
     Serial.print("registros:");
-    for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(leidos[i]); }
+    for (uint8_t i = 0; i < REG_TOTAL; i++) { Serial.print(' '); Serial.print(leidos[i]); }
     Serial.print("   bobinas:");
     for (uint8_t i = 0; i < 4; i++) { Serial.print(' '); Serial.print(bobinasLeidas[i] ? 1 : 0); }
     Serial.print("   escrituras aceptadas: ");
@@ -96,24 +102,31 @@ void setup() {
     pinMode(MB_LED, OUTPUT);
 
 #if defined(ESP32)
-    maestro.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
+    listo = maestro.begin(MB_BAUD, SERIAL_8E1, MB_RX, MB_TX);
 #else
-    maestro.begin(MB_BAUD, SERIAL_8E1);
+    listo = maestro.begin(MB_BAUD, SERIAL_8E1);
 #endif
 
     // Se describen las preguntas una vez.  Acá no sale nada: task() las manda, de a una.
-    lineaLeer            = maestro.readHolding(MB_UNIT, 0, 4, leidos, MB_PERIODO);
+    lineaLeer            = maestro.readHolding(MB_UNIT, REG_SEGUNDOS, REG_TOTAL, leidos, MB_PERIODO);
     lineaLeerBobinas     = maestro.readCoils(MB_UNIT, 0, 4, bobinasLeidas, MB_PERIODO);
-    lineaEscribir        = maestro.writeHolding(MB_UNIT, 2, 2, aEscribir, MB_PERIODO);
+    lineaEscribir        = maestro.writeHolding(MB_UNIT, REG_VALOR, 2, aEscribir, MB_PERIODO);
     lineaEscribirBobinas = maestro.writeCoils(MB_UNIT, 0, 4, bobinasAEscribir, MB_PERIODO);
+    listo = listo && lineaLeer >= 0 && lineaLeerBobinas >= 0 &&
+            lineaEscribir >= 0 && lineaEscribirBobinas >= 0;
 }
 
 void loop() {
+    if (!listo) {                                        // algo falló en setup():
+        digitalWrite(MB_LED, ((millis() / 100) % 2) ? HIGH : LOW);   // el LED parpadea rápido (ver A5)
+        return;
+    }
+
     maestro.task();                                      // el único lugar que usa el bus
 
     const uint16_t segundos = static_cast<uint16_t>(millis() / 1000);
-    aEscribir[0] = segundos;                             // va al registro holding 2
-    aEscribir[1] = 1234;                                 // va al registro holding 3
+    valor = segundos;                                    // va al registro holding 2
+    otroValor = 1234;                                    // va al registro holding 3
     bobinasAEscribir[0] = (segundos % 2) == 0;           // bobina 0: parpadea el LED del esclavo
     bobinasAEscribir[1] = true;
     bobinasAEscribir[2] = false;
