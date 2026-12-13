@@ -181,6 +181,28 @@ static void test_ascii_cr_only_before_delimiter() {
     TEST_ASSERT_NULL(nibblePort.receive());
 }
 
+// MODBUS over Serial Line V1.02, 2.5.2: each byte is two hex characters; a
+// frame with a half byte left before CR LF is malformed, even if the LRC of
+// the whole bytes is right.
+static void test_ascii_half_byte_is_rejected() {
+    FakeStream stream;
+    AsciiPort port(stream);
+    port.begin();
+    const char odd[] = ":010300000001FB0\r\n";
+    for (const char* p = odd; *p; ++p) stream.rx.push_back(static_cast<uint8_t>(*p));
+    port.task();
+    TEST_ASSERT_NULL(port.receive());
+    TEST_ASSERT_TRUE(port.stats().framingErrors > 0);
+
+    FakeStream good;
+    AsciiPort goodPort(good);
+    goodPort.begin();
+    const char even[] = ":010300000001FB\r\n";
+    for (const char* p = even; *p; ++p) good.rx.push_back(static_cast<uint8_t>(*p));
+    goodPort.task();
+    TEST_ASSERT_NOT_NULL(goodPort.receive());
+}
+
 static void test_ascii_de_polarity() {
     extern int g_rtuLastPinValue;
     extern int g_rtuLastPinNumber;
@@ -260,6 +282,7 @@ int main(int, char**) {
     RUN_TEST(test_ascii_delimiter_change);
     RUN_TEST(test_ascii_bad_lrc_is_ignored);
     RUN_TEST(test_ascii_cr_only_before_delimiter);
+    RUN_TEST(test_ascii_half_byte_is_rejected);
     RUN_TEST(test_ascii_de_polarity);
     RUN_TEST(test_ascii_receiver_enable_follows_de);
     RUN_TEST(test_ascii_receiver_enable_can_be_active_high);

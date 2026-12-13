@@ -6,6 +6,31 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed: a queued gateway request could block the queue.**  If the upstream client refused
+  it for a reason other than `Busy` (for example the upstream link was lost), it stayed at
+  the head of the queue and was never answered.  Now it is answered with exception 04, as
+  the direct path already did, and dropped.
+
+- **Fixed: the server executed broadcasts that are not writes.**  MODBUS over Serial Line
+  V1.02, 2.1: "The broadcast requests are necessarily writing commands."  A broadcast FC08/04
+  put every server in listen-only mode and a broadcast FC17 wrote.  Now the server executes
+  only FC05/06/0F/10/15/16 as broadcast and ignores the rest.  The client also allows FC15
+  (write file record) as broadcast, since it is a write.  Found by an external review of
+  `ab6c8d0`.
+
+- **Fixed: ASCII accepted a frame with a half byte before CR LF.**  MODBUS over Serial Line
+  V1.02, 2.5.2: each byte is sent as two hexadecimal characters.  An odd character count is
+  now a framing error, even when the LRC of the whole bytes is right.  Found by an external
+  review of `ab6c8d0`.
+
+- **Fixed: the TCP client required the response unit to match even for unit 0xFF.**  MODBUS
+  Messaging on TCP/IP Implementation Guide V1.0b, 4.4.1.3: for a server directly on TCP/IP the
+  Unit Identifier "is not significant (value 0xFF) and must be discarded".  A server that
+  answers 0xFF with another unit is now accepted; through a gateway the unit must still match.
+- **Fixed: an exception response longer than two bytes was accepted.**  APP V1.1b3, 7: the
+  exception response is the function code and the exception code.  Now it is `BadFrame`.
+  Both found by an external review of `ab6c8d0`.
+
 - **Fixed: unused-parameter warning in `Pdu::process()` on ATmega328P** (diagnostics
   compiled out) when a sketch builds with `-Wextra`.
 

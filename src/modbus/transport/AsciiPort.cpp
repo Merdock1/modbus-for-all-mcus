@@ -116,8 +116,11 @@ void AsciiPort::finishFrame() {
     const uint16_t total = decodedCount_;
     const bool trailingLrc = lrcInTrailing_;
     const uint8_t trailingValue = trailingLrc_;
+    // MODBUS over Serial Line V1.02, 2.5.2: every byte is two hexadecimal
+    // characters, so an odd count before CR LF is a malformed frame.
+    const bool halfByte = highNibble_;
     resetFrame();
-    if (total < 3) {
+    if (halfByte || total < 3) {
         ++stats_.framingErrors;
         return;
     }

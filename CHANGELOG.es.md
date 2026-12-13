@@ -2,6 +2,32 @@
 
 ## [Sin publicar]
 
+- **Corregido: un pedido en la cola de la pasarela podía trabar la cola.**  Si el cliente de
+  subida lo rechazaba por algo que no fuera `Busy` (por ejemplo, se cortó el enlace de
+  subida), quedaba en la cabeza de la cola y nunca se respondía.  Ahora se responde con la
+  excepción 04, como ya hacía el camino directo, y se descarta.
+
+- **Corregido: el servidor ejecutaba broadcast que no eran escrituras.**  MODBUS over Serial
+  Line V1.02, 2.1: los pedidos broadcast "son necesariamente órdenes de escritura".  Un FC08/04
+  en broadcast ponía a todos los servidores en solo escucha y un FC17 en broadcast escribía.
+  Ahora el servidor ejecuta en broadcast solo FC05/06/0F/10/15/16 e ignora el resto.  El
+  cliente también permite FC15 (escribir registro de archivo) en broadcast, porque es una
+  escritura.  Lo encontró una revisión externa de `ab6c8d0`.
+
+- **Corregido: ASCII aceptaba una trama con medio byte antes de CR LF.**  MODBUS over Serial
+  Line V1.02, 2.5.2: cada byte se manda como dos caracteres hexadecimales.  Una cantidad
+  impar de caracteres ahora es error de trama, aunque el LRC de los bytes completos sea
+  correcto.  Lo encontró una revisión externa de `ab6c8d0`.
+
+- **Corregido: el cliente TCP exigía que la unidad de la respuesta coincidiera también con la
+  unidad 0xFF.**  MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 4.4.1.3: con un
+  servidor conectado directo a TCP/IP, el Unit Identifier "no es significativo (valor 0xFF) y
+  debe descartarse".  Ahora se acepta un servidor que contesta a 0xFF con otra unidad; a
+  través de una pasarela la unidad tiene que coincidir.
+- **Corregido: se aceptaba una respuesta de excepción de más de dos bytes.**  APP V1.1b3, 7:
+  la respuesta de excepción es el código de función y el código de excepción.  Ahora es
+  `BadFrame`.  Los dos los encontró una revisión externa de `ab6c8d0`.
+
 - **Corregido: aviso de parámetro sin usar en `Pdu::process()` en ATmega328P**
   (diagnósticos fuera) cuando un sketch compila con `-Wextra`.
 

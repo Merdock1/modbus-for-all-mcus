@@ -373,6 +373,14 @@ void resetStats();
   encole nada. En línea serie eso incluye una petición a la unidad 248-255
   (reservadas, MODBUS over Serial Line V1.02, 2.2) y un broadcast (unidad 0)
   que no sea una escritura.
+- Por TCP la respuesta se asocia por identificador de transacción y unidad.
+  Si el pedido fue a la unidad 0xFF (servidor conectado directo a TCP/IP), la
+  unidad de la respuesta no se mira: la Implementation Guide V1.0b, 4.4.1.3,
+  dice que "no es significativa y debe descartarse". Cualquier otra unidad (a
+  través de una pasarela) tiene que volver igual.
+- Una respuesta de excepción tiene exactamente dos bytes (código de función con
+  el bit 7 en 1 y código de excepción); cualquier otra cosa es `BadFrame` (APP
+  V1.1b3, 7).
 - Al completar una transacción el callback recibe `Ok`,
   `ExceptionReceived`, `BadFrame`, `Timeout` o `ConnectionLost`.
 - `Result::ExceptionReceived` significa que el remoto respondió con excepción;
@@ -381,7 +389,7 @@ void resetStats();
   detrás de una pasarela.
 - En serie sólo hay una petición pendiente. `discardInput()` se llama antes de
   cada envío serie para que una respuesta tardía no satisfaga la siguiente.
-- Las escrituras broadcast (unidad 0, FC05/06/0F/10/16) se envían sin respuesta
+- Las escrituras broadcast (unidad 0, FC05/06/0F/10/15/16) se envían sin respuesta
   y bloquean 100 ms de turnaround; las lecturas broadcast se rechazan.
 
 ### Vida útil de los búferes y contrato del callback

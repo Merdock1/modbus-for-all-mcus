@@ -398,6 +398,13 @@ void resetStats();
   queued.  On a serial line that includes a request to unit 248-255 (reserved,
   MODBUS over Serial Line V1.02, 2.2) and a broadcast (unit 0) that is not a
   write.
+- Over TCP a response is matched by transaction identifier and unit.  For a
+  request to unit 0xFF (a server directly on TCP/IP) the unit of the response
+  is not checked: the Implementation Guide V1.0b, 4.4.1.3, says it "is not
+  significant ... and must be discarded".  Any other unit (through a gateway)
+  must come back the same.
+- An exception response must be exactly two bytes (function code with bit 7
+  set, exception code); anything else is `BadFrame` (APP V1.1b3, 7).
 - For a completed transaction the callback receives `Ok`,
   `ExceptionReceived`, `BadFrame`, `Timeout` or `ConnectionLost`.
 - `Result::ExceptionReceived` means the remote answered with an exception;
@@ -406,7 +413,7 @@ void resetStats();
   behind a gateway.
 - Serial lines allow one outstanding request.  `discardInput()` is called
   before a new serial send, so a late answer cannot satisfy the next request.
-- Broadcast writes (unit 0, FC05/06/0F/10/16) are sent without a response and
+- Broadcast writes (unit 0, FC05/06/0F/10/15/16) are sent without a response and
   impose a 100 ms turnaround; broadcast reads are rejected as invalid.
 
 ### Buffer lifetime and callback contract

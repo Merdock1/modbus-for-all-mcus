@@ -1,11 +1,9 @@
 #include "Client.h"
 #include <string.h>
 #include "../Config.h"
+#include "../core/Pdu.h"
 namespace modbus {
 namespace {
-bool isBroadcastWrite(uint8_t fc) {
-    return fc == 0x05 || fc == 0x06 || fc == 0x0F || fc == 0x10 || fc == 0x16;
-}
 bool fileRecordOk(uint16_t file, uint16_t record) {
     return file >= 1 && record <= 0x270F;
 }
@@ -474,7 +472,11 @@ Client::Pending* Client::match(const Frame& response) {
         if (!p.used) continue;
         if (p.transactional) {
             if (response.transactionId != p.transactionId) continue;
-            if (response.unit != p.unit) continue;
+            // TCP Implementation Guide V1.0b, 4.4.1.3: a request sent to 0xFF went
+            // to a server directly on TCP/IP, whose Unit Identifier "is not
+            // significant ... and must be discarded".  Through a gateway (any
+            // other value) the unit identifies the server and must match.
+            if (p.unit != 0xFF && response.unit != p.unit) continue;
             if (p.peer != 0 && response.peer != 0 && p.peer != response.peer) continue;
             return &p;
         }
@@ -512,7 +514,9 @@ void Client::task() {
         if (response.size == 0) {
             result = Result::BadFrame;
         } else if (response.pdu[0] & 0x80) {
-            if (response.size < 2 || response.pdu[0] != static_cast<uint8_t>(pending->function | 0x80U)) {
+            // APP V1.1b3, 7: an exception response is function code + exception
+            // code, exactly two bytes.
+            if (response.size != 2 || response.pdu[0] != static_cast<uint8_t>(pending->function | 0x80U)) {
                 result = Result::BadFrame;
             } else {
                 lastException_ = response.pdu[1];

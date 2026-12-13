@@ -110,7 +110,15 @@ void Gateway::pump() {
         context->peer = item.frame.peer;
         if (!upstreamClient_.requestRaw(up, &Gateway::onUpstream, context)) {
             context->used = false;
-            return;
+            if (upstreamClient_.lastError() == Result::Busy) return;  // retry later
+            // Refused for good (for example the upstream link is lost): answer
+            // it as the direct path does and drop it, so it cannot block the
+            // requests queued behind it.
+            sendException(item.frame, 0x04);
+            item.used = false;
+            queueHead_ = static_cast<uint8_t>((queueHead_ + 1) % kGatewayQueue);
+            --queueCount_;
+            continue;
         }
         item.used = false;
         queueHead_ = static_cast<uint8_t>((queueHead_ + 1) % kGatewayQueue);

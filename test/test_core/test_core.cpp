@@ -790,6 +790,47 @@ static void test_authorization_broadcast_is_silent() {
 }
 
 
+// MODBUS over Serial Line V1.02, 2.1: broadcast requests are necessarily
+// writes.  A broadcast that is not a write is not executed: FC08/04 must not
+// put the server in listen-only mode, FC17 must not write.  A write still runs.
+static void test_server_broadcast_only_executes_writes() {
+    FakePort port(false, true);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    StartedServer server(port, bank, 1);
+
+    const uint8_t listenOnly[] = {0x08, 0x00, 0x04, 0x00, 0x00};
+    Frame b1 = request(0, listenOnly, sizeof(listenOnly));
+    b1.broadcast = true;
+    port.push(b1);
+    const uint8_t readWrite[] = {0x17, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+                                 0x00, 0x01, 0x02, 0x22, 0x22};
+    Frame b2 = request(0, readWrite, sizeof(readWrite));
+    b2.broadcast = true;
+    port.push(b2);
+    server.task();
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(holding(0), value));
+    TEST_ASSERT_EQUAL_HEX16(0x1111, value);   // FC17 broadcast did not write
+
+    const uint8_t write[] = {0x06, 0x00, 0x00, 0x33, 0x33};
+    Frame b3 = request(0, write, sizeof(write));
+    b3.broadcast = true;
+    port.push(b3);
+    server.task();
+    TEST_ASSERT_TRUE(bank.read(holding(0), value));
+    TEST_ASSERT_EQUAL_HEX16(0x3333, value);   // a broadcast write runs
+    TEST_ASSERT_EQUAL_UINT32(0, port.tx.size());
+
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    port.push(request(1, read, sizeof(read)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT32(1, port.tx.size());  // not in listen-only mode
+    TEST_ASSERT_EQUAL_UINT8(0x03, port.tx[0].pdu[0]);
+}
+
 static void test_serial_server_rejects_unit_zero() {
     FakePort port(false, true);
     StaticBank<128, 32> bank;
@@ -1456,6 +1497,46 @@ static void test_integration_tcp_to_tcp() {
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, value);
 }
 
+// TCP Implementation Guide V1.0b, 4.4.1.3: for a server directly on TCP/IP
+// (request unit 0xFF) the Unit Identifier of the response is not significant;
+// through a gateway (any other unit) it must still match.
+static void test_client_tcp_unit_ff_is_not_significant() {
+    FakePort port(true, false);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(0xFF, 0, 1, &value, &onResponse, nullptr));
+    const uint8_t answer[] = {0x03, 0x02, 0x12, 0x34};
+    port.push(response(0x01, port.tx[0].transactionId, answer, sizeof(answer)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::Ok);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, value);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(5, 0, 1, &value, &onResponse, nullptr));
+    port.push(response(6, port.tx[1].transactionId, answer, sizeof(answer)));
+    client.task();
+    TEST_ASSERT_FALSE(g_called);  // gateway: another unit is not this answer
+    port.push(response(5, port.tx[1].transactionId, answer, sizeof(answer)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+}
+
+// APP V1.1b3, 7: an exception response is exactly function code + code.
+static void test_client_exception_response_is_two_bytes() {
+    FakePort port(false, true);
+    Client client(port, &now, 1000);
+    uint16_t value = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readHolding(1, 0, 1, &value, &onResponse, nullptr));
+    const uint8_t longer[] = {0x83, 0x02, 0x00};
+    port.push(response(1, 0, longer, sizeof(longer)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+}
+
 // MODBUS over Serial Line V1.02, 2.2: 248-255 are reserved; a serial master
 // sends no request to them.  TCP has no such rule (unit 0xFF is common).
 static void test_client_serial_rejects_reserved_units() {
@@ -1474,6 +1555,34 @@ static void test_client_serial_rejects_reserved_units() {
     Client tcpClient(tcp, &now, 1000);
     TEST_ASSERT_TRUE(tcpClient.readHolding(255, 0, 1, &value));
     TEST_ASSERT_EQUAL_UINT32(1, tcp.tx.size());
+}
+
+// A queued request that the upstream client refuses for good (not Busy) is
+// answered and dropped; before, it stayed at the head of the queue for ever.
+static void test_gateway_queue_does_not_stall() {
+    FakePort down(true);
+    FakePort up(false, true);
+    Gateway gateway(down, up, &now, 1000);
+    TEST_ASSERT_TRUE(gateway.addRoute(1, 1));
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    Frame a = request(1, pdu, sizeof(pdu));
+    a.transactionId = 0x31;
+    down.push(a);
+    gateway.task();
+    Frame b = request(1, pdu, sizeof(pdu));
+    b.transactionId = 0x32;
+    down.push(b);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, up.tx.size());   // b is queued
+    up.setConnected(false);                       // the serial side is lost
+    up.setFailSend(true);
+    gateway.task();
+    gateway.task();
+    bool answeredB = false;
+    for (const Frame& f : down.tx) {
+        if (f.transactionId == 0x32) answeredB = (f.pdu[0] == 0x83);
+    }
+    TEST_ASSERT_TRUE(answeredB);
 }
 
 static void test_gateway_forwards_tcp_to_rtu() {
@@ -2974,6 +3083,7 @@ int main(int, char**) {
     RUN_TEST(test_hook_exception_codes_and_invalid_fc);
     RUN_TEST(test_comm_event_counter_counts_success_only);
     RUN_TEST(test_authorization_broadcast_is_silent);
+    RUN_TEST(test_server_broadcast_only_executes_writes);
     RUN_TEST(test_serial_server_rejects_unit_zero);
     RUN_TEST(test_server_serial_unit_filter);
     RUN_TEST(test_server_authorization_hook);
@@ -3004,7 +3114,10 @@ int main(int, char**) {
     RUN_TEST(test_integration_rtu_to_rtu);
     RUN_TEST(test_integration_tcp_to_tcp);
     RUN_TEST(test_gateway_forwards_tcp_to_rtu);
+    RUN_TEST(test_gateway_queue_does_not_stall);
     RUN_TEST(test_client_serial_rejects_reserved_units);
+    RUN_TEST(test_client_tcp_unit_ff_is_not_significant);
+    RUN_TEST(test_client_exception_response_is_two_bytes);
     RUN_TEST(test_aggregator_multi_slave_into_server_bank);
     RUN_TEST(test_aggregator_rejects_address_wrap);
     RUN_TEST(test_aggregator_updates_read_only_map);

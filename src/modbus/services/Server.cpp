@@ -161,6 +161,12 @@ void Server::task() {
         ++state_.messageCount;
         ++state_.counters[3];  // messages addressed to this server
         const uint8_t function = frame.pdu[0];
+        if (frame.broadcast && !isBroadcastWrite(function)) {
+            // MODBUS over Serial Line V1.02, 2.1: a broadcast is necessarily a
+            // write; anything else is not executed (and never answered).
+            ++stats_.ignored;
+            continue;
+        }
         if (state_.listenOnly) {
             const uint16_t sub = (frame.size >= 3) ? readU16(frame.pdu + 1) : 0xFFFF;
             if (function != 0x08 || sub != 0x0001) {

@@ -98,7 +98,11 @@ llamador; `readDeviceId` devuelve una sola página.
 - TLS es la misma capa de PDU sobre un `Port` TLS; es experimental y no debe
   anunciarse como MODBUS/TCP Security.
 - En serie, una escritura broadcast (unidad 0) se envía una vez, no se responde
-  y bloquea nuevas peticiones 100 ms; las lecturas broadcast se rechazan.
+  y bloquea nuevas peticiones 100 ms; las lecturas broadcast se rechazan. El
+  servidor ejecuta un broadcast solo si es una escritura (FC05/06/0F/10/15/16;
+  Serial Line V1.02, 2.1: los broadcast "son necesariamente órdenes de
+  escritura"); cualquier otro, FC17 y FC08 incluidos, se ignora. Los 100 ms se
+  cuentan desde el fin de la emisión (`send()` vacía la UART).
 - Una trama RTU completa ya almacenada mientras hay otra pendiente se conserva
   para el siguiente `task()`; dos tramas completas sin hueco t3.5 no se pueden
   separar con una UART por polling y se descartan por CRC.
