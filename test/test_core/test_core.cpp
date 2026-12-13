@@ -690,7 +690,7 @@ class BusyHooks : public DeviceHooks {
 
 
 static void test_counters_busy_overrun() {
-    FakePort port;
+    FakePort port(false, true);   // 07/0B/0C/11 are serial-line functions
     StaticBank<128, 32> bank;
     struct H : DeviceHooks {
         Result serverId(uint8_t*, uint16_t&) override { return Result::ServerBusy; }
@@ -729,7 +729,7 @@ static void test_server_overrun_counter_not_restored() {
 }
 
 static void test_hook_exception_codes_and_invalid_fc() {
-    FakePort port;
+    FakePort port(false, true);   // 07/0B/0C/11 are serial-line functions
     StaticBank<128, 32> bank;
     BusyHooks hooks;
     StartedServer server(port, bank, 1, &hooks);
@@ -751,7 +751,7 @@ static void test_hook_exception_codes_and_invalid_fc() {
 }
 
 static void test_comm_event_counter_counts_success_only() {
-    FakePort port;
+    FakePort port(false, true);   // 07/0B/0C/11 are serial-line functions
     StaticBank<128, 32> bank;
     bank.add(holding(0), 1);
     StartedServer server(port, bank, 1);
@@ -1087,7 +1087,7 @@ static void test_client_diagnostic_and_device_helpers() {
 }
 
 static void test_server_comm_event_counter_and_log() {
-    FakePort port;
+    FakePort port(false, true);   // 07/0B/0C/11 are serial-line functions
     StaticBank<128, 32> bank;
     StartedServer server(port, bank, 1);
     const uint8_t counter[] = {0x0B};
@@ -1175,8 +1175,53 @@ static void test_server_fc08_listen_only_and_restart() {
     TEST_ASSERT_EQUAL_HEX16(0x1234, readU16(port.tx[0].pdu + 2));
 }
 
+// APP V1.1b3, 6.7, 6.9, 6.10, 6.13: 07, 0B, 0C and 11 are "Serial Line only".
+// Over TCP the server answers exception 01; FC08 stays (TCP conformance test
+// V3.0, section 9).  On a serial line all of them are answered, and a TCP to
+// RTU gateway still forwards them to the serial slave.
+static void test_serial_line_only_functions_over_tcp() {
+    StaticBank<128, 32> bank;
+    TestHooks hooks;
+    FakePort tcp(true, false);
+    StartedServer server(tcp, bank, 1, &hooks);
+    const uint8_t fcs[] = {0x07, 0x0B, 0x0C, 0x11};
+    for (uint8_t i = 0; i < 4; ++i) {
+        const uint8_t pdu[] = {fcs[i]};
+        tcp.push(request(1, pdu, 1));
+        server.task();
+        TEST_ASSERT_EQUAL_UINT32(i + 1U, tcp.tx.size());
+        TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(fcs[i] | 0x80), tcp.tx[i].pdu[0]);
+        TEST_ASSERT_EQUAL_UINT8(0x01, tcp.tx[i].pdu[1]);
+    }
+    const uint8_t echo[] = {0x08, 0x00, 0x00, 0x12, 0x34};
+    tcp.push(request(1, echo, sizeof(echo)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT8(0x08, tcp.tx[4].pdu[0]);
+
+    FakePort serial(false, true);
+    StartedServer serialServer(serial, bank, 1, &hooks);
+    for (uint8_t i = 0; i < 4; ++i) {
+        const uint8_t pdu[] = {fcs[i]};
+        serial.push(request(1, pdu, 1));
+        serialServer.task();
+        TEST_ASSERT_EQUAL_UINT8(fcs[i], serial.tx[i].pdu[0]);
+    }
+
+    FakePort down(true, false);
+    FakePort up(false, true);
+    Gateway gateway(down, up, &now, 1000);
+    TEST_ASSERT_TRUE(gateway.addRoute(1, 1));
+    const uint8_t fc07[] = {0x07};
+    Frame req = request(1, fc07, 1);
+    req.transactionId = 0x44;
+    down.push(req);
+    gateway.task();
+    TEST_ASSERT_EQUAL_UINT32(1, up.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0x07, up.tx[0].pdu[0]);
+}
+
 static void test_server_diagnostics_and_server_id() {
-    FakePort port;
+    FakePort port(false, true);   // 07/0B/0C/11 are serial-line functions
     StaticBank<128, 32> bank;
     TestHooks hooks;
     StartedServer server(port, bank, 1, &hooks);
@@ -1698,6 +1743,41 @@ static void test_aggregator_multi_slave_into_server_bank() {
     TEST_ASSERT_EQUAL_HEX16(0x3333, v);
 }
 
+// addInput() reads input registers of the slave (FC04) into input registers
+// of the local map, the same table (APP V1.1b3, 4.3); a SCADA reads them with
+// FC04.  The destination must be an input-register block.
+static void test_aggregator_input_registers_into_input_registers() {
+    FakePort localPort;
+    StaticBank<16, 4> bank;
+    bank.add(input(30), 0, 2);
+    bank.add(holding(40), 0, 2);
+    StartedServer local(localPort, bank, 0);
+    FakePort upstream(true);
+    Client client(upstream, &now, 1000);
+    Aggregator agg(local, &now);
+    TEST_ASSERT_FALSE(agg.addInput(client, 5, 4, 40, 2, 1000));   // 40 is a holding block
+    TEST_ASSERT_TRUE(agg.addInput(client, 5, 4, 30, 2, 1000));
+    TEST_ASSERT_TRUE(agg.begin());
+    agg.task();
+    TEST_ASSERT_EQUAL_UINT32(1, upstream.tx.size());
+    TEST_ASSERT_EQUAL_UINT8(0x04, upstream.tx[0].pdu[0]);          // FC04 to the slave
+    TEST_ASSERT_EQUAL_HEX16(4, readU16(upstream.tx[0].pdu + 1));
+    const uint8_t answer[] = {0x04, 0x04, 0x0A, 0x0B, 0x0C, 0x0D};
+    upstream.push(response(5, upstream.tx[0].transactionId, answer, sizeof(answer)));
+    agg.task();
+    uint16_t value = 0;
+    TEST_ASSERT_TRUE(bank.read(input(30), value));
+    TEST_ASSERT_EQUAL_HEX16(0x0A0B, value);
+    TEST_ASSERT_TRUE(bank.read(input(31), value));
+    TEST_ASSERT_EQUAL_HEX16(0x0C0D, value);
+
+    const uint8_t read[] = {0x04, 0x00, 0x1E, 0x00, 0x02};          // SCADA: FC04 30..31
+    localPort.push(request(1, read, sizeof(read)));
+    local.task();
+    TEST_ASSERT_EQUAL_UINT8(0x04, localPort.tx[0].pdu[0]);
+    TEST_ASSERT_EQUAL_HEX16(0x0A0B, readU16(localPort.tx[0].pdu + 2));
+}
+
 static void test_aggregator_rejects_address_wrap() {
     FakePort localPort;
     StaticBank<16, 4> bank;
@@ -1735,7 +1815,7 @@ static void test_aggregator_updates_read_only_map() {
     TEST_ASSERT_TRUE(bank.read(holding(11), value));
     TEST_ASSERT_EQUAL_HEX16(0x5678, value);
 
-    // Remote writes to the published map are still rejected with 03.
+    // Remote writes to the published map are rejected with 02 (APP 7).
     const uint8_t write[] = {0x06, 0x00, 0x0A, 0xBE, 0xEF};
     localPort.push(request(0, write, sizeof(write)));
     local.task();
@@ -2168,7 +2248,7 @@ class IdOrderHooks : public DeviceHooks {
 };
 
 static void test_fc11_field_order_and_capacity() {
-    FakePort port;
+    FakePort port(false, true);   // 07/0B/0C/11 are serial-line functions
     StaticBank<128, 32> bank;
     IdOrderHooks hooks;
     StartedServer server(port, bank, 1, &hooks);
@@ -3103,6 +3183,7 @@ int main(int, char**) {
     RUN_TEST(test_fc08_restart_clears_event_log_with_ff00);
     RUN_TEST(test_fc08_ascii_delimiter_validation);
     RUN_TEST(test_server_diagnostics_and_server_id);
+    RUN_TEST(test_serial_line_only_functions_over_tcp);
     RUN_TEST(test_client_read_discrete_and_input_registers);
     RUN_TEST(test_client_write_operations);
     RUN_TEST(test_client_mask_write);
@@ -3121,6 +3202,7 @@ int main(int, char**) {
     RUN_TEST(test_aggregator_multi_slave_into_server_bank);
     RUN_TEST(test_aggregator_rejects_address_wrap);
     RUN_TEST(test_aggregator_updates_read_only_map);
+    RUN_TEST(test_aggregator_input_registers_into_input_registers);
     RUN_TEST(test_write_protection_and_global_lock);
     RUN_TEST(test_write_validator_maps_exceptions);
 #if MODBUS_ENABLE_ON_WRITE

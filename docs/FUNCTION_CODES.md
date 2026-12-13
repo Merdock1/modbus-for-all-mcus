@@ -175,9 +175,11 @@ library: `readWriteHolding`.
 ## Diagnostics and identification
 
 The specification marks five of these "(Serial Line only)" in their titles: 07, 08, 11, 12 and
-17.  The official *MODBUS TCP Conformance Test Specification V3.0* nevertheless lists them
-among the public function codes of a TCP device and tests function 08 over TCP, so a TCP
-server may answer them too, and this one does.
+17.  The official *MODBUS TCP Conformance Test Specification V3.0* lists them among the public
+function codes, but tests only 08 over TCP (and also covers serial devices reached through a
+gateway).  This library follows the Application Protocol: over TCP the server answers 07, 11,
+12 and 17 with exception 01 and answers 08; on a serial line it answers all five.  A gateway
+still forwards them to its serial slaves.
 
 ### 07 (0x07) Read Exception Status — section 6.7
 

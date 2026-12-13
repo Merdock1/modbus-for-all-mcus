@@ -574,11 +574,18 @@ cola FIFO acotada.
 Aggregator(Server& local, Clock clock);
 bool addHolding(Client&, uint8_t unit, uint16_t from, uint16_t to,
                 uint16_t count, uint32_t periodMs);
+bool addInput(Client&, uint8_t unit, uint16_t from, uint16_t to,
+              uint16_t count, uint32_t periodMs);
 void task();
 ```
 
-Sondea holding registers y los publica en el banco del servidor local. Hoy sólo
-agrega holding registers.
+Sondea esclavos y publica una copia en el banco del servidor local, cada valor en la
+misma tabla que tiene en el esclavo (APP V1.1b3, 4.3): `addHolding()` lee registros
+holding (FC03) hacia registros holding, `addInput()` lee registros de entrada (FC04)
+hacia registros de entrada. El bloque de destino tiene que existir en esa tabla; un
+espejo de holding suele ser `BlockAccess::ReadOnly`, así una escritura remota recibe
+02. Los documentos de MODBUS no definen un "agregador": es una aplicación de `Server`
+y `Client`. Para que un maestro TCP lea y escriba los esclavos mismos, usá `Gateway`.
 
 ## Configuración (`Config.h`)
 

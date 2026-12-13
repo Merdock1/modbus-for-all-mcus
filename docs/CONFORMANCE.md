@@ -71,7 +71,10 @@ was reset and identified.
 
 - Function codes 07, 08, 11, 12 and 17 are marked "Serial Line only" in the Application
   Protocol Specification.  The conformance document lists them among the public function
-  codes and tests 08 over TCP.  This library answers them on TCP too.
+  codes and tests only 08 over TCP.  The run above (2026-12-12) was made when the library
+  still answered all five over TCP; since 2026-12-13 a TCP server answers 07, 11, 12 and 17
+  with exception 01, so those four rows of the TCP column now get 01 by design.  On RTU
+  nothing changed.
 - One board of each kind was tested, with one build of the library.  It says the answers
   are well formed; it says nothing about electrical behaviour or about other boards.
 - The first version of the test script reported failures that were its own (it compared the

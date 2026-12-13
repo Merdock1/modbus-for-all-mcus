@@ -176,9 +176,11 @@ valores nuevos.  En esta librería: `readWriteHolding`.
 ## Diagnóstico e identificación
 
 La especificación marca cinco de éstas como "(Serial Line only)" en sus títulos: 07, 08, 11,
-12 y 17.  Aun así, el documento oficial *MODBUS TCP Conformance Test Specification V3.0* las
-lista entre los códigos de función públicos de un dispositivo TCP y prueba la función 08 por
-TCP, así que un servidor TCP también puede contestarlas, y éste lo hace.
+12 y 17.  El documento oficial *MODBUS TCP Conformance Test Specification V3.0* las lista entre
+los códigos de función públicos, pero solo prueba la 08 por TCP (y además contempla equipos
+serie a los que se llega por una pasarela).  Esta librería sigue a la Application Protocol: por
+TCP el servidor contesta 07, 11, 12 y 17 con la excepción 01 y contesta la 08; en línea serie
+contesta las cinco.  Una pasarela las sigue reenviando a sus esclavos serie.
 
 ### 07 (0x07) Leer el estado de excepción — sección 6.7
 

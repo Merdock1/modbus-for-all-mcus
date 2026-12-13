@@ -71,7 +71,10 @@ CRC.  Antes de contar, cada placa se reinició y se identificó.
 
 - Las funciones 07, 08, 11, 12 y 17 figuran como "Serial Line only" en la Application
   Protocol Specification.  El documento de conformidad las lista entre las funciones
-  públicas y prueba la 08 por TCP.  Esta librería las contesta también por TCP.
+  públicas y solo prueba la 08 por TCP.  La corrida de arriba (2026-12-12) se hizo cuando la
+  librería todavía contestaba las cinco por TCP; desde el 2026-12-13 un servidor TCP contesta
+  07, 11, 12 y 17 con la excepción 01, así que esas cuatro filas de la columna TCP ahora dan
+  01 a propósito.  En RTU no cambió nada.
 - Se probó una placa de cada tipo, con una compilación de la librería.  Dice que las
   respuestas están bien formadas; no dice nada del comportamiento eléctrico ni de otras
   placas.

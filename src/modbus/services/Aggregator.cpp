@@ -10,6 +10,14 @@ bool Aggregator::begin() {
 }
 bool Aggregator::addHolding(Client& client, uint8_t unit, uint16_t from, uint16_t to,
                             uint16_t count, uint32_t intervalMs) {
+    return add(Area::Holding, client, unit, from, to, count, intervalMs);
+}
+bool Aggregator::addInput(Client& client, uint8_t unit, uint16_t from, uint16_t to,
+                          uint16_t count, uint32_t intervalMs) {
+    return add(Area::Input, client, unit, from, to, count, intervalMs);
+}
+bool Aggregator::add(Area area, Client& client, uint8_t unit, uint16_t from, uint16_t to,
+                     uint16_t count, uint32_t intervalMs) {
     if (count < 1 || count > kMaxReadWords || intervalMs == 0) return false;
     // Both blocks must fit in the 16-bit register space.  Without this check
     // to + count wraps around and the "is it mapped?" loop inspects 0.. instead
@@ -21,6 +29,7 @@ bool Aggregator::addHolding(Client& client, uint8_t unit, uint16_t from, uint16_
             Slave& slave = slaves_[i];
             slave.used = true;
             slave.owner = this;
+            slave.area = area;
             slave.client = &client;
             slave.unit = unit;
             slave.from = from;
@@ -29,7 +38,7 @@ bool Aggregator::addHolding(Client& client, uint8_t unit, uint16_t from, uint16_
             slave.interval = intervalMs;
             slave.next = clock_ ? static_cast<uint32_t>(clock_()) : 0;
             for (uint16_t j = 0; j < count; ++j) {
-                if (!local_.bank().contains(holding(static_cast<uint16_t>(to + j)))) {
+                if (!local_.bank().contains(Address{area, static_cast<uint16_t>(to + j)})) {
                     slave.used = false;
                     return false;
                 }
@@ -46,8 +55,8 @@ void Aggregator::onRead(void* raw, Result result, const Frame&) {
         // The Client decoded the values into slave->values before the callback.
         // update() bypasses ReadOnly so a published map can stay read-only for
         // remote masters while the aggregator owns its refresh.
-        if (!slave->owner->local_.bank().update(holding(slave->to), slave->values,
-                                                slave->count)) {
+        if (!slave->owner->local_.bank().update(Address{slave->area, slave->to},
+                                                slave->values, slave->count)) {
             slave->pending = false;
             return;
         }
@@ -65,8 +74,12 @@ void Aggregator::task() {
         Slave& slave = slaves_[i];
         if (!slave.used || slave.pending) continue;
         if (static_cast<int32_t>(now - slave.next) < 0) continue;
-        if (!slave.client->readHolding(slave.unit, slave.from, slave.count, slave.values,
-                                       &Aggregator::onRead, &slave)) {
+        const bool sent = slave.area == Area::Input
+            ? slave.client->readInputRegisters(slave.unit, slave.from, slave.count,
+                                               slave.values, &Aggregator::onRead, &slave)
+            : slave.client->readHolding(slave.unit, slave.from, slave.count, slave.values,
+                                        &Aggregator::onRead, &slave);
+        if (!sent) {
             slave.next = now + slave.interval;
             continue;
         }

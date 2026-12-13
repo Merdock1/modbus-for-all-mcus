@@ -105,9 +105,11 @@ buffer; `readDeviceId` returns a single page.
   cannot be separated by a polled UART and are dropped by CRC.
 - FC07, FC08, FC0B, FC0C and FC11 (decimal 7, 8, 11, 12 and 17) are marked
   "Serial Line only" in the MODBUS Application Protocol V1.1b3 (6.7-6.10,
-  6.13).  The server also answers them over TCP, as a compatibility extension
-  (the TCP conformance test specification V3.0, section 9, exercises FC08 over
-  TCP).  A TCP client should not expect other devices to answer them.
+  6.13).  A server reached over TCP answers FC07, FC0B, FC0C and FC11 with
+  exception 01; FC08 is answered, since the TCP conformance test specification
+  V3.0 (section 9) exercises it over TCP.  On a serial line all five are
+  answered.  A TCP to RTU gateway forwards them to its serial slaves, and the
+  client can send them, for that case.
 - RTU timing with a `Stream&` (SoftwareSerial, or a port the sketch opened): the
   library only knows the speed given to the constructor or `begin()`.  It times
   t1.5/t3.5 from 11 bits per character (8E1 or 8N2, Serial Line V1.02, 2.5.1.1);

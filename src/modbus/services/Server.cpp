@@ -192,7 +192,15 @@ void Server::task() {
         PeerInfo peer;
         port_.peerInfo(frame.peer, peer);
         bool authorized = true;
-        if (authorizeRequestCallback_ || authorizePeerCallback_ || authorizeCallback_) {
+        // MODBUS Application Protocol V1.1b3, 6.7, 6.9, 6.10 and 6.13: functions 07,
+        // 11 (0x0B), 12 (0x0C) and 17 (0x11) are "Serial Line only".  A server reached
+        // over TCP answers them with exception 01, like any function it does not have.
+        // Function 08 stays: the TCP conformance test (V3.0, section 9) exercises it.
+        // A gateway forwards them to its serial line without going through here.
+        if (!port_.isSerialLine() && (function == 0x07 || function == 0x0B ||
+                                      function == 0x0C || function == 0x11)) {
+            authorized = false;
+        } else if (authorizeRequestCallback_ || authorizePeerCallback_ || authorizeCallback_) {
             const AuthRequest auth = buildAuthRequest(frame);
             if (authorizeRequestCallback_) {
                 authorized = authorizeRequestCallback_(authorizeRequestContext_, peer, auth);

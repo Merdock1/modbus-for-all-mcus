@@ -2,6 +2,19 @@
 
 ## [Sin publicar]
 
+- **Cambiado: por TCP el servidor contesta las funciones 07, 11 (0x0B), 12 (0x0C) y 17 (0x11)
+  con la excepción 01.**  MODBUS Application Protocol V1.1b3, 6.7, 6.9, 6.10 y 6.13, las marca
+  "Serial Line only"; un equipo que sigue la norma no las manda por TCP.  La función 08 se
+  sigue contestando por TCP (la prueba de conformidad TCP, V3.0 sección 9, la prueba).  En
+  línea serie no cambia nada, una pasarela TCP a RTU las sigue reenviando a sus esclavos serie,
+  y el cliente las puede seguir mandando para ese caso.
+- **Agregado: `Aggregator::addInput()`.**  Lee registros de entrada de un esclavo (FC04) hacia
+  registros de entrada del mapa local, la misma tabla que tienen en el esclavo (APP V1.1b3,
+  4.3); un SCADA los lee con FC04.  Hasta ahora el agregador solo leía registros holding.  La
+  documentación también aclara que el agregador es una aplicación de `Server` y `Client`, no
+  algo que definan los documentos de MODBUS, y remite a `Gateway` para leer y escribir los
+  esclavos mismos.
+
 - **Corregido: un `#define` de un tamaño en el sketch compilaba sin aviso con la forma
   equivocada.**  `MODBUS_MAX_PENDING`, `MODBUS_EASY_POLLS`, `MODBUS_MAX_ROUTES`,
   `MODBUS_MAX_SLAVES` y `MODBUS_GATEWAY_PENDING` dimensionan arreglos declarados en los

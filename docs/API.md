@@ -600,11 +600,18 @@ send failure 04, full queue/busy 06.  TCP→serial requests use a bounded FIFO.
 Aggregator(Server& local, Clock clock);
 bool addHolding(Client&, uint8_t unit, uint16_t from, uint16_t to,
                 uint16_t count, uint32_t periodMs);
+bool addInput(Client&, uint8_t unit, uint16_t from, uint16_t to,
+              uint16_t count, uint32_t periodMs);
 void task();
 ```
 
-Polls holding registers and publishes them into the local server bank.  Only
-holding registers are aggregated today.
+Polls slaves and publishes a copy in the local server bank, each value in the same
+table it has on the slave (APP V1.1b3, 4.3): `addHolding()` reads holding registers
+(FC03) into holding registers, `addInput()` reads input registers (FC04) into input
+registers.  The destination block must exist in that table; a holding mirror is
+usually `BlockAccess::ReadOnly`, so a remote write answers 02.  The MODBUS documents
+define no "aggregator": it is an application of `Server` and `Client`.  To let a TCP
+master read and write the slaves themselves, use `Gateway`.
 
 ## Configuration (`Config.h`)
 

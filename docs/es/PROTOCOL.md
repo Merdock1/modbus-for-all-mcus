@@ -98,10 +98,12 @@ llamador; `readDeviceId` devuelve una sola página.
 - TLS es la misma capa de PDU sobre un `Port` TLS; es experimental y no debe
   anunciarse como MODBUS/TCP Security.
 - FC07, FC08, FC0B, FC0C y FC11 (decimal 7, 8, 11, 12 y 17) están marcadas
-  "Serial Line only" en MODBUS Application Protocol V1.1b3 (6.7-6.10, 6.13). El
-  servidor también las responde por TCP, como extensión de compatibilidad (la
-  especificación de pruebas de conformidad TCP V3.0, sección 9, prueba FC08 por
-  TCP). Un cliente TCP no debería esperar que otros equipos las respondan.
+  "Serial Line only" en MODBUS Application Protocol V1.1b3 (6.7-6.10, 6.13). Un
+  servidor al que se llega por TCP contesta FC07, FC0B, FC0C y FC11 con la
+  excepción 01; FC08 sí se contesta, porque la especificación de pruebas de
+  conformidad TCP V3.0 (sección 9) la prueba por TCP. En línea serie se
+  contestan las cinco. Una pasarela TCP a RTU las reenvía a sus esclavos serie,
+  y el cliente puede mandarlas, para ese caso.
 - Tiempos RTU con un `Stream&` (SoftwareSerial o un puerto abierto por el
   sketch): la librería solo conoce la velocidad que recibió en el constructor o
   en `begin()`. Calcula t1.5/t3.5 con 11 bits por carácter (8E1 u 8N2, Serial

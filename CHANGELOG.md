@@ -6,6 +6,19 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Changed: over TCP the server answers functions 07, 11 (0x0B), 12 (0x0C) and 17 (0x11)
+  with exception 01.**  MODBUS Application Protocol V1.1b3, 6.7, 6.9, 6.10 and 6.13, marks
+  them "Serial Line only"; a device that follows the standard will not send them over TCP.
+  Function 08 is still answered over TCP (the TCP conformance test, V3.0 section 9, exercises
+  it).  On a serial line nothing changes, a TCP to RTU gateway still forwards them to its
+  serial slaves, and the client can still send them for that case.
+- **Added: `Aggregator::addInput()`.**  Reads input registers of a slave (FC04) into input
+  registers of the local map, the same table they have on the slave (APP V1.1b3, 4.3); a
+  SCADA reads them with FC04.  Until now the aggregator could only read holding registers.
+  The documentation also says that the aggregator is an application of `Server` and `Client`,
+  not something the MODBUS documents define, and points to `Gateway` for reading and writing
+  the slaves themselves.
+
 - **Fixed: a sketch-level `#define` of a size macro built silently with the wrong layout.**
   `MODBUS_MAX_PENDING`, `MODBUS_EASY_POLLS`, `MODBUS_MAX_ROUTES`, `MODBUS_MAX_SLAVES` and
   `MODBUS_GATEWAY_PENDING` size arrays declared in the headers and walked by the library's
