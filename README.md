@@ -1,8 +1,8 @@
 # Modbus for All MCUs
 
 Composition-based Modbus library for Arduino-class MCUs: **RTU**, **ASCII**, **TCP** and
-(later) **Modbus/TCP Security**, with **server**, **client**, **gateway** and
-**aggregator** built from small modules.
+**experimental TLS** (not certified as Modbus/TCP Security), with **server**, **client**,
+**gateway** and **aggregator** built from small modules.
 
 **First time?**  Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md): a slave and
 a master step by step, over RS-485 and over WiFi.  The six finished sketches are among the
