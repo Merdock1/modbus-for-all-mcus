@@ -35,12 +35,15 @@ ESP32-S3 (pasarela o maestro)        STM32F411 (esclavo)
 Cruce de TX/RX y **masa común**; sin la masa no llega nada y el receptor ve ruido.
 Las dos placas son de 3.3 V, así que no hace falta adaptar niveles.
 
-Arduino Nano + MAX485 (esclavo, driver enable manual, medido el 2026-12-08)
-  MAX485 DI ──▶ D8    DE ──▶ D9    RE ──▶ D10    RO ──▶ D11
+Arduino Nano + MAX485 (esclavo, driver enable manual; DE y RE unidos desde el 2026-12-12)
+  MAX485 DI ──▶ D8    DE+RE ──▶ D9    RO ──▶ D11
   A/B ──▶ adaptador USB-RS485 A/B      GND ── GND
   9600 8N1 (fuera de Serial Line V1.02, 2.5.1): SoftwareSerial no puede con paridad en AVR.
-  `RtuPort::setReceiverEnablePin(10)` mueve RE junto con DE, así que no hay que
-  puentear los pines a mano.  La placa del banco es un clon LGT8F328P con Optiboot
+  DE y RE están unidos con un cable, como pide docs/es/GETTING_STARTED.md (A1, A6), así
+  que los sketches de la guía manejan los dos con MB_DE_PIN 9.  Hasta el 2026-12-12 RE
+  estaba en D10, movido por `RtuPort::setReceiverEnablePin(10)`; las mediciones del
+  2026-12-08 se hicieron así.  Con RE suelto el receptor queda apagado y el esclavo nunca
+  contesta (medido el 2026-12-12).  La placa del banco es un clon LGT8F328P con Optiboot
   a 115200 (atmelavr/nanoatmega328new), no el bootloader LGT8F.
 
 ESP32-WROOM (esclavo)

@@ -174,5 +174,5 @@ enlace ASCII con `RE` separado sigue necesitando puentear los dos pines en hardw
 capa fácil (`ModbusRtuSlave`, `ModbusRtuMaster`) no expone el puerto, así que tampoco
 puede configurarlo: usa `RtuPort` directamente si lo necesitas.
 
-**Medido en el banco** (Nano, MAX485 con `DE` en D9 y `RE` en D10, 9600 8N1): la batería
+**Medido en el banco** el 2026-12-08 (Nano, MAX485 con `DE` en D9 y `RE` en D10, 9600 8N1): la batería
 del auditor pasa 51 de 51 y un soak de 500 de 500.

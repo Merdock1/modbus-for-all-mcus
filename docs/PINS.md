@@ -164,7 +164,7 @@ ASCII link with a separate `RE` still needs the two pins bridged in hardware, an
 easy layer (`ModbusRtuSlave`, `ModbusRtuMaster`) does not expose the port, so it cannot
 set it either -- use `RtuPort` directly if you need it.
 
-**Measured on the bench** (Nano, MAX485 with `DE` on D9 and `RE` on D10, 9600 8N1): the
+**Measured on the bench** on 2026-12-08 (Nano, MAX485 with `DE` on D9 and `RE` on D10, 9600 8N1): the
 auditor battery passes 51 of 51 and a soak of 500 of 500.
 
 ## What was not verified on hardware
