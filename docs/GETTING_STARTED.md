@@ -22,7 +22,7 @@ Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`,
 **What you need**
 
 - Part A: two boards from the table in A1 (for example two Arduino Uno or Nano, an ESP32 and a
-  Nano, or an STM32F411 and an ESP32-S3), two RS-485
+  Nano, or an STM32 Black Pill (F411) and an ESP32-S3), two RS-485
   modules, two wires twisted together, and two 120 ohm resistors (many modules already have
   one).
 - Part B: two ESP32 or ESP8266 boards and a WiFi network of 2.4 GHz.

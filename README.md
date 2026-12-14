@@ -9,7 +9,7 @@ a master step by step, over RS-485 and over WiFi.  The six finished sketches are
 examples.
 
 > Status: **5.0.0-beta.3**. Core, services, RTU and TCP transports are
-> implemented; **203 host tests** (200 distinct) cover RTU/ASCII/TCP byte-level transports,
+> implemented; **204 host tests** (201 distinct) cover RTU/ASCII/TCP byte-level transports,
 > server, client, gateway, aggregator, application write policy, authorization
 > and the function-code set.  The base RTU server/client now fits an Arduino
 > Nano: 666 B server, 984 B client (see [docs/AVR.md](docs/AVR.md)).

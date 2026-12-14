@@ -676,8 +676,10 @@ void Client::task() {
         } else if (pending->op == Op::CommEventLog) {
             if (response.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
             else {
+                // APP V1.1b3, 6.10: the byte count covers status, event count,
+                // message count (6 bytes) and the events; nothing follows them.
                 const uint16_t length = response.pdu[1];
-                if (static_cast<uint32_t>(length) + 2U > response.size ||
+                if (length < 6 || static_cast<uint32_t>(length) + 2U != response.size ||
                     length > pending->bytesCapacity) {
                     result = Result::BadFrame;
                 } else {
@@ -688,8 +690,10 @@ void Client::task() {
         } else if (pending->op == Op::ReportServerId) {
             if (response.size < 2 || !pending->bytes || !pending->countOut) result = Result::BadFrame;
             else {
+                // APP V1.1b3, 6.13: the byte count is the length of the data that
+                // follows; a longer frame is not this answer.
                 const uint16_t length = response.pdu[1];
-                if (static_cast<uint32_t>(length) + 2U > response.size ||
+                if (static_cast<uint32_t>(length) + 2U != response.size ||
                     length > pending->bytesCapacity) {
                     result = Result::BadFrame;
                 } else {

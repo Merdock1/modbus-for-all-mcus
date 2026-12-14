@@ -9,7 +9,8 @@
   - El cliente comprueba que una respuesta FC08 repita la subfunción, y el dato en las
     subfunciones que lo repiten (00, 01, 03, 0A, 14) (APP 6.8.1).
   - El cliente comprueba el byte count de FC24 (2 + 2 × cantidad) y que no siga nada después de
-    los valores (APP 6.18).
+    los valores (APP 6.18), y lo mismo en FC12 (byte count de al menos 6, APP 6.10) y FC17
+    (APP 6.13).
 - **Documentación (quinta revisión externa):** la sección RP2040 y este registro limitan el
   resultado de Mbed a la combinación medida; la guía enlaza la guía de instalación de Earle
   Philhower y extiende el renglón de consola de A5 a la Mega y la RP2040; los interruptores se

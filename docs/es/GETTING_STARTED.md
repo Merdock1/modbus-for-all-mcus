@@ -24,7 +24,7 @@ esta guía en [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
 **Qué necesitás**
 
 - Parte A: dos placas de la tabla de A1 (por ejemplo dos Arduino Uno o Nano, un ESP32 y un
-  Nano, o una STM32F411 y una ESP32-S3), dos módulos
+  Nano, o una STM32 Black Pill (F411) y una ESP32-S3), dos módulos
   RS-485, dos cables trenzados entre sí y dos resistencias de 120 ohm (muchos módulos ya
   traen una).
 - Parte B: dos placas ESP32 o ESP8266 y una red WiFi de 2,4 GHz.

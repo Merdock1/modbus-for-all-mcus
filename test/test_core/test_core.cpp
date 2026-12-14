@@ -1462,6 +1462,36 @@ static void test_client_checks_fc08_echo_and_fc24_byte_count() {
     TEST_ASSERT_TRUE(g_result == Result::BadFrame);
 }
 
+// The client refuses bytes after an FC12 or FC17 answer and an FC12 byte count
+// below 6 (APP 6.10, 6.13; verifier request 0010, N1).
+static void test_client_checks_fc12_and_fc17_lengths() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint8_t buf[16] = {0};
+    uint16_t length = 0;
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readCommEventLog(1, buf, sizeof(buf), &length, &onResponse, nullptr));
+    const uint8_t logTrailing[] = {0x0C, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0xEE};
+    port.push(response(1, port.tx.back().transactionId, logTrailing, sizeof(logTrailing)));
+    client.task();
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readCommEventLog(1, buf, sizeof(buf), &length, &onResponse, nullptr));
+    const uint8_t logShort[] = {0x0C, 0x04, 0x00, 0x00, 0x00, 0x01};
+    port.push(response(1, port.tx.back().transactionId, logShort, sizeof(logShort)));
+    client.task();
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.reportServerId(1, buf, sizeof(buf), &length, &onResponse, nullptr));
+    const uint8_t idTrailing[] = {0x11, 0x04, 'D', 'E', 'V', 0xFF, 0x00};
+    port.push(response(1, port.tx.back().transactionId, idTrailing, sizeof(idTrailing)));
+    client.task();
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+}
+
 static void test_fc08_validates_subfunctions() {
     FakePort port;
     StaticBank<128, 32> bank;
@@ -3500,6 +3530,7 @@ int main(int, char**) {
     RUN_TEST(test_server_fc08_listen_only_and_restart);
     RUN_TEST(test_fc08_clear_resets_event_counter_and_fc12_matches_0b);
     RUN_TEST(test_client_checks_fc08_echo_and_fc24_byte_count);
+    RUN_TEST(test_client_checks_fc12_and_fc17_lengths);
     RUN_TEST(test_fc08_validates_subfunctions);
     RUN_TEST(test_fc08_restart_clears_event_log_with_ff00);
     RUN_TEST(test_fc08_ascii_delimiter_validation);

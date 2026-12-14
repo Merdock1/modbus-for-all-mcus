@@ -20,7 +20,7 @@ El servidor no guarda una trama de petición propia: `RtuPort` recibe
 directamente en su único `Frame` y `Server` lo procesa **in situ**. Un
 `RtuPort::task()` no vuelve a leer mientras `receive()` no haya entregado la
 trama pendiente. FC 20/21 (0x14/0x15) se compilan fuera por defecto. `RegisterBank` sólo
-guarda descriptores de bloque. La cifra de arriba (666 B) es la que mide CI:
+guarda descriptores de bloque; los ejemplos usan un arreglo de 32 registros holding. La cifra de arriba (666 B) es la que mide CI:
 `scripts/avr_budget.sh`, con un registro holding.
 
 ## ASCII, una UART

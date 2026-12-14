@@ -8,7 +8,7 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **203** informados (142 core/servicios + 61 transporte), ASan/UBSan; 200 distintos, porque 3 pruebas de configuración corren en los dos entornos |
+| Tests host | **204** informados (143 core/servicios + 61 transporte), ASan/UBSan; 201 distintos, porque 3 pruebas de configuración corren en los dos entornos |
 | Ejemplos | **175** compilaciones en `scripts/build_examples.sh` (Uno, Nano, Mega 2560, Blue Pill, Black Pill, ESP32, ESP32-S3, ESP8266), las corre CI |
 | AVR | RTU servidor 666 B; cliente RTU 984 B; ASCII servidor 677 B; cliente ASCII 995 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
@@ -53,8 +53,8 @@ del núcleo listo para producción.
   archivo/registro en FC14/15, sin callback en fallo de envío,
   `setNextTimeout()` y `serverId()` con capacidad.
 - **O1/O2/O3**: RTU recibe en la trama, el Server no guarda otra trama y el
-  Client sólo guarda la petición. Medido en Nano: 668 B servidor RTU (antes
-  1155), 983 B cliente RTU (antes 1470).
+  Client sólo guarda la petición. Medido en Nano en ese momento: 668 B servidor RTU (antes
+  1155), 983 B cliente RTU (antes 1470); las cifras actuales están en la tabla de arriba.
 
 ## Contraste de auditorías 2026-12-02 (auditoría 5)
 

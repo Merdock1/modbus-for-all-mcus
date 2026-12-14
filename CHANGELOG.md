@@ -14,7 +14,7 @@ the audit of 2026-11-30, which is not published.
   - The client checks that an FC08 answer echoes the sub-function, and the data for the
     sub-functions that echo it (00, 01, 03, 0A, 14) (APP 6.8.1).
   - The client checks the FC24 byte count (2 + 2 × count) and that nothing follows the values
-    (APP 6.18).
+    (APP 6.18), and the same for FC12 (byte count of at least 6, APP 6.10) and FC17 (APP 6.13).
 - **Docs (fifth external review):** the RP2040 section and this changelog keep the Mbed result
   to the combination measured; the guide links the Earle Philhower installation guide and
   extends the console row of A5 to the Mega and the RP2040; build switches are changed as a
