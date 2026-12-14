@@ -23,7 +23,11 @@ board shares one A/B pair at 9600 baud.
 | 8 | 8 | Arduino Mega 2560 (Keyestudio) with a W5100 Ethernet shield | Serial1: RX 19, TX 18 | auto-direction | 8E1 | slave; the USB stays free for the monitor |
 | 9 | 9 | Waveshare RP2040 Zero, Earle Philhower core | Serial1: RX GP1, TX GP0 | auto-direction, powered from 3V3 | 8E1 | slave or master (`docs/PLATFORMS.md`) |
 
-Both Nanos carry an ATmega328P (chip marking checked on 2026-12-13).  Modbus TCP over the
+Unit 1 runs 8N1 because SoftwareSerial has no parity, on the same pair as the 8E1 devices.
+Serial Line V1.02, 2.5 asks for the same mode and serial parameters on every device of a
+bus, so that is a bench observation, not a setup to copy (see "Two slaves on one bus"
+below); on your own bus use one format.  Both Nanos carry an ATmega328P (chip marking
+checked on 2026-12-13).  Modbus TCP over the
 W5100 is not supported yet: the TCP port of the library is WiFi only (ESP8266, ESP32).
 
 ## Wiring

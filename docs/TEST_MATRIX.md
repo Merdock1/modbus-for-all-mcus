@@ -13,7 +13,7 @@ Status legend: **done** = covered by host tests *and* measured on a board;
 | 3 | **RTU -> TCP** | Gateway maps RTU unit to TCP unit, forwards PDU, returns response | **host only**: no such gateway firmware exists on the bench |
 | 4 | **TCP -> RTU** | Reverse gateway: TCP request to RTU client, response with original TCP transaction id | **done, on hardware** |
 | 5 | **RTU bytes** | good/bad CRC, t3.5, 256/257-byte limit, noise, broadcast | **done, on hardware** |
-| 6a | **ASCII** | client/server bytes, LRC, bad LRC ignored, delimiter change | **done, on hardware** (2026-12-12): STM32F411, ESP32-S3 and a Nano on SoftwareSerial at 9600 7E1, 12 of 12 cases each (read, write, an exception, a bad LRC and an unfinished frame that must get no answer, 125 registers); then 200 of 200 requests at 9600, 19200, 38400, 57600 and 115200 on the F411 and the S3 |
+| 6a | **ASCII** | client/server bytes, LRC, bad LRC ignored, delimiter change | **done, on hardware** (2026-12-12): STM32F411 and ESP32-S3 at 9600 7E1, and a Nano on SoftwareSerial at 9600 8N1 (it cannot do 7E1; the PC side opened 8N1 for it), 12 of 12 cases each (read, write, an exception, a bad LRC and an unfinished frame that must get no answer, 125 registers); then 200 of 200 requests at 9600, 19200, 38400, 57600 and 115200 on the F411 and the S3 |
 | 6 | **TCP bytes** | MBAP, split header, partial-PDU timeout, malformed headers, several clients | **done, on hardware**: split header after A9-2, and 1/2/3/4 simultaneous sockets on an ESP32-CAM, 45/45.  On an ESP32-S3 (2026-12-12): 300 connections that connect, ask once and leave, 300 of 300 answered with one and with four clients at a time, the server counting the same answers the clients received; a long connection right after a burst, 100 of 100; four clients with 500 requests each and a fifth one connecting, which takes the place of the oldest unused connection.  Before the `errno` fix the same burst lost 87 of 300 |
 | 7 | **TLS -> TLS** | real handshake, mutual authentication, MBAP over TLS | **done, on hardware** (ESP32 client to a PC server; no TLS server on ESP32) |
 | 8 | **RTU -> TLS** | Gateway RTU server to TLS client | pending |
@@ -78,7 +78,7 @@ One RS-485 pair of wires shared by four slaves, plus WiFi nodes above them.
 
 | Unit | Board | Transport | Identity | Battery |
 |---|---|---|---|---|
-| 1 | Arduino Nano (LGT8F328P) | SoftwareSerial, 9600 **8N1** | `0xB001` | **51/51**, 18/18 alternated |
+| 1 | Arduino Nano (labelled LGT8F328P then; the chip is an ATmega328P, checked 2026-12-13) | SoftwareSerial, 9600 **8N1** | `0xB001` | **51/51**, 18/18 alternated |
 | 2 | Arduino Nano | hardware UART, 9600 **8E1** | `0xB005` | **51/51**, 18/18 alternated |
 | 3 | ESP8266 | (now the gateway, no longer a slave) | `0xB006` | 51/51 as a slave before the change |
 | 4 | STM32F411 | USART2 A2/A3, 9600 8E1 | `0xB004` | **51/51**, 18/18 alternated |
@@ -100,7 +100,7 @@ row says which board ran it and what was actually observed.
 | Example | Board, link | What was measured |
 |---|---|---|
 | `SlaveReadWrite` (Spanish version) | ESP8266, RS-485 9600 8E1, unit 3 | **5/5**: two reads 1.6 s apart with the counter moving (44 -> 45), write and read back 600, `onWrite()` exactly once, coil read over FC01, digital input over FC02 |
-| `SlaveReadWriteCore` (SoftwareSerial variant) | Nano (LGT8F328P), 9600 **8N1**, unit 1, DE=D9 /RE=D10 | **5/5**, same five checks |
+| `SlaveReadWriteCore` (SoftwareSerial variant) | Nano (labelled LGT8F328P then; ATmega328P), 9600 **8N1**, unit 1, DE=D9 /RE=D10 | **5/5**, same five checks |
 | `MasterReadWriteCore` (bench variant) | ESP32-S3 master on GPIO17/18, units 3 and 4 | **10 minutes**: 7198 frames, 1 with a bad CRC (caused by the PC probe), **0 status lines in failure**.  A held write line sent 16 frames in 8 s; a write line on request sent nothing until asked, then one frame per press |
 | `TcpSlaveReadWrite` | ESP32-CAM over Wi-Fi, port 502 | **6/6** over TCP: reads, write and read back, `onWrite()`, coil, discrete input, plus throughput |
 | `RtuToTcpBridge` | ESP32-S3, RS-485 on GPIO17/18 plus Wi-Fi | **RTU side only**: 64 frames in 8 s, 0 CRC errors, one read every 500 ms to each of two slaves.  The TCP side was not measured: the board stopped associating to the access point |

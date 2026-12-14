@@ -22,7 +22,11 @@ placas RS-485 comparten un mismo par A/B a 9600 baudios.
 | 8 | 8 | Arduino Mega 2560 (Keyestudio) con shield Ethernet W5100 | Serial1: RX 19, TX 18 | automático | 8E1 | esclavo; el USB queda libre para el monitor |
 | 9 | 9 | Waveshare RP2040 Zero, núcleo de Earle Philhower | Serial1: RX GP1, TX GP0 | automático, alimentado desde 3V3 | 8E1 | esclavo o maestro (`docs/es/PLATFORMS.md`) |
 
-Los dos Nano llevan un ATmega328P (marca del chip revisada el 2026-12-13).  Modbus TCP por el
+La unidad 1 va en 8N1 porque SoftwareSerial no tiene paridad, en el mismo par que los equipos
+8E1.  Serial Line V1.02, 2.5 pide el mismo modo y los mismos parámetros serie en todos los
+equipos de un bus, así que eso es una observación de banco, no una configuración para copiar
+(ver "Dos esclavos en un bus" más abajo); en tu bus usá un solo formato.  Los dos Nano llevan
+un ATmega328P (marca del chip revisada el 2026-12-13).  Modbus TCP por el
 W5100 todavía no está soportado: el puerto TCP de la librería es solo WiFi (ESP8266, ESP32).
 
 ## Cableado

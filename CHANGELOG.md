@@ -6,6 +6,14 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Docs (fourth external review):** `docs/PLATFORMS.md` says what the RP2040 Mbed measurement
+  shows (the pause seen by `Stream::available()`, not the line silence of Serial Line 2.5.1.1)
+  and has the current AVR figures; the guide names the RP2040 Zero and its package, adds the
+  Mega and the RP2040 to the board list and to the console check; README and the examples
+  README no longer offer wired Ethernet in this release (planned for 5.1); `docs/TEST_MATRIX.md`
+  says the Nano ran ASCII at 8N1, not 7E1, and marks the old LGT8F328P label; `docs/BENCH.md`
+  says the 8N1 Nano on the 8E1 pair is outside Serial Line 2.5.
+
 - **Added: RP2040 in the getting-started guide** (Earle Philhower core): the bus on `Serial1`
   (GP1 RX, GP0 TX), the USB free for the monitor.  `docs/PLATFORMS.md` explains why the Mbed
   core cannot do RTU (it hands the bytes over four at a time, 4.4 ms apart, longer than t3.5

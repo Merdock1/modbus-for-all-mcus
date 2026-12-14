@@ -7,7 +7,7 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 | Feature | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | RTU server/client | yes | yes | yes | yes |
-| ASCII server/client | yes (676/991 B static) | yes | yes | yes |
+| ASCII server/client | yes (679/995 B static) | yes | yes | yes |
 | TCP | no (no integrated stack) | not yet (Ethernet is planned for 5.1) | not yet (WiFi only on ESP) | yes (WiFi) |
 | TLS | **no** (physical RAM limit) | no practical | depends on TLS stack | client; server ESP8266 |
 | Holding registers | user block (example 32) | user block | user block | user block |
@@ -24,8 +24,8 @@ automatic direction control; use a GPIO for MAX485-style transceivers.  See
 ## Why these defaults
 
 ATmega328P has 2048 B RAM.  `Server` + `RtuPort` + a 32-entry bank measured
-**676 B** static, with a smaller worst frame; the RTU client measured **979 B**
-and ASCII **676 B server / 991 B client**.  A 128-entry bank alone would consume
+**668 B** static, with a smaller worst frame; the RTU client measured **984 B**
+and ASCII **679 B server / 995 B client** (`docs/STATUS.md`).  A 128-entry bank alone would consume
 768 B and leave no
 room for the sketch.  Therefore:
 
@@ -82,11 +82,15 @@ official Mbed-based core.  Measured on a Waveshare RP2040 Zero at 9600 8E1 (2026
 | Core | How received bytes reach the sketch | Master | Slave |
 |---|---|---|---|
 | Earle Philhower | one by one, every ~1.15 ms | answers, 0 errors | answers FC03/06/05 |
-| Mbed (official) | four at a time, every ~4.4 ms | no answer | no answer |
+| Mbed (official) | four at a time, every ~4.4 ms | no answer | not measured with the right unit |
 
-With the Mbed core the receive buffer stays empty for 4.4 ms in the middle of a frame,
-longer than t3.5 at 9600 (4 ms): no RTU receiver that follows Serial Line V1.02, 2.5.1.1
-can tell that from the end of the frame.  On the Earle core, `Serial1` is a
+Both columns were measured in the sketch, as `Serial1.available()` sees the bytes, not on
+the A/B pair.  With the Mbed core no new byte becomes available for about 4.4 ms in the
+middle of a frame, longer than t3.5 at 9600 (3.5 × 11 bits / 9600 = 4.01 ms).  Serial Line
+V1.02, 2.5.1.1 defines that silence on the line; `RtuPort` cannot see the line, only
+`Stream::available()`, so it takes the pause for the end of the frame.  A receiver with
+per-byte arrival times or UART idle events could tell the two apart; this library does not
+have one.  On the Earle core, `Serial1` is a
 `HardwareSerial`, so the library opens the UART itself; the guide sketches put the bus on
 `Serial1` (GP1 RX, GP0 TX) and keep the USB for the monitor.  The board is 3.3 V: power the
 RS-485 module from 3V3.  CI does not build it (the platform lives in a separate repository);

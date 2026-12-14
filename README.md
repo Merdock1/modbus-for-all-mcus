@@ -221,9 +221,8 @@ wiring and routing rules.
   or any Arduino stream.
 - `TcpPort` is header-only and templated over a `Server`/`Client` pair. On
   ESP8266/ESP32 the aliases `TcpServer` and `TcpClient` are provided.
-- For AVR + W5x00, include `Ethernet.h` and instantiate
-  `TcpServerPort<EthernetServer, EthernetClient>` /
-  `TcpClientPort<EthernetClient>`.
+- Modbus TCP is supported and tested over WiFi on ESP8266/ESP32.  A wired Ethernet
+  module (W5100/W5500) is not supported in this release; it is planned for 5.1.
 - TLS: an experimental `Port` adapter, not a change to the core.
 
 ## Compatibility line

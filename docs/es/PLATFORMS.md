@@ -7,7 +7,7 @@ espacio para la aplicación, sobre todo en AVR de 2 KB.
 | Función | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | Servidor/cliente RTU | sí | sí | sí | sí |
-| Servidor/cliente ASCII | sí (676/991 B) | sí | sí | sí |
+| Servidor/cliente ASCII | sí (679/995 B) | sí | sí | sí |
 | TCP | no (sin pila integrada) | todavía no (Ethernet, previsto para la 5.1) | todavía no (solo WiFi en ESP) | sí (WiFi) |
 | TLS | **no** (límite físico) | no práctico | según pila | cliente; servidor ESP8266 |
 | Holding registers | bloque del usuario (32) | bloque | bloque | bloque |
@@ -24,8 +24,8 @@ módulos con control automático de dirección; usa un GPIO con MAX485. Ver
 ## Por qué estos valores
 
 El ATmega328P tiene 2048 B de RAM. `Server` + `RtuPort` + banco de 32 valores
-miden **676 B** estáticos; el cliente RTU mide **979 B** y ASCII **676 B
-servidor / 991 B cliente**. Un banco de 128 valores consumiría 768 B y no dejaría
+miden **668 B** estáticos; el cliente RTU mide **984 B** y ASCII **679 B
+servidor / 995 B cliente** (`docs/es/STATUS.md`). Un banco de 128 valores consumiría 768 B y no dejaría
 espacio para el sketch. Por eso:
 
 - los ejemplos usan un bloque de 32 valores y `MODBUS_MAX_PENDING=2`;
@@ -81,11 +81,15 @@ núcleo oficial basado en Mbed.  Medido en una Waveshare RP2040 Zero a 9600 8E1 
 | Núcleo | Cómo llegan los bytes al sketch | Maestro | Esclavo |
 |---|---|---|---|
 | Earle Philhower | de a uno, cada ~1,15 ms | contesta, 0 errores | contesta FC03/06/05 |
-| Mbed (oficial) | de a cuatro, cada ~4,4 ms | no contesta | no contesta |
+| Mbed (oficial) | de a cuatro, cada ~4,4 ms | no contesta | no medido con la unidad correcta |
 
-Con el núcleo Mbed el búfer de recepción queda vacío 4,4 ms en medio de una trama, más que
-t3.5 a 9600 (4 ms): ningún receptor RTU que cumpla Serial Line V1.02, 2.5.1.1 puede
-distinguir eso del fin de la trama.  En el núcleo de Earle, `Serial1` es un `HardwareSerial`,
+Las dos columnas se midieron en el sketch, tal como `Serial1.available()` ve los bytes, no
+en el par A/B.  Con el núcleo Mbed no aparece ningún byte nuevo durante unos 4,4 ms en medio
+de una trama, más que t3.5 a 9600 (3,5 × 11 bits / 9600 = 4,01 ms).  Serial Line V1.02,
+2.5.1.1 define ese silencio en la línea; `RtuPort` no ve la línea, solo
+`Stream::available()`, así que toma la pausa por el fin de la trama.  Un receptor con la
+hora de llegada de cada byte o con eventos de UART inactivo podría distinguirlos; esta
+librería no lo tiene.  En el núcleo de Earle, `Serial1` es un `HardwareSerial`,
 así que la librería abre el UART sola; los sketches de la guía ponen el bus en `Serial1` (GP1
 RX, GP0 TX) y dejan el USB para el monitor.  La placa es de 3,3 V: alimentá el módulo RS-485
 desde 3V3.  CI no la compila (la plataforma está en otro repositorio);

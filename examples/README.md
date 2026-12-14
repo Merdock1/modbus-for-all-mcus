@@ -44,9 +44,8 @@ side-by-side table, and each row names the example it comes from.
 | `ServerAllFunctions` | yes | yes | yes | one slave that answers the whole function table; on 2 KB boards the optional codes answer exception 01 |
 | `ClientAllFunctions` | yes | yes | yes | one master that sends every function code once, against `ServerAllFunctions`; the result on the console or on the LED |
 
-TCP examples need a network stack. On AVR/STM32, use
-`TcpServerPort<EthernetServer, EthernetClient>` with an Ethernet library, or
-keep the RTU examples. TLS is experimental and requires a 32-bit target.
+TCP examples need WiFi: ESP8266 or ESP32.  Wired Ethernet (W5100/W5500) is not
+supported in this release (planned for 5.1); on AVR/STM32 keep the RTU examples. TLS is experimental and requires a 32-bit target.
 
 ## RTU wiring
 

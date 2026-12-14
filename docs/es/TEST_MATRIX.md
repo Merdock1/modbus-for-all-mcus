@@ -13,7 +13,7 @@ Leyenda: **hecho** = cubierto por pruebas de host *y* medido en placa;
 | 3 | **RTU -> TCP** | la pasarela mapea la unidad RTU a la TCP, reenvía la PDU y devuelve la respuesta | **sólo host**: ese firmware no existe (la pasarela del banco es TCP -> RTU) |
 | 4 | **TCP -> RTU** | pasarela inversa: petición TCP al cliente RTU, respuesta con el identificador original | **hecho, en hardware** |
 | 5 | **Bytes RTU** | CRC bueno y malo, t3.5, límite de 256/257 bytes, ruido, difusión | **hecho, en hardware** |
-| 6a | **ASCII** | bytes de cliente y servidor, LRC, LRC malo ignorado, cambio de delimitador | **hecho, en hardware** (2026-12-12): STM32F411, ESP32-S3 y un Nano por SoftwareSerial a 9600 7E1, 12 de 12 casos en cada uno (lectura, escritura, una excepción, un LRC malo y una trama sin terminar que no deben tener respuesta, 125 registros); después 200 de 200 consultas a 9600, 19200, 38400, 57600 y 115200 en la F411 y la S3 |
+| 6a | **ASCII** | bytes de cliente y servidor, LRC, LRC malo ignorado, cambio de delimitador | **hecho, en hardware** (2026-12-12): STM32F411 y ESP32-S3 a 9600 7E1, y un Nano por SoftwareSerial a 9600 8N1 (no puede 7E1; la PC abrió 8N1 para él), 12 de 12 casos en cada uno (lectura, escritura, una excepción, un LRC malo y una trama sin terminar que no deben tener respuesta, 125 registros); después 200 de 200 consultas a 9600, 19200, 38400, 57600 y 115200 en la F411 y la S3 |
 | 6 | **Bytes TCP** | MBAP, cabecera partida, tiempo límite de PDU parcial, cabeceras mal formadas, varias conexiones | **hecho, en hardware**: cabecera partida tras A9-2 y 1/2/3/4 sockets simultáneos en una ESP32-CAM, 45/45.  En una ESP32-S3 (2026-12-12): 300 conexiones que conectan, preguntan una vez y se van, 300 de 300 respondidas con uno y con cuatro clientes a la vez, y el servidor cuenta las mismas respuestas que recibieron los clientes; una conexión larga justo después de una ráfaga, 100 de 100; cuatro clientes con 500 consultas cada uno y un quinto que conecta y ocupa el lugar de la conexión más vieja sin uso.  Antes de la corrección de `errno` la misma ráfaga perdía 87 de 300 |
 | 7 | **TLS -> TLS** | handshake real, autenticación mutua, MBAP sobre TLS | **hecho, en hardware** (cliente ESP32 contra un servidor en el PC; el ESP32 no tiene servidor TLS) |
 | 8 | **RTU -> TLS** | servidor RTU de la pasarela al cliente TLS | pendiente |
@@ -71,7 +71,7 @@ Un solo par de cables RS-485 compartido por cuatro esclavos, y nodos WiFi por en
 
 | Unit | Placa | Transporte | Identidad | Batería |
 |---|---|---|---|---|
-| 1 | Arduino Nano (LGT8F328P) | SoftwareSerial, 9600 **8N1** | `0xB001` | **51/51**, 18/18 alternado |
+| 1 | Arduino Nano (anotado entonces como LGT8F328P; el chip es un ATmega328P, revisado el 2026-12-13) | SoftwareSerial, 9600 **8N1** | `0xB001` | **51/51**, 18/18 alternado |
 | 2 | Arduino Nano | UART de hardware, 9600 **8E1** | `0xB005` | **51/51**, 18/18 alternado |
 | 3 | ESP8266 | (ahora es la pasarela, ya no es esclavo) | `0xB006` | 51/51 como esclavo antes del cambio |
 | 4 | STM32F411 | USART2 A2/A3, 9600 8E1 | `0xB004` | **51/51**, 18/18 alternado |
@@ -94,7 +94,7 @@ guía de migración.  Cada fila dice qué placa lo corrió y qué se observó re
 | Ejemplo | Placa y enlace | Qué se midió |
 |---|---|---|
 | `SlaveReadWrite` (versión en español) | ESP8266, RS-485 9600 8E1, unidad 3 | **5/5**: dos lecturas separadas 1,6 s con el contador moviéndose (44 -> 45), escritura y relectura de 600, `onWrite()` exactamente una vez, bobina por FC01 y entrada discreta por FC02 |
-| `SlaveReadWriteCore` (variante SoftwareSerial) | Nano (LGT8F328P), 9600 **8N1**, unidad 1, DE=D9 /RE=D10 | **5/5**, las mismas cinco comprobaciones |
+| `SlaveReadWriteCore` (variante SoftwareSerial) | Nano (anotado entonces como LGT8F328P; ATmega328P), 9600 **8N1**, unidad 1, DE=D9 /RE=D10 | **5/5**, las mismas cinco comprobaciones |
 | `MasterReadWriteCore` (variante de banco) | ESP32-S3 maestro en GPIO17/18, unidades 3 y 4 | **10 minutos**: 7198 tramas, 1 con CRC malo (la provocó la sonda de la PC), **0 líneas de estado en fallo**.  Una línea de escritura con período mandó 16 tramas en 8 s; una línea a pedido no mandó nada hasta que se pidió, y después una trama por pulsación |
 | `TcpSlaveReadWrite` | ESP32-CAM por WiFi, puerto 502 | **6/6** por TCP: lecturas, escritura y relectura, `onWrite()`, bobina, entrada discreta, más el caudal |
 | `RtuToTcpBridge` | ESP32-S3, RS-485 en GPIO17/18 más WiFi | **sólo el lado RTU**: 64 tramas en 8 s, 0 errores de CRC, una lectura cada 500 ms a cada uno de los dos esclavos.  El lado TCP no se midió: la placa dejó de asociarse al punto de acceso |

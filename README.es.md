@@ -149,8 +149,9 @@ Ver [examples/README.md](examples/README.md) y la [documentación en español](d
 - En ATmega328P: 32 registros por defecto, 2 transacciones pendientes y
   FC14/15/08/2B desactivadas por RAM. Medido: servidor RTU 668 B, cliente RTU
   984 B, servidor ASCII 679 B, cliente ASCII 995 B.
-- TCP requiere una pila de red; TLS requiere una placa de 32 bits y una pila TLS
-  con autenticación mutua.
+- Modbus TCP está soportado y probado por WiFi en ESP8266/ESP32; Ethernet por cable
+  (W5100/W5500) no, está previsto para la 5.1.  TLS requiere una placa de 32 bits y una
+  pila TLS con autenticación mutua.
 - FC08, FC0B/0C, FC2B paginado y el cliente de diagnóstico están implementados
   y cubiertos por pruebas de host; en AVR se desactivan por RAM. Ver
   [CHANGELOG.es.md](CHANGELOG.es.md).

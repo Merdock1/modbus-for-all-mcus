@@ -40,9 +40,8 @@ que sale.
 | `GatewayRtuToTcp` | no | sí | no | servidor RTU + cliente TCP |
 | `Aggregator` | no | sí | no | servidor TCP alimentado por esclavos RTU |
 
-Los ejemplos TCP necesitan una pila de red. En AVR/STM32 usá
-`TcpServerPort<EthernetServer, EthernetClient>` con una librería Ethernet, o quedate con los
-ejemplos RTU.
+Los ejemplos TCP necesitan WiFi: ESP8266 o ESP32.  Ethernet por cable (W5100/W5500) no está
+soportado en esta versión (previsto para la 5.1); en AVR/STM32 quedate con los ejemplos RTU.
 
 ## Cableado RTU
 

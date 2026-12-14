@@ -23,15 +23,20 @@ esta guía en [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
 
 **Qué necesitás**
 
-- Parte A: dos placas (dos Arduino Uno o Nano, o una de ellas y un ESP32), dos módulos
+- Parte A: dos placas (dos Arduino Uno o Nano, o una de ellas y un ESP32, una Mega 2560 o una
+  RP2040 Zero), dos módulos
   RS-485, dos cables trenzados entre sí y dos resistencias de 120 ohm (muchos módulos ya
   traen una).
 - Parte B: dos placas ESP32 o ESP8266 y una red WiFi de 2,4 GHz.
 - El IDE de Arduino 2, con el paquete de tus placas instalado (ESP32, ESP8266 o STM32 se
-  agregan en *Herramientas → Placa → Gestor de placas*).
+  agregan en *Herramientas → Placa → Gestor de placas*; la Mega está en el paquete AVR que
+  viene instalado).  Para una RP2040 instalá el paquete de **Earle Philhower**, no el oficial
+  Mbed, y elegí *Waveshare RP2040 Zero* (o tu placa) en *Herramientas → Placa*; el porqué está
+  en `docs/es/PLATFORMS.md`.
 
 **Probado en placa:** parte A con una STM32F411 de esclavo y una ESP32-S3 de maestro; A6 con un
-Nano de esclavo; parte B con una ESP32-S3 de esclavo y una ESP32-CAM de maestro.
+Nano de esclavo; los mismos sketches de la parte A, de esclavo y de maestro, en una Mega 2560 y
+en una RP2040 Zero; parte B con una ESP32-S3 de esclavo y una ESP32-CAM de maestro.
 
 **Tres cosas del IDE que vas a usar**
 
@@ -97,7 +102,7 @@ por dos cables que se llaman **A** y **B**.
 |---|---|---|---|
 | Uno, Nano | `Serial` | pin 0 | pin 1 |
 | Mega 2560 | `Serial1` (el USB queda libre para el monitor) | pin 19 | pin 18 |
-| RP2040 (núcleo de Earle Philhower) | `Serial1` (el USB queda libre) | GP1 | GP0 |
+| RP2040 Zero (núcleo de Earle Philhower, ver `docs/es/PLATFORMS.md`) | `Serial1` (el USB queda libre) | GP1 | GP0 |
 | ESP32, ESP32-S3 | `Serial1` | GPIO18 | GPIO17 |
 | ESP8266 (NodeMCU) | `Serial` | RX | TX |
 | STM32 Black Pill | `Serial1` | PA10 | PA9 |
@@ -624,8 +629,8 @@ Alimentá las dos placas.  Lo que tenés que ver:
   una ESP32-S3 DevKit es un LED RGB que puede no responder): si el tuyo no parpadea, poné un
   LED con una resistencia de 330 ohm entre un pin libre y GND, y escribí ese pin en `MB_LED`
   del esclavo.
-- **En el maestro**, con un ESP32 o una Mega y el monitor serie a 115200 baudios, un renglón por
-  segundo:
+- **En el maestro**, con un ESP32, una Mega o una RP2040 y el monitor serie a 115200 baudios
+  (la velocidad del monitor; el bus sigue a 9600), un renglón por segundo:
 
   ```
   registros: 25 24 25 1234   bobinas: 0 1 0 1   escrituras aceptadas: si

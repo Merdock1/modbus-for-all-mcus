@@ -21,15 +21,19 @@ Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`,
 
 **What you need**
 
-- Part A: two boards (two Arduino Uno or Nano, or one of them and an ESP32), two RS-485
+- Part A: two boards (two Arduino Uno or Nano, or one of them and an ESP32, a Mega 2560 or an
+  RP2040 Zero), two RS-485
   modules, two wires twisted together, and two 120 ohm resistors (many modules already have
   one).
 - Part B: two ESP32 or ESP8266 boards and a WiFi network of 2.4 GHz.
 - The Arduino IDE 2, with the package of your boards installed (ESP32, ESP8266 or STM32 come
-  from *Tools → Board → Boards Manager*).
+  from *Tools → Board → Boards Manager*; the Mega is in the AVR package that comes installed).
+  For an RP2040 install the **Earle Philhower** package, not the official Mbed one, and pick
+  *Waveshare RP2040 Zero* (or your board) in *Tools → Board*; why, in `docs/PLATFORMS.md`.
 
 **Tested on boards:** part A with an STM32F411 slave and an ESP32-S3 master; A6 with a Nano
-slave; part B with an ESP32-S3 slave and an ESP32-CAM master.
+slave; the same part A sketches as slave and as master on a Mega 2560 and on an RP2040 Zero;
+part B with an ESP32-S3 slave and an ESP32-CAM master.
 
 **Three things of the IDE you will use**
 
@@ -92,7 +96,7 @@ each other through two wires called **A** and **B**.
 |---|---|---|---|
 | Uno, Nano | `Serial` | pin 0 | pin 1 |
 | Mega 2560 | `Serial1` (the USB stays free for the monitor) | pin 19 | pin 18 |
-| RP2040 (Earle Philhower core) | `Serial1` (the USB stays free) | GP1 | GP0 |
+| RP2040 Zero (Earle Philhower core, see `docs/PLATFORMS.md`) | `Serial1` (the USB stays free) | GP1 | GP0 |
 | ESP32, ESP32-S3 | `Serial1` | GPIO18 | GPIO17 |
 | ESP8266 (NodeMCU) | `Serial` | RX | TX |
 | STM32 Black Pill | `Serial1` | PA10 | PA9 |
@@ -615,8 +619,8 @@ Power both boards.  What you should see:
   into its LED.  On some boards the on-board LED is not a plain LED (on an ESP32-S3 DevKit it
   is an RGB LED that may not respond): if yours does not blink, put an LED with a 330 ohm
   resistor between a free pin and GND, and write that pin in the slave's `MB_LED`.
-- **On the master**, with an ESP32 or a Mega and the serial monitor at 115200 baud, one line per
-  second:
+- **On the master**, with an ESP32, a Mega or an RP2040 and the serial monitor at 115200 baud
+  (the speed of the monitor; the bus stays at 9600), one line per second:
 
   ```
   registers: 25 24 25 1234   coils: 0 1 0 1   writes accepted: yes
