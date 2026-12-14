@@ -15,6 +15,12 @@ the audit of 2026-11-30, which is not published.
     sub-functions that echo it (00, 01, 03, 0A, 14) (APP 6.8.1).
   - The client checks the FC24 byte count (2 + 2 × count) and that nothing follows the values
     (APP 6.18), and the same for FC12 (byte count of at least 6, APP 6.10) and FC17 (APP 6.13).
+- **Fixed (sixth external review):** `AsciiPort` counts the characters it really sends
+  (2 × size + 7: colon, unit, PDU, LRC, CR, LF; it said + 5), and a `:` in the middle of a frame
+  counts the abandoned frame as a framing error (Serial Line 2.5.2.1).  The guide sketches stop
+  with a clear `#error` on an RP2040 with the Mbed core, and the guide says the RP2040 Zero's
+  own LED is a NeoPixel on GP16 (the sketches use GP2).  `docs/es/TEST_MATRIX.md` row 1 matches
+  the English page.
 - **Docs (fifth external review):** the RP2040 section and this changelog keep the Mbed result
   to the combination measured; the guide links the Earle Philhower installation guide and
   extends the console row of A5 to the Mega and the RP2040; build switches are changed as a

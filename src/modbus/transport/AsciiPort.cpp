@@ -169,6 +169,10 @@ void AsciiPort::task() {
         ++stats_.rxBytes;
         lastCharMs_ = static_cast<uint32_t>(millis());
         if (c == ':') {
+            // Serial Line V1.02, 2.5.2.1: "Each reception of a ':' character
+            // means a beginning of a new message"; a frame left half-way is
+            // dropped and counted.
+            if (inFrame_) ++stats_.framingErrors;
             resetFrame();
             inFrame_ = true;
             continue;
@@ -190,7 +194,6 @@ void AsciiPort::task() {
             inFrame_ = false;
             resetFrame();
             ++stats_.framingErrors;
-            if (c == ':') inFrame_ = true;
             continue;
         }
         if (static_cast<uint8_t>(c) == endDelimiter_) {
@@ -245,7 +248,8 @@ bool AsciiPort::send(const Frame& frame) {
     }
     if (ok) {
         ++stats_.txFrames;
-        stats_.txBytes += static_cast<uint32_t>(frame.size) * 2U + 5U;
+        // ':' + unit (2) + PDU (2 per byte) + LRC (2) + CR + end delimiter.
+        stats_.txBytes += static_cast<uint32_t>(frame.size) * 2U + 7U;
     }
     return ok;
 }

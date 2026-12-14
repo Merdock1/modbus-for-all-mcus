@@ -11,6 +11,12 @@
   - El cliente comprueba el byte count de FC24 (2 + 2 × cantidad) y que no siga nada después de
     los valores (APP 6.18), y lo mismo en FC12 (byte count de al menos 6, APP 6.10) y FC17
     (APP 6.13).
+- **Corregido (sexta revisión externa):** `AsciiPort` cuenta los caracteres que de verdad
+  manda (2 × tamaño + 7: dos puntos, unidad, PDU, LRC, CR, LF; decía + 5), y un `:` en medio de
+  una trama cuenta la trama abandonada como error de trama (Serial Line 2.5.2.1). Los sketches de
+  la guía se cortan con un `#error` claro en una RP2040 con el núcleo Mbed, y la guía dice que el
+  LED de la RP2040 Zero es un NeoPixel en GP16 (los sketches usan GP2). La fila 1 de
+  `docs/es/TEST_MATRIX.md` coincide con la página en inglés.
 - **Documentación (quinta revisión externa):** la sección RP2040 y este registro limitan el
   resultado de Mbed a la combinación medida; la guía enlaza la guía de instalación de Earle
   Philhower y extiende el renglón de consola de A5 a la Mega y la RP2040; los interruptores se

@@ -1,6 +1,7 @@
 #include <unity.h>
 #include <stdint.h>
 #include <vector>
+#include <string.h>
 #include <modbus/Modbus.h>
 #include <modbus/AsciiPort.h>
 
@@ -297,6 +298,35 @@ static void test_ascii_receiver_enable_can_be_active_high() {
     TEST_ASSERT_EQUAL_INT(1, g_rtuLastPinValue);
 }
 
+// A sent frame is ':' + unit (2) + PDU (2 per byte) + LRC (2) + CR + LF: 2 x size + 7
+// characters.  A ':' in the middle of a frame starts a new one (Serial Line V1.02,
+// 2.5.2.1) and the abandoned frame counts as a framing error (sixth external review).
+static void test_ascii_tx_bytes_and_restart_on_colon() {
+    FakeStream out;
+    FakeStream sink;
+    out.peer = &sink;
+    AsciiPort tx(out);
+    tx.begin();
+    Frame f;
+    f.unit = 1;
+    f.size = 5;
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    memcpy(f.pdu, pdu, sizeof(pdu));
+    TEST_ASSERT_TRUE(tx.send(f));
+    TEST_ASSERT_EQUAL_UINT32(sink.rx.size(), tx.stats().txBytes);
+    TEST_ASSERT_EQUAL_UINT32(5U * 2U + 7U, tx.stats().txBytes);
+
+    FakeStream in;
+    AsciiPort rx(in);
+    rx.begin();
+    const char* abandoned = ":0103";
+    in.rx.insert(in.rx.end(), abandoned, abandoned + 5);
+    in.rx.insert(in.rx.end(), sink.rx.begin(), sink.rx.end());   // a whole frame after it
+    rx.task();
+    TEST_ASSERT_NOT_NULL(rx.receive());
+    TEST_ASSERT_EQUAL_UINT32(1, rx.stats().framingErrors);
+}
+
 #if defined(ARDUINO)
 void setup() {}
 void loop() {}
@@ -314,6 +344,7 @@ int main(int, char**) {
     RUN_TEST(test_ascii_de_polarity);
     RUN_TEST(test_ascii_receiver_enable_follows_de);
     RUN_TEST(test_ascii_receiver_enable_can_be_active_high);
+    RUN_TEST(test_ascii_tx_bytes_and_restart_on_colon);
     return UNITY_END();
 }
 #endif

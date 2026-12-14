@@ -159,6 +159,8 @@ port of the table in A1, so the same sketch works on every board:
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
+#elif defined(ARDUINO_ARCH_MBED) && (defined(ARDUINO_ARCH_MBED_RP2040) || defined(TARGET_RP2040))
+  #error "RP2040 with the Mbed core: RTU does not work there. Install the Earle Philhower core (docs/PLATFORMS.md)"
 #elif defined(ARDUINO_ARCH_RP2040)
   #define MB_SERIAL Serial1  // GP1 receives, GP0 transmits (Earle Philhower core); USB free
 #else
@@ -302,6 +304,8 @@ The complete slave, the same as *File → Examples → Modbus for All MCUs → F
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
+#elif defined(ARDUINO_ARCH_MBED) && (defined(ARDUINO_ARCH_MBED_RP2040) || defined(TARGET_RP2040))
+  #error "RP2040 with the Mbed core: RTU does not work there. Install the Earle Philhower core (docs/PLATFORMS.md)"
 #elif defined(ARDUINO_ARCH_RP2040)
   #define MB_SERIAL Serial1  // GP1 receives, GP0 transmits (Earle Philhower core); USB free
 #else
@@ -506,6 +510,8 @@ The complete master (*File → Examples → Modbus for All MCUs → FirstRtuMast
   #define MB_SERIAL Serial1  // PA10 receives, PA9 transmits (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // pin 19 receives, pin 18 transmits; the USB stays free
+#elif defined(ARDUINO_ARCH_MBED) && (defined(ARDUINO_ARCH_MBED_RP2040) || defined(TARGET_RP2040))
+  #error "RP2040 with the Mbed core: RTU does not work there. Install the Earle Philhower core (docs/PLATFORMS.md)"
 #elif defined(ARDUINO_ARCH_RP2040)
   #define MB_SERIAL Serial1  // GP1 receives, GP0 transmits (Earle Philhower core); USB free
 #else
@@ -621,7 +627,9 @@ Power both boards.  What you should see:
 - **The slave's LED changes every second** (one second on, one off).  The master writes coil 0, the slave turns it
   into its LED.  On some boards the on-board LED is not a plain LED (on an ESP32-S3 DevKit it
   is an RGB LED that may not respond): if yours does not blink, put an LED with a 330 ohm
-  resistor between a free pin and GND, and write that pin in the slave's `MB_LED`.
+  resistor between a free pin and GND, and write that pin in the slave's `MB_LED`.  On an
+  RP2040 Zero the on-board LED is an RGB NeoPixel on GP16 that `digitalWrite()` cannot drive,
+  and the sketches use GP2: put the LED and its resistor on GP2.
 - **On the master**, with an ESP32, a Mega or an RP2040 and the serial monitor at 115200 baud
   (the speed of the monitor; the bus stays at 9600), one line per second:
 

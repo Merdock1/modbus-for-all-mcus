@@ -8,7 +8,7 @@ experimental `Port` and is not part of the production-ready core.
 
 | Check | Result |
 |---|---|
-| Host tests | **204** reported (143 core/services + 61 transport), ASan/UBSan; 201 distinct, because 3 configuration tests run in both environments |
+| Host tests | **205** reported (143 core/services + 62 transport), ASan/UBSan; 202 distinct, because 3 configuration tests run in both environments |
 | Example builds | **175** builds in `scripts/build_examples.sh` (Uno, Nano, Mega 2560, Blue Pill, Black Pill, ESP32, ESP32-S3, ESP8266), run by CI |
 | AVR budget | RTU server 666 B; RTU client 984 B; ASCII server 677 B; ASCII client 995 B |
 | External interop | POSIX server + independent Python client; pymodbus 3.16 verified locally |

@@ -165,6 +165,8 @@ las placas:
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_MBED) && (defined(ARDUINO_ARCH_MBED_RP2040) || defined(TARGET_RP2040))
+  #error "RP2040 con el núcleo Mbed: RTU no funciona ahí. Instalá el núcleo de Earle Philhower (docs/es/PLATFORMS.md)"
 #elif defined(ARDUINO_ARCH_RP2040)
   #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
@@ -308,6 +310,8 @@ PrimerEsclavoRtu*:
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_MBED) && (defined(ARDUINO_ARCH_MBED_RP2040) || defined(TARGET_RP2040))
+  #error "RP2040 con el núcleo Mbed: RTU no funciona ahí. Instalá el núcleo de Earle Philhower (docs/es/PLATFORMS.md)"
 #elif defined(ARDUINO_ARCH_RP2040)
   #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
@@ -514,6 +518,8 @@ El maestro completo (*Archivo → Ejemplos → Modbus for All MCUs → es → Pr
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_MBED) && (defined(ARDUINO_ARCH_MBED_RP2040) || defined(TARGET_RP2040))
+  #error "RP2040 con el núcleo Mbed: RTU no funciona ahí. Instalá el núcleo de Earle Philhower (docs/es/PLATFORMS.md)"
 #elif defined(ARDUINO_ARCH_RP2040)
   #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else
@@ -630,7 +636,8 @@ Alimentá las dos placas.  Lo que tenés que ver:
   esclavo la convierte en su LED.  En algunas placas el LED de la placa no es un LED común (en
   una ESP32-S3 DevKit es un LED RGB que puede no responder): si el tuyo no parpadea, poné un
   LED con una resistencia de 330 ohm entre un pin libre y GND, y escribí ese pin en `MB_LED`
-  del esclavo.
+  del esclavo.  En una RP2040 Zero el LED de la placa es un NeoPixel RGB en GP16 que
+  `digitalWrite()` no puede manejar, y los sketches usan GP2: poné el LED y su resistencia en GP2.
 - **En el maestro**, con un ESP32, una Mega o una RP2040 y el monitor serie a 115200 baudios
   (la velocidad del monitor; el bus sigue a 9600), un renglón por segundo:
 

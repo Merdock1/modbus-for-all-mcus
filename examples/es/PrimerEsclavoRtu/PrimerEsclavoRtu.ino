@@ -41,6 +41,8 @@
   #define MB_SERIAL Serial1  // PA10 recibe, PA9 transmite (Black Pill)
 #elif defined(ARDUINO_AVR_MEGA2560)
   #define MB_SERIAL Serial1  // el pin 19 recibe, el pin 18 transmite; el USB queda libre
+#elif defined(ARDUINO_ARCH_MBED) && (defined(ARDUINO_ARCH_MBED_RP2040) || defined(TARGET_RP2040))
+  #error "RP2040 con el núcleo Mbed: RTU no funciona ahí. Instalá el núcleo de Earle Philhower (docs/es/PLATFORMS.md)"
 #elif defined(ARDUINO_ARCH_RP2040)
   #define MB_SERIAL Serial1  // GP1 recibe, GP0 transmite (núcleo de Earle Philhower); USB libre
 #else

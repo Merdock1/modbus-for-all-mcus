@@ -8,7 +8,7 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **204** informados (143 core/servicios + 61 transporte), ASan/UBSan; 201 distintos, porque 3 pruebas de configuración corren en los dos entornos |
+| Tests host | **205** informados (143 core/servicios + 62 transporte), ASan/UBSan; 202 distintos, porque 3 pruebas de configuración corren en los dos entornos |
 | Ejemplos | **175** compilaciones en `scripts/build_examples.sh` (Uno, Nano, Mega 2560, Blue Pill, Black Pill, ESP32, ESP32-S3, ESP8266), las corre CI |
 | AVR | RTU servidor 666 B; cliente RTU 984 B; ASCII servidor 677 B; cliente ASCII 995 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |

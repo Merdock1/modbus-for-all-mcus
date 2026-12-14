@@ -8,7 +8,7 @@ Leyenda: **hecho** = cubierto por pruebas de host *y* medido en placa;
 
 | # | Combinación | Qué se prueba | Estado |
 |---|---|---|---|
-| 1 | **RTU -> RTU** | bytes de `RtuPort`, CRC y t3.5, Client + Server | **parcial**: servidor en placa con `loop()` lento (36/36 y 200/200); maestro en placa sólo FC03 |
+| 1 | **RTU -> RTU** | bytes de `RtuPort`, CRC y t3.5, Client + Server | **hecho, en hardware**: cliente ESP32-S3 contra servidor STM32F411, 1000 de 1000 peticiones en 60 s |
 | 2 | **TCP -> TCP** | `TcpServerPort` + `TcpClientPort`, MBAP, cabecera partida | **hecho, en hardware**: cliente ESP32-S3 contra la pasarela ESP8266; el servidor medido con **4 conexiones simultáneas**, 45/45 |
 | 3 | **RTU -> TCP** | la pasarela mapea la unidad RTU a la TCP, reenvía la PDU y devuelve la respuesta | **sólo host**: ese firmware no existe (la pasarela del banco es TCP -> RTU) |
 | 4 | **TCP -> RTU** | pasarela inversa: petición TCP al cliente RTU, respuesta con el identificador original | **hecho, en hardware** |
