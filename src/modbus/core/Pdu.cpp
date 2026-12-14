@@ -181,6 +181,11 @@ case 0x08: {
                 if (state) {
                     for (uint8_t i = 0; i < 8; ++i) state->counters[i] = 0;
                     state->diagnosticRegister = 0;
+                    // APP V1.1b3, 6.9: "The event counter can be reset by means of
+                    // the Diagnostics function (code 08), with a sub-function of
+                    // Restart Communications Option (code 00 01) or Clear Counters
+                    // and Diagnostic Register (code 00 0A)."
+                    state->eventCount = 0;
                 }
             } else if (sub >= 0x000B && sub <= 0x0012) {
                 if (data != 0x0000) return exception(frame, fc, Result::IllegalValue);
@@ -232,7 +237,10 @@ case 0x0C: {
             frame.pdu[1] = static_cast<uint8_t>(6 + eventLength);
             writeU16(frame.pdu + 2, 0x0000);
             writeU16(frame.pdu + 4, state ? state->eventCount : 0);
-            writeU16(frame.pdu + 6, state ? state->messageCount : 0);
+            // APP V1.1b3, 6.10: the message count "is identical to that returned by
+            // the Diagnostic function (code 08), sub-function Return Bus Message
+            // Count (code 11, 0B hex)".
+            writeU16(frame.pdu + 6, state ? state->counters[0] : 0);
             if (eventLength) memcpy(frame.pdu + 8, state->eventLog, eventLength);
             frame.size = static_cast<uint16_t>(8 + eventLength);
             return Result::Ok;

@@ -7,7 +7,7 @@ protocol leaves room for application code, especially on 2 KB AVRs.
 | Feature | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | RTU server/client | yes | yes | yes | yes |
-| ASCII server/client | yes (679/995 B static) | yes | yes | yes |
+| ASCII server/client | yes (677/995 B static) | yes | yes | yes |
 | TCP | no (no integrated stack) | not yet (Ethernet is planned for 5.1) | not yet (WiFi only on ESP) | yes (WiFi) |
 | TLS | **no** (physical RAM limit) | no practical | depends on TLS stack | client; server ESP8266 |
 | Holding registers | user block (example 32) | user block | user block | user block |
@@ -23,11 +23,11 @@ automatic direction control; use a GPIO for MAX485-style transceivers.  See
 
 ## Why these defaults
 
-ATmega328P has 2048 B RAM.  `Server` + `RtuPort` + a 32-entry bank measured
-**668 B** static, with a smaller worst frame; the RTU client measured **984 B**
-and ASCII **679 B server / 995 B client** (`docs/STATUS.md`).  A 128-entry bank alone would consume
-768 B and leave no
-room for the sketch.  Therefore:
+ATmega328P has 2048 B RAM.  `scripts/avr_budget.sh` builds `Server` + `RtuPort` with one
+holding register and measures **666 B** static; the RTU client measures **984 B** and ASCII
+**677 B server / 995 B client** (`docs/STATUS.md`).  Every holding register is 2 B more: a
+128-register block is 256 B plus its descriptor, an eighth of the RAM before the sketch has
+any of its own.  Therefore:
 
 - examples use a 32-value holding block and `MODBUS_MAX_PENDING=2`;
 - `MODBUS_ENABLE_FILE_RECORDS=0`;
@@ -36,7 +36,10 @@ room for the sketch.  Therefore:
 - the compiler emits `#warning` if an application re-enables those features on
   a 328P (they still work, but the user must own the RAM/flash budget).
 
-The board can override any of these macros before including the library.  The
+Change any of these macros as a build option that reaches every file (`build_flags` in
+PlatformIO, `--build-property` in arduino-cli), not with a `#define` in the sketch: a feature
+switch written only in the sketch does not reach the library, and the build stops with a link
+error on purpose (`scripts/check_abi_guard.sh`).  The
 CI `scripts/avr_budget.sh` fails if the RTU/ASCII server/client crosses
 1600 B static or 400 B worst stack frame.
 
@@ -76,13 +79,13 @@ RTOS rules for the current library:
 
 ## RP2040: use the Earle Philhower core
 
-RTU on an RP2040 works with the **Earle Philhower core** (arduino-pico), and not with the
-official Mbed-based core.  Measured on a Waveshare RP2040 Zero at 9600 8E1 (2026-12-13):
+RTU on an RP2040 worked with the **Earle Philhower core** (arduino-pico), and did not with the
+official Mbed-based core and this library's `RtuPort`.  Measured on a Waveshare RP2040 Zero at 9600 8E1 (2026-12-13):
 
 | Core | How received bytes reach the sketch | Master | Slave |
 |---|---|---|---|
 | Earle Philhower | one by one, every ~1.15 ms | answers, 0 errors | answers FC03/06/05 |
-| Mbed (official) | four at a time, every ~4.4 ms | no answer | not measured with the right unit |
+| Mbed (official) | four at a time, every ~4.4 ms | no answer | not confirmed (the unit of the probe is in doubt) |
 
 Both columns were measured in the sketch, as `Serial1.available()` sees the bytes, not on
 the A/B pair.  With the Mbed core no new byte becomes available for about 4.4 ms in the

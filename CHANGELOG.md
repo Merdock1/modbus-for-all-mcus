@@ -6,6 +6,21 @@ the audit of 2026-11-30, which is not published.
 
 ## [Unreleased]
 
+- **Fixed (fifth external review):**
+  - FC08/0A (Clear Counters and Diagnostic Register) now also resets the event counter that
+    FC11 reads, and the clear itself is not counted (APP 6.9).  FC12 reports the FC08/0B bus
+    message count as its message count (APP 6.10); the separate counter is gone (−2 B of RAM
+    on AVR).
+  - The client checks that an FC08 answer echoes the sub-function, and the data for the
+    sub-functions that echo it (00, 01, 03, 0A, 14) (APP 6.8.1).
+  - The client checks the FC24 byte count (2 + 2 × count) and that nothing follows the values
+    (APP 6.18).
+- **Docs (fifth external review):** the RP2040 section and this changelog keep the Mbed result
+  to the combination measured; the guide links the Earle Philhower installation guide and
+  extends the console row of A5 to the Mega and the RP2040; build switches are changed as a
+  build option, not with a `#define` in the sketch; the AVR figures name the program that
+  measures them; the Nano ASCII run is marked as a compatibility test outside Serial Line 2.5.2.
+
 - **Docs (fourth external review):** `docs/PLATFORMS.md` says what the RP2040 Mbed measurement
   shows (the pause seen by `Stream::available()`, not the line silence of Serial Line 2.5.1.1)
   and has the current AVR figures; the guide names the RP2040 Zero and its package, adds the
@@ -15,9 +30,9 @@ the audit of 2026-11-30, which is not published.
   says the 8N1 Nano on the 8E1 pair is outside Serial Line 2.5.
 
 - **Added: RP2040 in the getting-started guide** (Earle Philhower core): the bus on `Serial1`
-  (GP1 RX, GP0 TX), the USB free for the monitor.  `docs/PLATFORMS.md` explains why the Mbed
-  core cannot do RTU (it hands the bytes over four at a time, 4.4 ms apart, longer than t3.5
-  at 9600).  `MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` builds the four guide sketches
+  (GP1 RX, GP0 TX), the USB free for the monitor.  `docs/PLATFORMS.md` explains why RTU did not work
+  with the Mbed core and this library's `RtuPort` (the sketch sees the bytes four at a time,
+  4.4 ms apart, longer than t3.5 at 9600).  `MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` builds the four guide sketches
   for an RP2040 Zero; CI does not.  `docs/PLATFORMS.md` no longer claims Modbus TCP over an
   Ethernet shield: TCP is WiFi only for now.
 - **Added: Arduino Mega 2560 in the getting-started guide and the build matrix.**  The guide's

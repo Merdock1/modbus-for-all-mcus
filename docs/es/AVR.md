@@ -9,7 +9,7 @@ variantes en CI y falla por encima de 1600 B estáticos o 400 B de peor marco.
 
 | Elemento | Bytes |
 |---|---:|
-| RAM estática (`RtuServer` equivalente) | 668 / 2048 |
+| RAM estática (`RtuServer` equivalente) | 666 / 2048 |
 | RAM libre para pila | 1380 |
 | Marco `Pdu::process` | 90 |
 | Marco `Server::task` | 6 |
@@ -20,14 +20,14 @@ El servidor no guarda una trama de petición propia: `RtuPort` recibe
 directamente en su único `Frame` y `Server` lo procesa **in situ**. Un
 `RtuPort::task()` no vuelve a leer mientras `receive()` no haya entregado la
 trama pendiente. FC 20/21 (0x14/0x15) se compilan fuera por defecto. `RegisterBank` sólo
-guarda descriptores de bloque; el ejemplo `RtuServer` con 2 holding + 1 bobina
-mide 668 B.
+guarda descriptores de bloque. La cifra de arriba (666 B) es la que mide CI:
+`scripts/avr_budget.sh`, con un registro holding.
 
 ## ASCII, una UART
 
 | Variante | RAM estática |
 |---|---:|
-| Servidor ASCII | 679 B |
+| Servidor ASCII | 677 B |
 | Cliente ASCII | 995 B |
 
 ASCII se decodifica en streaming sobre un único `Frame`, sin búferes de 512/256

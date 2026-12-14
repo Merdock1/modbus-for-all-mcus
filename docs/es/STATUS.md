@@ -8,9 +8,9 @@ del núcleo listo para producción.
 
 | Comprobación | Resultado |
 |---|---|
-| Tests host | **201** informados (140 core/servicios + 61 transporte), ASan/UBSan; 198 distintos, porque 3 pruebas de configuración corren en los dos entornos |
+| Tests host | **203** informados (142 core/servicios + 61 transporte), ASan/UBSan; 200 distintos, porque 3 pruebas de configuración corren en los dos entornos |
 | Ejemplos | **175** compilaciones en `scripts/build_examples.sh` (Uno, Nano, Mega 2560, Blue Pill, Black Pill, ESP32, ESP32-S3, ESP8266), las corre CI |
-| AVR | RTU servidor 668 B; cliente RTU 984 B; ASCII servidor 679 B; cliente ASCII 995 B |
+| AVR | RTU servidor 666 B; cliente RTU 984 B; ASCII servidor 677 B; cliente ASCII 995 B |
 | Interoperabilidad | servidor POSIX + cliente Python independiente; pymodbus 3.16 |
 | CI | host + presupuesto AVR + transporte + compilación estricta + ejemplos |
 | **Hardware** | 2026-12-05: cuatro placas, Nano, ESP32-WROOM, ESP32-S3, STM32F411 (`docs/es/TEST_MATRIX.md`, `docs/es/BENCH.md`); 2026-12-12: casos de conformidad en ESP32-S3 (TCP) y STM32F411 (RTU) (`docs/es/CONFORMANCE.md`) |

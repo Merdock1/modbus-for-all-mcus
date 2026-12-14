@@ -654,8 +654,19 @@ void Client::task() {
             if (response.size != 2 || !pending->bytes) result = Result::BadFrame;
             else pending->bytes[0] = response.pdu[1];
         } else if (pending->op == Op::Diagnostics) {
-            if (response.size != 5 || !pending->aux) result = Result::BadFrame;
-            else *pending->aux = readU16(response.pdu + 3);
+            // APP V1.1b3, 6.8.1: "the function code and sub-function codes are
+            // also echoed".  Sub-functions 00, 01, 03, 0A and 14 echo the request
+            // data too; 02 and 0B-12 return a value in its place.
+            const uint16_t sub = readU16(pending->echo + 1);
+            const bool echoesData = sub == 0x0000 || sub == 0x0001 || sub == 0x0003 ||
+                                    sub == 0x000A || sub == 0x0014;
+            if (response.size != 5 || !pending->aux ||
+                memcmp(response.pdu + 1, pending->echo + 1, 2) != 0 ||
+                (echoesData && memcmp(response.pdu + 3, pending->echo + 3, 2) != 0)) {
+                result = Result::BadFrame;
+            } else {
+                *pending->aux = readU16(response.pdu + 3);
+            }
         } else if (pending->op == Op::CommEventCounter) {
             if (response.size != 5 || !pending->aux || !pending->countOut) result = Result::BadFrame;
             else {
@@ -689,9 +700,13 @@ void Client::task() {
         } else if (pending->op == Op::ReadFifo) {
             if (response.size < 5 || !pending->words || !pending->countOut) result = Result::BadFrame;
             else {
+                // APP V1.1b3, 6.18: "the byte count shows the quantity of bytes to
+                // follow, including the queue count bytes and value register
+                // bytes" -- so 2 + 2 x count, and nothing after the values.
                 const uint16_t count = readU16(response.pdu + 3);
                 if (count > 31 || count > pending->count ||
-                    static_cast<uint32_t>(5) + 2U * count > response.size) {
+                    readU16(response.pdu + 1) != 2U + 2U * count ||
+                    response.size != 5U + 2U * count) {
                     result = Result::BadFrame;
                 } else {
                     for (uint16_t i = 0; i < count; ++i) pending->words[i] = readU16(response.pdu + 5 + i * 2);

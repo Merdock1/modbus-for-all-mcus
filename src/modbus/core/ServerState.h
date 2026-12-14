@@ -15,7 +15,6 @@ struct ServerState {
     uint16_t counters[8] = {0};  // 0B..12
     uint16_t diagnosticRegister = 0;
     uint16_t eventCount = 0;
-    uint16_t messageCount = 0;
 #if MODBUS_ENABLE_DIAGNOSTICS
     uint8_t eventLog[64] = {0};
     uint8_t eventLogLength = 0;

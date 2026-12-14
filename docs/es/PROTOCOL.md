@@ -262,7 +262,7 @@ Ahora se le pregunta al compilador cuánta RAM hay:
 Las dos configuraciones están verificadas compilando el mismo sketch para
 `atmelavr` y para `lgt8fx`: en las dos `MODBUS_SMALL_RAM` vale 1 y
 `MODBUS_ENABLE_FILE_RECORDS` vale 0.  En un Nano genuino no cambia nada: el
-presupuesto AVR sigue en 665 / 980 / 676 / 991 B.
+presupuesto AVR fue el mismo en las dos compilaciones (cifras de ese día; las actuales están en `docs/es/STATUS.md`).
 
 ## Hooks
 

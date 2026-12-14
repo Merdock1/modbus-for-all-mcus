@@ -254,7 +254,7 @@ The switch now asks the toolchain for the RAM it has:
 
 Both configurations were verified by compiling the same sketch for `atmelavr` and
 for `lgt8fx`: `MODBUS_SMALL_RAM` is 1 and `MODBUS_ENABLE_FILE_RECORDS` is 0 in both.
-Nothing changes on a genuine Nano: the AVR budget stays at 665 / 980 / 676 / 991 B.
+Nothing changes on a genuine Nano: the AVR budget was the same in both builds (figures of that day; the current ones are in `docs/STATUS.md`).
 
 A board that is not detected still gets a warning from `Config.h` if it turns the
 groups on with a small RAM budget, so the next clone is a compile-time message

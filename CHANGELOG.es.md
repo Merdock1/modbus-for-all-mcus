@@ -2,6 +2,21 @@
 
 ## [Sin publicar]
 
+- **Corregido (quinta revisión externa):**
+  - FC08/0A (Clear Counters and Diagnostic Register) ahora también pone en cero el contador de
+    eventos que lee FC11, y el borrado mismo no se cuenta (APP 6.9). FC12 informa como cuenta de
+    mensajes la de FC08/0B (APP 6.10); el contador aparte desaparece (−2 B de RAM en AVR).
+  - El cliente comprueba que una respuesta FC08 repita la subfunción, y el dato en las
+    subfunciones que lo repiten (00, 01, 03, 0A, 14) (APP 6.8.1).
+  - El cliente comprueba el byte count de FC24 (2 + 2 × cantidad) y que no siga nada después de
+    los valores (APP 6.18).
+- **Documentación (quinta revisión externa):** la sección RP2040 y este registro limitan el
+  resultado de Mbed a la combinación medida; la guía enlaza la guía de instalación de Earle
+  Philhower y extiende el renglón de consola de A5 a la Mega y la RP2040; los interruptores se
+  cambian como opción de compilación, no con un `#define` en el sketch; las cifras AVR nombran el
+  programa que las mide; la corrida ASCII del Nano queda marcada como prueba de compatibilidad
+  fuera de Serial Line 2.5.2.
+
 - **Documentación (cuarta revisión externa):** `docs/es/PLATFORMS.md` dice qué muestra la
   medición de la RP2040 con Mbed (la pausa que ve `Stream::available()`, no el silencio en la
   línea de Serial Line 2.5.1.1) y tiene las cifras AVR actuales; la guía nombra la RP2040 Zero y
@@ -13,8 +28,8 @@
 
 - **Agregado: RP2040 en la guía de primeros pasos** (núcleo de Earle Philhower): el bus en
   `Serial1` (GP1 RX, GP0 TX) y el USB libre para el monitor.  `docs/es/PLATFORMS.md` explica por
-  qué el núcleo Mbed no sirve para RTU (entrega los bytes de a cuatro, separados 4,4 ms, más que
-  t3.5 a 9600).  `MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` compila los cuatro sketches de
+  qué RTU no funcionó con el núcleo Mbed y el `RtuPort` de esta librería (el sketch ve los bytes
+  de a cuatro, separados 4,4 ms, más que t3.5 a 9600).  `MODBUS_MATRIX_RP2040=1 scripts/build_examples.sh` compila los cuatro sketches de
   la guía para una RP2040 Zero; CI no.  `docs/es/PLATFORMS.md` ya no dice que hay Modbus TCP por
   shield Ethernet: por ahora TCP es solo WiFi.
 - **Agregado: Arduino Mega 2560 en la guía de primeros pasos y en la matriz.**  En una Mega,

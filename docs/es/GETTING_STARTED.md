@@ -23,16 +23,18 @@ esta guía en [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
 
 **Qué necesitás**
 
-- Parte A: dos placas (dos Arduino Uno o Nano, o una de ellas y un ESP32, una Mega 2560 o una
-  RP2040 Zero), dos módulos
+- Parte A: dos placas de la tabla de A1 (por ejemplo dos Arduino Uno o Nano, un ESP32 y un
+  Nano, o una STM32F411 y una ESP32-S3), dos módulos
   RS-485, dos cables trenzados entre sí y dos resistencias de 120 ohm (muchos módulos ya
   traen una).
 - Parte B: dos placas ESP32 o ESP8266 y una red WiFi de 2,4 GHz.
 - El IDE de Arduino 2, con el paquete de tus placas instalado (ESP32, ESP8266 o STM32 se
   agregan en *Herramientas → Placa → Gestor de placas*; la Mega está en el paquete AVR que
   viene instalado).  Para una RP2040 instalá el paquete de **Earle Philhower**, no el oficial
-  Mbed, y elegí *Waveshare RP2040 Zero* (o tu placa) en *Herramientas → Placa*; el porqué está
-  en `docs/es/PLATFORMS.md`.
+  Mbed: primero agregá su índice en *Archivo → Preferencias → URLs adicionales del gestor de
+  placas*, como dice su [guía de instalación](https://github.com/earlephilhower/arduino-pico#installation),
+  después instalalo desde el Gestor de placas y elegí *Waveshare RP2040 Zero* (o tu placa) en
+  *Herramientas → Placa*.  Por qué no Mbed: [PLATFORMS.md](PLATFORMS.md).
 
 **Probado en placa:** parte A con una STM32F411 de esclavo y una ESP32-S3 de maestro; A6 con un
 Nano de esclavo; los mismos sketches de la parte A, de esclavo y de maestro, en una Mega 2560 y
@@ -656,7 +658,7 @@ Recorré esta lista en orden; la mayoría de los problemas están en las tres pr
 | anda sin el cable USB y no con él | En un Uno o un Nano los pines 0 y 1 se comparten con el USB: el monitor serie tiene que estar cerrado y el cable RO del módulo afuera mientras cargás.  Para conservar el monitor, ver A6. |
 | contesta a veces | Las resistencias de 120 ohm en las dos puntas; un par largo trenzado; un solo maestro en el bus. |
 | las lecturas andan, `escrituras aceptadas: no` | El maestro escribe una dirección que el esclavo no tiene (el esclavo de esta guía tiene registros y bobinas del 0 al 3 nada más). |
-| nada en la consola del ESP32 | El monitor serie a 115200 baudios, en el puerto del cable USB. |
+| nada en la consola (ESP32, Mega, RP2040) | El monitor serie a 115200 baudios (la velocidad del monitor, no la del bus), en el puerto del cable USB. |
 | el renglón del maestro está bien y el LED del esclavo no parpadea | El LED de la placa puede no ser un LED común: un LED con una resistencia de 330 ohm en un pin libre, y ese pin en `MB_LED`. |
 
 ## A6. Dejar el USB para el monitor serie (Uno, Nano)

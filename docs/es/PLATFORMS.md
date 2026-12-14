@@ -7,7 +7,7 @@ espacio para la aplicación, sobre todo en AVR de 2 KB.
 | Función | ATmega328P (Nano/Uno) | ATmega2560 (Mega) | STM32 / RP2040 / SAMD | ESP8266 / ESP32 |
 |---|---|---|---|---|
 | Servidor/cliente RTU | sí | sí | sí | sí |
-| Servidor/cliente ASCII | sí (679/995 B) | sí | sí | sí |
+| Servidor/cliente ASCII | sí (677/995 B) | sí | sí | sí |
 | TCP | no (sin pila integrada) | todavía no (Ethernet, previsto para la 5.1) | todavía no (solo WiFi en ESP) | sí (WiFi) |
 | TLS | **no** (límite físico) | no práctico | según pila | cliente; servidor ESP8266 |
 | Holding registers | bloque del usuario (32) | bloque | bloque | bloque |
@@ -23,10 +23,11 @@ módulos con control automático de dirección; usa un GPIO con MAX485. Ver
 
 ## Por qué estos valores
 
-El ATmega328P tiene 2048 B de RAM. `Server` + `RtuPort` + banco de 32 valores
-miden **668 B** estáticos; el cliente RTU mide **984 B** y ASCII **679 B
-servidor / 995 B cliente** (`docs/es/STATUS.md`). Un banco de 128 valores consumiría 768 B y no dejaría
-espacio para el sketch. Por eso:
+El ATmega328P tiene 2048 B de RAM. `scripts/avr_budget.sh` arma `Server` + `RtuPort` con un
+registro holding y mide **666 B** estáticos; el cliente RTU mide **984 B** y ASCII **677 B
+servidor / 995 B cliente** (`docs/es/STATUS.md`). Cada registro holding suma 2 B: un bloque de
+128 registros son 256 B más su descriptor, un octavo de la RAM antes de que el sketch tenga
+nada propio. Por eso:
 
 - los ejemplos usan un bloque de 32 valores y `MODBUS_MAX_PENDING=2`;
 - `MODBUS_ENABLE_FILE_RECORDS=0`;
@@ -35,8 +36,10 @@ espacio para el sketch. Por eso:
 - el compilador emite `#warning` si la aplicación reactiva esas funciones en un
   328P (siguen funcionando, pero la RAM es responsabilidad del usuario).
 
-La placa puede sobrescribir cualquiera de esas macros antes de incluir la
-librería. `scripts/avr_budget.sh` falla si el servidor/cliente RTU o ASCII supera
+Cualquiera de esas macros se cambia como opción de compilación que llegue a todos los
+archivos (`build_flags` en PlatformIO, `--build-property` en arduino-cli), no con un `#define`
+en el sketch: un interruptor escrito solo en el sketch no llega a la librería, y la compilación
+se corta a propósito con un error de enlazado (`scripts/check_abi_guard.sh`). `scripts/avr_budget.sh` falla si el servidor/cliente RTU o ASCII supera
 1600 B estáticos o 400 B de peor marco de pila.
 
 ## Qué no está pensado para Nano
@@ -75,13 +78,13 @@ Reglas para RTOS con la librería actual:
 
 ## RP2040: usá el núcleo de Earle Philhower
 
-RTU en una RP2040 funciona con el **núcleo de Earle Philhower** (arduino-pico), no con el
-núcleo oficial basado en Mbed.  Medido en una Waveshare RP2040 Zero a 9600 8E1 (2026-12-13):
+RTU en una RP2040 funcionó con el **núcleo de Earle Philhower** (arduino-pico), y no con el
+núcleo oficial basado en Mbed y el `RtuPort` de esta librería.  Medido en una Waveshare RP2040 Zero a 9600 8E1 (2026-12-13):
 
 | Núcleo | Cómo llegan los bytes al sketch | Maestro | Esclavo |
 |---|---|---|---|
 | Earle Philhower | de a uno, cada ~1,15 ms | contesta, 0 errores | contesta FC03/06/05 |
-| Mbed (oficial) | de a cuatro, cada ~4,4 ms | no contesta | no medido con la unidad correcta |
+| Mbed (oficial) | de a cuatro, cada ~4,4 ms | no contesta | no confirmado (la unidad de la sonda está en duda) |
 
 Las dos columnas se midieron en el sketch, tal como `Serial1.available()` ve los bytes, no
 en el par A/B.  Con el núcleo Mbed no aparece ningún byte nuevo durante unos 4,4 ms en medio

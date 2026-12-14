@@ -1384,6 +1384,84 @@ static void test_server_diagnostics_and_server_id() {
     TEST_ASSERT_EQUAL_UINT8('D', port.tx[2].pdu[2]);
 }
 
+// APP V1.1b3, 6.9: FC08/0A resets the event counter that FC11 reads.  6.10: the
+// FC12 message count is the FC08/0B bus message count (fifth external review).
+static void test_fc08_clear_resets_event_counter_and_fc12_matches_0b() {
+    FakePort port(false, true);
+    StaticBank<128, 32> bank;
+    bank.add(holding(0), 0x1111);
+    StartedServer server(port, bank, 1);
+    const uint8_t read[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    for (int i = 0; i < 3; ++i) { port.push(request(1, read, sizeof(read))); server.task(); }
+    const uint8_t fc11[] = {0x0B};
+    port.push(request(1, fc11, sizeof(fc11)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(3, readU16(port.tx.back().pdu + 3));
+    const uint8_t clear[] = {0x08, 0x00, 0x0A, 0x00, 0x00};
+    port.push(request(1, clear, sizeof(clear)));
+    server.task();
+    port.push(request(1, fc11, sizeof(fc11)));
+    server.task();
+    TEST_ASSERT_EQUAL_UINT16(0, readU16(port.tx.back().pdu + 3));   // was 4
+
+    const uint8_t busCount[] = {0x08, 0x00, 0x0B, 0x00, 0x00};
+    port.push(request(1, busCount, sizeof(busCount)));
+    server.task();
+    const uint16_t fc08Count = readU16(port.tx.back().pdu + 3);
+    const uint8_t fc12[] = {0x0C};
+    port.push(request(1, fc12, sizeof(fc12)));
+    server.task();
+    // FC12 counts one more message than FC08/0B saw: the FC12 request itself.
+    TEST_ASSERT_EQUAL_UINT16(static_cast<uint16_t>(fc08Count + 1), readU16(port.tx.back().pdu + 6));
+}
+
+// APP V1.1b3, 6.8.1: a diagnostics answer echoes the sub-function, and 00, 01,
+// 03, 0A and 14 echo the data too.  6.18: the FC24 byte count is 2 + 2 x count
+// and nothing follows the values (fifth external review).
+static void test_client_checks_fc08_echo_and_fc24_byte_count() {
+    FakePort port(true);
+    Client client(port, &now, 1000);
+    uint16_t result = 0;
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.diagnostics(1, 0x0B, 0, &result, &onResponse, nullptr));
+    const uint8_t wrongSub[] = {0x08, 0x00, 0x0C, 0x00, 0x07};
+    port.push(response(1, port.tx.back().transactionId, wrongSub, sizeof(wrongSub)));
+    client.task();
+    TEST_ASSERT_TRUE(g_called);
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.diagnostics(1, 0x00, 0xA55A, &result, &onResponse, nullptr));
+    const uint8_t wrongData[] = {0x08, 0x00, 0x00, 0xA5, 0x5B};
+    port.push(response(1, port.tx.back().transactionId, wrongData, sizeof(wrongData)));
+    client.task();
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.diagnostics(1, 0x00, 0xA55A, &result, &onResponse, nullptr));
+    const uint8_t goodEcho[] = {0x08, 0x00, 0x00, 0xA5, 0x5A};
+    port.push(response(1, port.tx.back().transactionId, goodEcho, sizeof(goodEcho)));
+    client.task();
+    TEST_ASSERT_TRUE(g_result == Result::Ok);
+
+    uint16_t fifo[4] = {0};
+    uint16_t fifoCount = 0;
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readFifo(1, 0, fifo, 4, &fifoCount, &onResponse, nullptr));
+    const uint8_t wrongByteCount[] = {0x18, 0x00, 0x08, 0x00, 0x02, 0x12, 0x34, 0x56, 0x78};
+    port.push(response(1, port.tx.back().transactionId, wrongByteCount, sizeof(wrongByteCount)));
+    client.task();
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+
+    g_called = false;
+    TEST_ASSERT_TRUE(client.readFifo(1, 0, fifo, 4, &fifoCount, &onResponse, nullptr));
+    const uint8_t trailing[] = {0x18, 0x00, 0x06, 0x00, 0x02, 0x12, 0x34, 0x56, 0x78, 0x00, 0x00};
+    port.push(response(1, port.tx.back().transactionId, trailing, sizeof(trailing)));
+    client.task();
+    TEST_ASSERT_TRUE(g_result == Result::BadFrame);
+}
+
 static void test_fc08_validates_subfunctions() {
     FakePort port;
     StaticBank<128, 32> bank;
@@ -3420,6 +3498,8 @@ int main(int, char**) {
     RUN_TEST(test_server_device_id_start_object);
     RUN_TEST(test_server_fifo_and_device_id);
     RUN_TEST(test_server_fc08_listen_only_and_restart);
+    RUN_TEST(test_fc08_clear_resets_event_counter_and_fc12_matches_0b);
+    RUN_TEST(test_client_checks_fc08_echo_and_fc24_byte_count);
     RUN_TEST(test_fc08_validates_subfunctions);
     RUN_TEST(test_fc08_restart_clears_event_log_with_ff00);
     RUN_TEST(test_fc08_ascii_delimiter_validation);

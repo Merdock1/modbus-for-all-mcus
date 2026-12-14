@@ -21,15 +21,18 @@ Spanish versions: `es/PrimerEsclavoRtu`, `es/PrimerMaestroRtu`,
 
 **What you need**
 
-- Part A: two boards (two Arduino Uno or Nano, or one of them and an ESP32, a Mega 2560 or an
-  RP2040 Zero), two RS-485
+- Part A: two boards from the table in A1 (for example two Arduino Uno or Nano, an ESP32 and a
+  Nano, or an STM32F411 and an ESP32-S3), two RS-485
   modules, two wires twisted together, and two 120 ohm resistors (many modules already have
   one).
 - Part B: two ESP32 or ESP8266 boards and a WiFi network of 2.4 GHz.
 - The Arduino IDE 2, with the package of your boards installed (ESP32, ESP8266 or STM32 come
   from *Tools → Board → Boards Manager*; the Mega is in the AVR package that comes installed).
-  For an RP2040 install the **Earle Philhower** package, not the official Mbed one, and pick
-  *Waveshare RP2040 Zero* (or your board) in *Tools → Board*; why, in `docs/PLATFORMS.md`.
+  For an RP2040 install the **Earle Philhower** package, not the official Mbed one: first add
+  its index in *File → Preferences → Additional boards manager URLs*, as its
+  [installation guide](https://github.com/earlephilhower/arduino-pico#installation) says, then
+  install it from the Boards Manager and pick *Waveshare RP2040 Zero* (or your board) in
+  *Tools → Board*.  Why not Mbed: [PLATFORMS.md](PLATFORMS.md).
 
 **Tested on boards:** part A with an STM32F411 slave and an ESP32-S3 master; A6 with a Nano
 slave; the same part A sketches as slave and as master on a Mega 2560 and on an RP2040 Zero;
@@ -645,7 +648,7 @@ Go down this list in order; most problems are in the first three lines.
 | works with the USB cable out, not with it in | On a Uno or a Nano, pins 0 and 1 are shared with USB: the serial monitor must stay closed and the module's RO wire out while uploading.  To keep the monitor, see A6. |
 | answers sometimes | The 120 ohm resistors at the two ends; a long pair twisted; only one master on the bus. |
 | reads work, `writes accepted: no` | The master writes an address the slave does not have (the slave of this guide has registers and coils 0 to 3 only). |
-| nothing on the ESP32 console | The serial monitor at 115200 baud, on the port of the USB cable. |
+| nothing on the console (ESP32, Mega, RP2040) | The serial monitor at 115200 baud (the speed of the monitor, not of the bus), on the port of the USB cable. |
 | the master's line is right, the slave's LED does not blink | The board's LED may not be a plain LED: an LED and a 330 ohm resistor on a free pin, and that pin in `MB_LED`. |
 
 ## A6. Keep the USB for the serial monitor (Uno, Nano)

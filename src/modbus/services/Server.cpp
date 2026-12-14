@@ -158,7 +158,6 @@ void Server::task() {
         state_.addEvent(receiveEvent);
 #endif
         if (!portStats.rxFrames) ++state_.counters[0];  // fallback for fake ports
-        ++state_.messageCount;
         ++state_.counters[3];  // messages addressed to this server
         const uint8_t function = frame.pdu[0];
         if (frame.broadcast && !isBroadcastWrite(function)) {
@@ -251,7 +250,10 @@ void Server::task() {
             const uint16_t sub = (frame.size >= 3) ? readU16(frame.pdu + 1) : 0;
             const bool eventFetch = (function == 0x0B || function == 0x0C);
             const bool restart = (function == 0x08 && sub == 0x0001);
-            if (!eventFetch && !restart) ++state_.eventCount;
+            // A clear (08/0A) resets the counter; counting the clear itself would
+            // undo it (fifth external review).
+            const bool clear = (function == 0x08 && sub == 0x000A);
+            if (!eventFetch && !restart && !clear) ++state_.eventCount;
             if (!restart) state_.addEvent(0x40);  // normal send event
 #endif
         } else {
